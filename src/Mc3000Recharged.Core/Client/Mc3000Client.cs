@@ -116,34 +116,21 @@ public sealed class Mc3000Client : IAsyncDisposable
     public Task StopAllAsync(CancellationToken cancellationToken = default) => SendOnlyAsync(PacketBuilder.StopAll(), cancellationToken);
 
     /// <summary>
-    /// Polls the slots in turn until cancelled. Timeouts and damaged answers are part of the results; only a lost
-    /// connection ends the sequence with an exception.
+    /// Polls the slots in turn until cancelled, with the polling rate of the options. Timeouts and damaged answers are part
+    /// of the results; only a lost connection ends the sequence with an exception.
     /// </summary>
     /// <exception cref="ChargerDisconnectedException">The connection is lost.</exception>
-    public async IAsyncEnumerable<SlotReading> MonitorAsync(
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<SlotReading> MonitorAsync(CancellationToken cancellationToken = default)
     {
-        using var timer = new PeriodicTimer(Options.PollInterval, Options.TimeProvider);
-        var slot = 0;
+        return MonitorAsync(Options.PollInterval, cancellationToken);
+    }
 
-        do
-        {
-            LiveData? data = null;
-            ChargerException? error = null;
-
-            try
-            {
-                data = await ReadLiveAsync(slot, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (exception is ChargerTimeoutException or ProtocolException)
-            {
-                error = (ChargerException)exception;
-            }
-
-            yield return new SlotReading(Options.TimeProvider.GetUtcNow(), slot, data, error);
-            slot = (slot + 1) % Frame.SlotCount;
-        }
-        while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false));
+    /// <summary>The same with another polling rate. To change the rate, cancel the sequence and begin a new one.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The polling rate is unknown.</exception>
+    /// <exception cref="ChargerDisconnectedException">The connection is lost.</exception>
+    public IAsyncEnumerable<SlotReading> MonitorAsync(PollingRate pollingRate, CancellationToken cancellationToken = default)
+    {
+        return MonitorAsync(pollingRate.Interval, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
@@ -194,6 +181,32 @@ public sealed class Mc3000Client : IAsyncDisposable
     private static Predicate<byte[]> IsAnswer(ChargerCommand command, int slot)
     {
         return response => response[ResponseLayout.Command] == (byte)command && response[ResponseLayout.Slot] == slot;
+    }
+
+    private async IAsyncEnumerable<SlotReading> MonitorAsync(
+        TimeSpan interval, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(interval, Options.TimeProvider);
+        var slot = 0;
+
+        do
+        {
+            LiveData? data = null;
+            ChargerException? error = null;
+
+            try
+            {
+                data = await ReadLiveAsync(slot, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is ChargerTimeoutException or ProtocolException)
+            {
+                error = (ChargerException)exception;
+            }
+
+            yield return new SlotReading(Options.TimeProvider.GetUtcNow(), slot, data, error);
+            slot = (slot + 1) % Frame.SlotCount;
+        }
+        while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false));
     }
 
     private async Task<SystemInfo> ReadSystemCoreAsync(CancellationToken cancellationToken)

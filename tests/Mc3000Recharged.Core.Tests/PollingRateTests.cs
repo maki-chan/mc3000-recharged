@@ -86,5 +86,31 @@ public sealed class PollingRateTests
         (readings.Current.Timestamp - first.Timestamp).Should().Be(rate.Interval);
     }
 
+    [Fact]
+    public async Task MonitorAsync_OtherRateThanInOptions_UsesOtherRate()
+    {
+        var time = new FakeTimeProvider();
+        await using var client = await Mc3000Client.ConnectAsync(new SimulatedCharger(), new Mc3000ClientOptions { TimeProvider = time });
+        await using var readings = client.MonitorAsync(PollingRate.HighestResolution).GetAsyncEnumerator();
+        await readings.MoveNextAsync();
+
+        var next = readings.MoveNextAsync().AsTask();
+        time.Advance(PollingRate.HighestResolution.Interval);
+        var hasNext = await next.WaitAsync(TimeSpan.FromSeconds(10));
+
+        hasNext.Should().BeTrue();
+        readings.Current.Slot.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task MonitorAsync_UnknownRate_Throws()
+    {
+        await using var client = await Mc3000Client.ConnectAsync(new SimulatedCharger());
+
+        var act = client.Invoking(x => x.MonitorAsync((PollingRate)3));
+
+        act.Should().ThrowExactly<ArgumentOutOfRangeException>();
+    }
+
     #endregion
 }
