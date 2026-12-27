@@ -40,6 +40,18 @@ On a terminal, results are shown as colored tables, and `monitor` updates its ta
 or if `NO_COLOR` is set, the output has no colors and `monitor` writes one line per reading. Errors and warnings go
 to standard error. The exit code is 0 for success, 1 for problems with the charger, and 2 for wrong arguments.
 
+`monitor` reads the four slots in turn. Two options make it poll faster than the official software:
+
+| Option | One poll every | Values per slot and second |
+| --- | --- | --- |
+| none (Standard) | 250 ms | 1 |
+| `-r`, `--high-res` (High Resolution) | 100 ms | 2.5 |
+| `-R`, `--highest-res` (Highest Resolution) | 50 ms | 5 |
+
+Highest Resolution is not recommended: according to firmware 1.27, the charger already averages its measurements over
+about 1.3 seconds, so it mostly means more requests. In a test with a real charger, but only with empty slots, all
+requests were answered at both faster rates.
+
 Without `--simulate`, the program connects to a charger by USB. Close the official software first, and never use
 both during a firmware update.
 

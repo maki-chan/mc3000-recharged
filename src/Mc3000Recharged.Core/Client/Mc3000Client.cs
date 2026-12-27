@@ -23,7 +23,6 @@ public sealed class Mc3000Client : IAsyncDisposable
     #region Fields
 
     private readonly IChargerTransport _transport;
-    private readonly Mc3000ClientOptions _options;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private SystemInfo? _deviceInfo;
 
@@ -43,6 +42,8 @@ public sealed class Mc3000Client : IAsyncDisposable
     /// <summary>Device information read while connecting.</summary>
     public SystemInfo DeviceInfo => _deviceInfo ?? throw new InvalidOperationException("The client is not connected yet.");
 
+    internal Mc3000ClientOptions Options { get; }
+
     #endregion
 
     #region Constructors
@@ -50,7 +51,7 @@ public sealed class Mc3000Client : IAsyncDisposable
     private Mc3000Client(IChargerTransport transport, Mc3000ClientOptions options)
     {
         _transport = transport;
-        _options = options;
+        Options = options;
         _transport.Disconnected += OnTransportDisconnected;
     }
 
@@ -122,7 +123,7 @@ public sealed class Mc3000Client : IAsyncDisposable
     public async IAsyncEnumerable<SlotReading> MonitorAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        using var timer = new PeriodicTimer(_options.PollInterval, _options.TimeProvider);
+        using var timer = new PeriodicTimer(Options.PollInterval, Options.TimeProvider);
         var slot = 0;
 
         do
@@ -139,7 +140,7 @@ public sealed class Mc3000Client : IAsyncDisposable
                 error = (ChargerException)exception;
             }
 
-            yield return new SlotReading(_options.TimeProvider.GetUtcNow(), slot, data, error);
+            yield return new SlotReading(Options.TimeProvider.GetUtcNow(), slot, data, error);
             slot = (slot + 1) % Frame.SlotCount;
         }
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false));
@@ -296,7 +297,7 @@ public sealed class Mc3000Client : IAsyncDisposable
     /// </summary>
     private async Task<byte[]> ExchangeAsync(byte[] request, Predicate<byte[]> isAnswer, CancellationToken cancellationToken)
     {
-        using var timeout = new CancellationTokenSource(_options.ResponseTimeout, _options.TimeProvider);
+        using var timeout = new CancellationTokenSource(Options.ResponseTimeout, Options.TimeProvider);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
 
         try

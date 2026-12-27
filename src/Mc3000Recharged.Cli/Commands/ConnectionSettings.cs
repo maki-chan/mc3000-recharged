@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Mc3000Recharged.Core.Enums;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -19,6 +20,9 @@ internal class ConnectionSettings : CommandSettings
     public string? SpeedText { get; init; }
 
     internal double Speed => PositiveNumber.Parse(SpeedText) ?? 1;
+
+    /// <summary>Only matters to the command that monitors.</summary>
+    internal virtual PollingRate PollingRate => PollingRate.Standard;
 
     #endregion
 

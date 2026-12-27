@@ -21,23 +21,26 @@ internal sealed class ChargerConnector : IChargerConnector
 
     public Task<Mc3000Client> ConnectAsync(ConnectionSettings settings, CancellationToken cancellationToken)
     {
+        var options = new Mc3000ClientOptions { PollingRate = settings.PollingRate };
+
         return settings.Simulate
-            ? ConnectSimulatorAsync(settings.Speed, cancellationToken)
-            : ConnectUsbAsync(cancellationToken);
+            ? ConnectSimulatorAsync(settings.Speed, options, cancellationToken)
+            : ConnectUsbAsync(options, cancellationToken);
     }
 
     #endregion
 
     #region Private Methods
 
-    private static Task<Mc3000Client> ConnectSimulatorAsync(double speed, CancellationToken cancellationToken)
+    private static Task<Mc3000Client> ConnectSimulatorAsync(
+        double speed, Mc3000ClientOptions options, CancellationToken cancellationToken)
     {
         var charger = SimulatedCharger.CreateDemo(new SimulatedChargerOptions { Speed = speed, Access = Access });
 
-        return Mc3000Client.ConnectAsync(charger, cancellationToken: cancellationToken);
+        return Mc3000Client.ConnectAsync(charger, options, cancellationToken);
     }
 
-    private static async Task<Mc3000Client> ConnectUsbAsync(CancellationToken cancellationToken)
+    private static async Task<Mc3000Client> ConnectUsbAsync(Mc3000ClientOptions options, CancellationToken cancellationToken)
     {
         ChargerException? lastError = null;
 
@@ -45,8 +48,7 @@ internal sealed class ChargerConnector : IChargerConnector
         {
             try
             {
-                return await Mc3000Client.ConnectAsync(
-                    HidChargerTransport.Open(device, Access), cancellationToken: cancellationToken);
+                return await Mc3000Client.ConnectAsync(HidChargerTransport.Open(device, Access), options, cancellationToken);
             }
             catch (ChargerException exception)
             {

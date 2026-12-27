@@ -1,5 +1,6 @@
 using Mc3000Recharged.Cli.Commands;
 using Mc3000Recharged.Cli.Tests.Support;
+using Mc3000Recharged.Core.Enums;
 
 namespace Mc3000Recharged.Cli.Tests;
 
@@ -20,6 +21,12 @@ public sealed class ArgumentTests
     [InlineData("slots --simulate --speed", "--speed needs a positive number")]
     [InlineData("slots --simulate --duration 3", "duration")]
     [InlineData("monitor --simulate --duration", "--duration needs a positive number")]
+    [InlineData("monitor --simulate --high-res --highest-res", "--high-res and --highest-res cannot be used together.")]
+    [InlineData("monitor --simulate -R -r", "--high-res and --highest-res cannot be used together.")]
+    [InlineData("monitor --simulate -rR", "--high-res and --highest-res cannot be used together.")]
+    [InlineData("monitor --simulate --High-Res", "High-Res")]
+    [InlineData("slots --simulate --high-res", "high-res")]
+    [InlineData("slots --simulate -R", "'R'")]
     public async Task RunAsync_WrongArguments_ReportsErrorWithoutConnecting(string arguments, string message)
     {
         var connector = new FakeConnector();
@@ -85,6 +92,24 @@ public sealed class ArgumentTests
     }
 
     [Theory]
+    [InlineData("monitor", PollingRate.Standard)]
+    [InlineData("monitor --high-res", PollingRate.HighResolution)]
+    [InlineData("monitor -r", PollingRate.HighResolution)]
+    [InlineData("monitor --highest-res", PollingRate.HighestResolution)]
+    [InlineData("monitor -R", PollingRate.HighestResolution)]
+    [InlineData("monitor -R --simulate --speed 60", PollingRate.HighestResolution)]
+    public async Task RunAsync_ResolutionOption_SelectsPollingRate(string arguments, PollingRate expected)
+    {
+        var connector = new FakeConnector();
+
+        var run = await CliRun.RedirectedAsync($"{arguments} --duration 0.05", connector);
+
+        Assert.Equal(ExitCode.Success, run.ExitCode);
+        Assert.Empty(run.Error);
+        Assert.Equal(expected, Assert.IsType<MonitorSettings>(connector.Settings).PollingRate);
+    }
+
+    [Theory]
     [InlineData("--help")]
     [InlineData("-h")]
     public async Task RunAsync_HelpOption_ListsAllCommandsWithoutConnecting(string arguments)
@@ -107,6 +132,21 @@ public sealed class ArgumentTests
 
         Assert.Equal(ExitCode.Success, run.ExitCode);
         Assert.All(["--simulate", "--speed", "--duration"], option => Assert.Contains(option, run.Out));
+    }
+
+    [Fact]
+    public async Task RunAsync_HelpForMonitor_ExplainsPollingRates()
+    {
+        var run = await CliRun.RedirectedAsync("monitor --help", new FakeConnector());
+
+        // The output wraps at the width of the console, so spaces and line breaks are treated alike.
+        var help = string.Join(' ', run.Out.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains(
+            $"-r, --high-res Poll every {PollingRate.HighResolution.Interval.TotalMilliseconds} ms instead of every "
+            + $"{PollingRate.Standard.Interval.TotalMilliseconds} ms.",
+            help);
+        Assert.Contains(
+            $"-R, --highest-res Poll every {PollingRate.HighestResolution.Interval.TotalMilliseconds} ms. Not recommended: ", help);
     }
 
     #endregion
