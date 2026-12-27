@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Mc3000Recharged.Cli/Mc3000Recharged.Cli.csproj" />
+    <Project Path="src/Mc3000Recharged.Core/Mc3000Recharged.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Mc3000Recharged.Cli.Tests/Mc3000Recharged.Cli.Tests.csproj" />
+    <Project Path="tests/Mc3000Recharged.Core.Tests/Mc3000Recharged.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Not visible to projects that use this library, so that they do not bypass the checks by accident. -->
+    <PackageReference Include="HidSharp" Version="2.6.4" PrivateAssets="compile" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mc3000Recharged.Core.Tests" />
+    <InternalsVisibleTo Include="Mc3000Recharged.Cli.Tests" />
+  </ItemGroup>
+
+</Project>

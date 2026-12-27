@@ -1,0 +1,192 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{csproj,props,targets,slnx,axaml,xml,json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+# The rules are explained in CONTRIBUTING.md. The severity of a rule only has an effect in the build if it is set with
+# dotnet_diagnostic. All warnings are errors, see Directory.Build.props.
+[*.cs]
+
+# A guideline for editors only. Nothing in the build checks it.
+max_line_length = 140
+
+# var everywhere
+csharp_style_var_for_built_in_types = true
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_elsewhere = true
+dotnet_diagnostic.IDE0007.severity = warning
+
+# Keywords instead of class names, for example string instead of String. Only dotnet format reports this, not the build.
+dotnet_style_predefined_type_for_locals_parameters_members = true
+dotnet_style_predefined_type_for_member_access = true
+dotnet_diagnostic.IDE0049.severity = warning
+
+# Braces always, on their own line
+csharp_prefer_braces = true
+csharp_new_line_before_open_brace = all
+dotnet_diagnostic.IDE0011.severity = warning
+dotnet_diagnostic.IDE0055.severity = warning
+
+# Expression bodies only for members that fit on one line. The build cannot check this: it only finds block bodies that
+# could be shorter, which are allowed.
+csharp_style_expression_bodied_constructors = when_on_single_line
+csharp_style_expression_bodied_methods = when_on_single_line
+csharp_style_expression_bodied_operators = when_on_single_line
+csharp_style_expression_bodied_properties = when_on_single_line
+csharp_style_expression_bodied_indexers = when_on_single_line
+csharp_style_expression_bodied_accessors = when_on_single_line
+csharp_style_expression_bodied_local_functions = when_on_single_line
+
+# File-scoped namespaces that match the folders, using directives above them. The order of the using directives is
+# only checked by dotnet format.
+csharp_style_namespace_declarations = file_scoped
+dotnet_diagnostic.IDE0161.severity = warning
+dotnet_style_namespace_match_folder = true
+dotnet_diagnostic.IDE0130.severity = warning
+csharp_using_directive_placement = outside_namespace
+dotnet_diagnostic.IDE0065.severity = warning
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+dotnet_diagnostic.IDE0005.severity = suggestion
+
+# Explicit accessibility, and sealed and not public as the default
+dotnet_style_require_accessibility_modifiers = for_non_interface_members
+dotnet_diagnostic.IDE0040.severity = warning
+dotnet_diagnostic.CA1515.severity = warning
+dotnet_diagnostic.CA1852.severity = warning
+dotnet_code_quality.CA1852.ignore_internalsvisibleto = true
+
+# Private members that nobody uses or reads
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.IDE0052.severity = warning
+
+# Primary constructors. Only a suggestion, because they do not suit every class.
+csharp_style_prefer_primary_constructors = true
+dotnet_diagnostic.IDE0290.severity = suggestion
+
+# Pass cancellation tokens on, and never block on a task. CA1849 and VSTHRD103 overlap, but each finds calls that the
+# other one misses, for example Thread.Sleep and Task.WaitAll.
+dotnet_diagnostic.CA1849.severity = warning
+dotnet_diagnostic.CA2016.severity = warning
+dotnet_diagnostic.VSTHRD002.severity = warning
+dotnet_diagnostic.VSTHRD103.severity = warning
+
+# No async void, and no task that is forgotten, null or used like its result
+dotnet_diagnostic.VSTHRD100.severity = warning
+dotnet_diagnostic.VSTHRD101.severity = warning
+dotnet_diagnostic.VSTHRD107.severity = warning
+dotnet_diagnostic.VSTHRD110.severity = warning
+dotnet_diagnostic.VSTHRD114.severity = warning
+
+# Other threading mistakes: an implicit TaskScheduler and wrong use of ThreadStatic
+dotnet_diagnostic.VSTHRD105.severity = warning
+dotnet_diagnostic.VSTHRD116.severity = warning
+dotnet_diagnostic.VSTHRD117.severity = warning
+
+# The suffix Async, also for methods that return a task without being async. Test methods are exempt by themselves.
+dotnet_diagnostic.VSTHRD200.severity = warning
+
+# Off: rules for Visual Studio extensions, or for the library Microsoft.VisualStudio.Threading that is not used here
+dotnet_diagnostic.VSTHRD001.severity = none
+dotnet_diagnostic.VSTHRD003.severity = none
+dotnet_diagnostic.VSTHRD004.severity = none
+dotnet_diagnostic.VSTHRD010.severity = none
+dotnet_diagnostic.VSTHRD011.severity = none
+dotnet_diagnostic.VSTHRD012.severity = none
+dotnet_diagnostic.VSTHRD013.severity = none
+dotnet_diagnostic.VSTHRD102.severity = none
+dotnet_diagnostic.VSTHRD104.severity = none
+dotnet_diagnostic.VSTHRD106.severity = none
+dotnet_diagnostic.VSTHRD108.severity = none
+dotnet_diagnostic.VSTHRD109.severity = none
+dotnet_diagnostic.VSTHRD112.severity = none
+dotnet_diagnostic.VSTHRD113.severity = none
+dotnet_diagnostic.VSTHRD115.severity = none
+
+# Off: ConfigureAwait is only needed in the library, see below. Returning a task directly changes how errors surface.
+dotnet_diagnostic.VSTHRD111.severity = none
+dotnet_diagnostic.VSTHRD202.severity = none
+
+# Naming. The first rule that matches a name wins, so constants must come first.
+dotnet_diagnostic.IDE1006.severity = warning
+
+dotnet_naming_rule.constants.symbols = constants
+dotnet_naming_rule.constants.style = pascal
+dotnet_naming_rule.constants.severity = warning
+dotnet_naming_symbols.constants.applicable_kinds = field
+dotnet_naming_symbols.constants.required_modifiers = const
+
+dotnet_naming_rule.static_readonly.symbols = static_readonly
+dotnet_naming_rule.static_readonly.style = pascal
+dotnet_naming_rule.static_readonly.severity = warning
+dotnet_naming_symbols.static_readonly.applicable_kinds = field
+dotnet_naming_symbols.static_readonly.required_modifiers = static, readonly
+
+dotnet_naming_rule.private_fields.symbols = private_fields
+dotnet_naming_rule.private_fields.style = underscore_camel
+dotnet_naming_rule.private_fields.severity = warning
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+
+dotnet_naming_rule.interfaces.symbols = interfaces
+dotnet_naming_rule.interfaces.style = interface
+dotnet_naming_rule.interfaces.severity = warning
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+dotnet_naming_style.underscore_camel.required_prefix = _
+dotnet_naming_style.interface.capitalization = pascal_case
+dotnet_naming_style.interface.required_prefix = I
+
+# Only for Rider and ReSharper, because the build cannot check these rules.
+# Blank lines before control statements and comments and around regions, but not next to braces or after a case label
+resharper_csharp_blank_lines_before_control_transfer_statements = 1
+resharper_csharp_blank_lines_before_block_statements = 1
+resharper_csharp_blank_lines_before_multiline_statements = 0
+resharper_csharp_blank_lines_before_single_line_comment = 1
+resharper_csharp_blank_lines_after_case = 0
+resharper_csharp_blank_lines_around_region = 1
+resharper_csharp_blank_lines_inside_region = 1
+resharper_csharp_remove_blank_lines_near_braces_in_code = true
+resharper_missing_blank_lines_highlighting = suggestion
+resharper_incorrect_blank_lines_near_braces_highlighting = suggestion
+
+# The same rules for var and braces as above
+resharper_csharp_for_built_in_types = use_var
+resharper_csharp_for_simple_types = use_var
+resharper_csharp_for_other_types = use_var
+resharper_suggest_var_or_type_built_in_types_highlighting = warning
+resharper_suggest_var_or_type_simple_types_highlighting = warning
+resharper_suggest_var_or_type_elsewhere_highlighting = warning
+resharper_csharp_braces_for_ifelse = required
+resharper_csharp_braces_for_for = required
+resharper_csharp_braces_for_foreach = required
+resharper_csharp_braces_for_while = required
+resharper_csharp_braces_for_dowhile = required
+resharper_csharp_braces_for_using = required
+resharper_csharp_braces_for_lock = required
+
+# Every use of the null-forgiving operator needs a comment that explains it
+resharper_nullable_warning_suppression_is_used_highlighting = suggestion
+
+[src/Mc3000Recharged.Core/**.cs]
+
+# A library must not return to the thread of the user interface after each await, see ConfigureAwait.
+dotnet_diagnostic.VSTHRD111.severity = warning
+
+[tests/**.cs]
+
+# Test classes must be public.
+dotnet_diagnostic.CA1515.severity = none

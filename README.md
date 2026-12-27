@@ -1,0 +1,72 @@
+# MC3000 Recharged
+
+A modern monitoring and settings application for the SkyRC MC3000 battery charger.
+
+> This is an unofficial project. It is not affiliated with, endorsed by, or supported by SkyRC. "SkyRC" and
+> "MC3000" are used only to describe which charger the software works with. Use it at your own risk and never
+> leave charging batteries unattended.
+
+## Status
+
+Early development. The library and the simulated charger exist, the desktop application does not yet.
+
+**Reading by USB has been tested with one real charger (firmware 1.27), but only with empty slots. Running programs,
+writing settings, and starting or stopping slots have never been tested with a real charger.**
+
+| Project | Purpose |
+| --- | --- |
+| `src/Mc3000Recharged.Core` | Protocol, USB connection, client, and simulated charger |
+| `src/Mc3000Recharged.Cli` | Command line program that only reads |
+| `tests/Mc3000Recharged.Core.Tests` | Tests of the library, which only use the simulated charger |
+| `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program, also without a real charger |
+
+## Build and test
+
+Requires the .NET 11 SDK (11.0.101 or newer).
+
+```
+dotnet build
+dotnet test
+```
+
+## Command line
+
+```
+dotnet run --project src/Mc3000Recharged.Cli -- monitor --simulate --speed 60
+```
+
+The commands are `info`, `slots`, `settings`, and `monitor`. Options follow the command, and `--help` lists them.
+On a terminal, results are shown as colored tables, and `monitor` updates its table in place. In files and pipes,
+or if `NO_COLOR` is set, the output has no colors and `monitor` writes one line per reading. Errors and warnings go
+to standard error. The exit code is 0 for success, 1 for problems with the charger, and 2 for wrong arguments.
+
+Without `--simulate`, the program connects to a charger by USB. Close the official software first, and never use
+both during a firmware update.
+
+## Safety
+
+- Only six known commands can be sent. Everything else, including firmware updates, is refused before it reaches
+  the USB connection. The command line program is further limited to the three commands that read data.
+- Settings are checked against the limits of the battery type before they are written, and read back afterwards.
+- Every write request is decoded and checked again directly before it is sent, even if it was not created by this
+  library. Requests with values outside the limits never reach the USB connection.
+- If the charger reports a trickle time other than Off, End, or Rest, it is shown as unknown and not written back.
+- Settings are not written while a slot is running, with firmware older than 1.12, or for NiZn and RAM batteries.
+
+## Unconfirmed parts of the protocol
+
+Known from an analysis of firmware 1.27, but not checked with a real charger yet:
+
+- Live data: charger temperature (bytes 18 and 19) and power (bytes 22 and 23)
+- Settings response: trickle time and rest after discharging (bytes 30 and 31), which were always 0 in the test
+- The mode codes of NiZn and RAM batteries
+- A capacity limit or restart voltage of 0 means off. The charger reports both values, but their effect is untested.
+
+Still unknown:
+
+- Live data: bytes 20 and 21 are probably the energy
+- The answers to the start and stop commands
+
+## License
+
+[MIT](LICENSE)

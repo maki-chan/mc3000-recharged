@@ -1,0 +1,418 @@
+using System.Text;
+using Mc3000Recharged.Core.Enums;
+using Mc3000Recharged.Core.Extensions;
+using Mc3000Recharged.Core.Protocol;
+using Mc3000Recharged.Core.Protocol.Layouts;
+using Mc3000Recharged.Core.Transport;
+
+namespace Mc3000Recharged.Core.Simulation;
+
+/// <summary>
+/// A charger without hardware. It answers with the same bytes as the documented protocol, so the client cannot
+/// tell the difference.
+/// </summary>
+public sealed class SimulatedCharger : ChargerTransport
+{
+    #region Constants
+
+    private const int DefaultCapacityMah = 2000;
+    private const int DefaultChargeCurrentMa = 1000;
+    private const int DefaultDischargeCurrentMa = 500;
+    private const int DefaultChargeEndCurrentMa = 100;
+    private const int DefaultDischargeEndCurrentMa = 250;
+    private const int DefaultRestMinutes = 10;
+    private const int DefaultCutTemperatureC = 45;
+    private const int DefaultCutTimeMinutes = 360;
+
+    private const double TenthsPerUnit = 10;
+
+    /// <summary>How much current warms the charger up by one degree.</summary>
+    private const double MilliamperesPerDegree = 200;
+
+    /// <summary>Any byte that is covered by the checksum.</summary>
+    private const int CorruptedByte = 20;
+
+    #endregion
+
+    #region Fields
+
+    private readonly Lock _sync = new();
+    private readonly SimulatedChargerOptions _options;
+    private readonly SimulatedSlot[] _slots;
+    private readonly Queue<byte[]> _injected = new();
+    private long _lastTimestamp;
+    private int _responsesToDrop;
+    private bool _corruptNext;
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>Number of write requests received so far.</summary>
+    internal int WriteCount { get; private set; }
+
+    /// <summary>If set, write requests are acknowledged but not stored.</summary>
+    internal bool IgnoresWrites { get; set; }
+
+    #endregion
+
+    #region Constructors
+
+    internal SimulatedCharger(SimulatedChargerOptions? options = null)
+        : base((options ??= new SimulatedChargerOptions()).Access)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(options.Speed);
+        _options = options;
+        _slots = [.. Enumerable.Range(0, Frame.SlotCount).Select(slot => new SimulatedSlot(slot, CreateSettings(BatteryType.LiIon)))];
+        _lastTimestamp = options.TimeProvider.GetTimestamp();
+    }
+
+    #endregion
+
+    #region Public Methods
+
+    /// <summary>Creates a charger with a different battery and program running in every slot.</summary>
+    public static SimulatedCharger CreateDemo(SimulatedChargerOptions? options = null)
+    {
+        var slots = new (SimulatedBattery Battery, SlotSettings Settings)[]
+        {
+            (
+                new SimulatedBattery(BatteryType.LiIon, capacityMah: 3000, charge: 0.25, resistanceMilliohm: 45),
+                CreateSettings(BatteryType.LiIon)
+            ),
+            (
+                new SimulatedBattery(BatteryType.LiIon, capacityMah: 2600, charge: 0.95, resistanceMilliohm: 70),
+                CreateSettings(BatteryType.LiIon) with { Mode = ChargeMode.Discharge }
+            ),
+            (
+                new SimulatedBattery(BatteryType.Eneloop, capacityMah: 1900, charge: 0.3, resistanceMilliohm: 30),
+                CreateSettings(BatteryType.Eneloop) with
+                {
+                    Mode = ChargeMode.Cycle,
+                    CycleMode = CycleMode.ChargeDischargeCharge,
+                    Cycles = 2,
+                }
+            ),
+            (
+                new SimulatedBattery(BatteryType.LiFe, capacityMah: 1500, charge: 0.9, resistanceMilliohm: 40),
+                CreateSettings(BatteryType.LiFe) with
+                {
+                    Mode = ChargeMode.StorageOrBreakIn,
+                    ChargeCutoffMv = BatteryLimits.For(BatteryType.LiFe).ChargeCutoffFor(ChargeMode.StorageOrBreakIn).Default,
+                }
+            ),
+        };
+        var charger = new SimulatedCharger(options);
+
+        for (var slot = 0; slot < slots.Length; slot++)
+        {
+            charger.Insert(slot, slots[slot].Battery, slots[slot].Settings);
+        }
+
+        charger.StartAll();
+
+        return charger;
+    }
+
+    #endregion
+
+    #region Internal Methods
+
+    /// <summary>Valid settings for a battery type, with default voltages and moderate currents.</summary>
+    internal static SlotSettings CreateSettings(BatteryType type)
+    {
+        var limits = BatteryLimits.For(type);
+
+        return new SlotSettings
+        {
+            BatteryType = type,
+            Mode = ChargeMode.Charge,
+            CapacityMah = DefaultCapacityMah,
+            ChargeCurrentMa = DefaultChargeCurrentMa,
+            DischargeCurrentMa = DefaultDischargeCurrentMa,
+            DischargeCutoffMv = limits.DischargeCutoff.Default,
+            ChargeCutoffMv = limits.ChargeCutoff.Default,
+            ChargeEndCurrentMa = DefaultChargeEndCurrentMa,
+            DischargeEndCurrentMa = DefaultDischargeEndCurrentMa,
+            Cycles = 1,
+            ChargeRestMinutes = DefaultRestMinutes,
+            DischargeRestMinutes = DefaultRestMinutes,
+            CycleMode = CycleMode.ChargeDischarge,
+            DeltaPeakMv = BatteryLimits.MinimumDeltaPeakMv,
+            CutTemperatureC = DefaultCutTemperatureC,
+            CutTimeMinutes = DefaultCutTimeMinutes,
+            RestartVoltageMv = limits.Restart.Default,
+        };
+    }
+
+    /// <summary>Puts a battery into a slot, or removes it if <paramref name="battery"/> is null.</summary>
+    internal void Insert(int slot, SimulatedBattery? battery, SlotSettings? settings = null)
+    {
+        Frame.EnsureSlot(slot);
+
+        lock (_sync)
+        {
+            CatchUp();
+            _slots[slot].Stop();
+            _slots[slot].Battery = battery;
+            _slots[slot].Settings = settings ?? _slots[slot].Settings;
+        }
+    }
+
+    /// <summary>Lets simulated time pass at once, in addition to the time that passes by itself.</summary>
+    internal void Advance(TimeSpan time)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(time, TimeSpan.Zero);
+
+        lock (_sync)
+        {
+            CatchUp();
+            Array.ForEach(_slots, slot => slot.Advance(time.TotalSeconds));
+        }
+    }
+
+    /// <summary>Stops a slot with an error, which stays until <see cref="ClearError"/> is called.</summary>
+    internal void SetError(int slot, SlotStatus error)
+    {
+        Frame.EnsureSlot(slot);
+
+        if (!error.IsError)
+        {
+            throw new ArgumentOutOfRangeException(nameof(error), error, "Not an error status.");
+        }
+
+        lock (_sync)
+        {
+            CatchUp();
+            _slots[slot].Fail(error);
+        }
+    }
+
+    internal void ClearError(int slot)
+    {
+        Frame.EnsureSlot(slot);
+
+        lock (_sync)
+        {
+            _slots[slot].ClearError();
+        }
+    }
+
+    /// <summary>Simulates pulling the USB cable.</summary>
+    internal void Disconnect() => ReportDisconnected(new IOException("The simulated charger was unplugged."));
+
+    /// <summary>Lets the next requests go unanswered.</summary>
+    internal void DropNextResponses(int count)
+    {
+        lock (_sync)
+        {
+            _responsesToDrop = count;
+        }
+    }
+
+    /// <summary>Flips a bit in the next response.</summary>
+    internal void CorruptNextResponse()
+    {
+        lock (_sync)
+        {
+            _corruptNext = true;
+        }
+    }
+
+    /// <summary>Sends an additional report directly before the next response, for example an outdated answer.</summary>
+    internal void InjectBeforeNextResponse(byte[] report)
+    {
+        lock (_sync)
+        {
+            _injected.Enqueue(report);
+        }
+    }
+
+    #endregion
+
+    #region Protected Methods
+
+    private protected override ValueTask SendCoreAsync(ReadOnlyMemory<byte> frame, CancellationToken cancellationToken)
+    {
+        lock (_sync)
+        {
+            CatchUp();
+            var response = Handle(frame.Span);
+
+            if (response is null)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            while (_injected.TryDequeue(out var report))
+            {
+                Deliver(report);
+            }
+
+            if (_responsesToDrop > 0)
+            {
+                _responsesToDrop--;
+
+                return ValueTask.CompletedTask;
+            }
+
+            if (_corruptNext)
+            {
+                _corruptNext = false;
+                response[CorruptedByte] ^= 1;
+            }
+
+            Deliver(response);
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private void StartAll()
+    {
+        lock (_sync)
+        {
+            CatchUp();
+            Array.ForEach(_slots, slot => slot.Start());
+        }
+    }
+
+    private static byte[] CreateLive(SimulatedSlot slot)
+    {
+        var batteryTemperature = slot.Battery?.TemperatureC ?? SimulatedBattery.AmbientTemperatureC;
+        var chargerTemperature = SimulatedBattery.AmbientTemperatureC + (slot.CurrentMa / MilliamperesPerDegree);
+
+        var frame = new byte[Frame.Length];
+        frame[ResponseLayout.Command] = (byte)ChargerCommand.ReadLive;
+        frame[ResponseLayout.Slot] = (byte)slot.Index;
+        frame[LiveLayout.BatteryType] = (byte)slot.Settings.BatteryType;
+        frame[LiveLayout.Mode] = (byte)slot.Settings.Mode;
+        frame[LiveLayout.Cycle] = (byte)slot.Cycle;
+        frame[LiveLayout.Status] = (byte)slot.Status;
+        Put(frame, LiveLayout.Elapsed, slot.ElapsedSeconds);
+        Put(frame, LiveLayout.Voltage, slot.VoltageMv);
+        Put(frame, LiveLayout.Current, slot.CurrentMa);
+        Put(frame, LiveLayout.Capacity, Math.Floor(slot.CapacityMah));
+        Put(frame, LiveLayout.BatteryTemperature, batteryTemperature * TenthsPerUnit);
+        Put(frame, LiveLayout.InternalResistance, slot.Battery?.ResistanceMilliohm ?? 0);
+        Put(frame, LiveLayout.ChargerTemperature, chargerTemperature * TenthsPerUnit);
+        Put(frame, LiveLayout.Energy, slot.EnergyMwh);
+        Put(frame, LiveLayout.Power, slot.CurrentMa * slot.VoltageMv / SimulationUnits.MilliPerUnit);
+        frame[LiveLayout.CapacityTenths] = (byte)(slot.CapacityMah * TenthsPerUnit % TenthsPerUnit);
+        frame[ResponseLayout.Checksum] = frame.AsSpan(..ResponseLayout.Checksum).SumModulo256();
+
+        return frame;
+    }
+
+    private static byte[] CreateSettingsResponse(SimulatedSlot slot)
+    {
+        var settings = slot.Settings;
+        var frame = new byte[Frame.Length];
+        frame[ResponseLayout.Command] = (byte)ChargerCommand.ReadSettings;
+        frame[ResponseLayout.Slot] = (byte)slot.Index;
+        frame[SettingsLayout.IsBusy] = (byte)(slot.Status.IsWorking ? 1 : 0);
+        frame[SettingsLayout.BatteryType] = (byte)settings.BatteryType;
+        frame[SettingsLayout.Mode] = (byte)settings.Mode;
+        Put(frame, SettingsLayout.Capacity, settings.CapacityMah);
+        Put(frame, SettingsLayout.ChargeCurrent, settings.ChargeCurrentMa);
+        Put(frame, SettingsLayout.DischargeCurrent, settings.DischargeCurrentMa);
+        Put(frame, SettingsLayout.DischargeCutoff, settings.DischargeCutoffMv);
+        Put(frame, SettingsLayout.ChargeCutoff, settings.ChargeCutoffMv);
+        Put(frame, SettingsLayout.ChargeEndCurrent, settings.ChargeEndCurrentMa);
+        Put(frame, SettingsLayout.DischargeEndCurrent, settings.DischargeEndCurrentMa);
+        frame[SettingsLayout.Cycles] = (byte)settings.Cycles;
+        frame[SettingsLayout.ChargeRest] = (byte)settings.ChargeRestMinutes;
+        frame[SettingsLayout.CycleMode] = (byte)settings.CycleMode;
+        frame[SettingsLayout.DeltaPeak] = (byte)settings.DeltaPeakMv;
+        frame[SettingsLayout.TrickleCurrent] = (byte)(settings.TrickleCurrentMa / BatteryLimits.TrickleCurrentStepMa);
+        Put(frame, SettingsLayout.RestartVoltage, settings.RestartVoltageMv);
+        frame[SettingsLayout.CutTemperature] = (byte)settings.CutTemperatureC;
+        Put(frame, SettingsLayout.CutTime, settings.CutTimeMinutes);
+        frame[SettingsLayout.TrickleTime] = (byte)settings.TrickleTime;
+        frame[SettingsLayout.DischargeRest] = (byte)settings.DischargeRestMinutes;
+        frame[ResponseLayout.Checksum] = frame.AsSpan(..ResponseLayout.Checksum).SumModulo256();
+
+        return frame;
+    }
+
+    private static void Put(byte[] frame, int offset, double value)
+    {
+        frame.WriteUInt16(offset, (ushort)Math.Clamp(value, 0, ushort.MaxValue));
+    }
+
+    private byte[]? Handle(ReadOnlySpan<byte> request)
+    {
+        switch ((ChargerCommand)request[RequestLayout.Command])
+        {
+            case ChargerCommand.ReadLive when request[RequestLayout.Slot] < Frame.SlotCount:
+                return CreateLive(_slots[request[RequestLayout.Slot]]);
+            case ChargerCommand.ReadSettings when request[RequestLayout.Slot] < Frame.SlotCount:
+                return CreateSettingsResponse(_slots[request[RequestLayout.Slot]]);
+            case ChargerCommand.ReadSystem:
+                return CreateSystem();
+            case ChargerCommand.WriteSettings when request[RequestLayout.Slot] < Frame.SlotCount:
+                return Write(_slots[request[RequestLayout.Slot]], request);
+            case ChargerCommand.StartAll:
+                Array.ForEach(_slots, slot => slot.Start());
+
+                return null;
+            case ChargerCommand.StopAll:
+                Array.ForEach(_slots, slot => slot.Stop());
+
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    private byte[]? Write(SimulatedSlot slot, ReadOnlySpan<byte> request)
+    {
+        WriteCount++;
+
+        // How the real charger reacts is unknown. No answer is the least helpful case for the client.
+        if (slot.Status.IsWorking)
+        {
+            return null;
+        }
+
+        if (!IgnoresWrites)
+        {
+            slot.Settings = PacketParser.ParseWriteRequest(request).Settings;
+        }
+
+        var response = new byte[Frame.Length];
+        response[ResponseLayout.Command] = Frame.WriteAcknowledge;
+
+        return response;
+    }
+
+    private byte[] CreateSystem()
+    {
+        var deviceType = _options.DeviceType.PadRight(SystemLayout.DeviceTypeLength).AsSpan(..SystemLayout.DeviceTypeLength);
+
+        var frame = new byte[Frame.Length];
+        frame[ResponseLayout.Command] = (byte)ChargerCommand.ReadSystem;
+        frame[SystemLayout.Beep] = 1;
+        Encoding.ASCII.GetBytes(deviceType, frame.AsSpan(SystemLayout.DeviceType));
+        frame[SystemLayout.FirmwareMajor] = (byte)_options.Firmware.Major;
+        frame[SystemLayout.FirmwareMinor] = (byte)_options.Firmware.Minor;
+        frame[SystemLayout.Hardware] = 1;
+        frame[SystemLayout.Checksum] = unchecked((byte)-frame.AsSpan(SystemLayout.DeviceType..SystemLayout.Checksum).SumModulo256());
+
+        return frame;
+    }
+
+    private void CatchUp()
+    {
+        var now = _options.TimeProvider.GetTimestamp();
+        var seconds = _options.TimeProvider.GetElapsedTime(_lastTimestamp, now).TotalSeconds * _options.Speed;
+        _lastTimestamp = now;
+        Array.ForEach(_slots, slot => slot.Advance(seconds));
+    }
+
+    #endregion
+}
