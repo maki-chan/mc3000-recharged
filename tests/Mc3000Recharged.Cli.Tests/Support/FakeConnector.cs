@@ -17,6 +17,9 @@ internal sealed class FakeConnector : IChargerConnector
 
     internal ChargerException? Failure { get; init; }
 
+    /// <summary>Long, so that a slow computer does not cause timeouts that a test did not ask for.</summary>
+    internal TimeSpan ResponseTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     internal ConnectionSettings? Settings { get; private set; }
 
     #endregion
@@ -35,7 +38,7 @@ internal sealed class FakeConnector : IChargerConnector
         var options = new Mc3000ClientOptions
         {
             PollInterval = TimeSpan.FromMilliseconds(10),
-            ResponseTimeout = TimeSpan.FromMilliseconds(50),
+            ResponseTimeout = ResponseTimeout,
         };
 
         return await Mc3000Client.ConnectAsync(Charger, options, cancellationToken);

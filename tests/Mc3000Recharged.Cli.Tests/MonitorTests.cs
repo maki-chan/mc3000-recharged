@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Mc3000Recharged.Cli.Tests.Support;
+using Spectre.Console;
 
 namespace Mc3000Recharged.Cli.Tests;
 
@@ -10,18 +12,13 @@ public sealed class MonitorTests
 
     #endregion
 
-    #region Fields
-
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
-
-    #endregion
-
     #region Public Methods
 
     [Fact]
     public async Task Monitor_WithoutTerminal_WritesOneLinePerReading()
     {
-        var run = await CliRun.RedirectedAsync("monitor --duration 0.3", new FakeConnector()).WaitAsync(Timeout);
+        var run = await CliRun.UntilAsync(
+            "monitor", new FakeConnector(), CliRun.Redirected, text => ContainsInOrder(text, "Slot 4: ", "Slot 1: "));
 
         Assert.Equal(ExitCode.Success, run.ExitCode);
         Assert.Empty(run.Error);
@@ -33,7 +30,8 @@ public sealed class MonitorTests
     [Fact]
     public async Task Monitor_OnTerminal_UpdatesTableAndShowsCursorAgain()
     {
-        var run = await CliRun.OnColorTerminalAsync("monitor --duration 0.3", new FakeConnector()).WaitAsync(Timeout);
+        var run = await CliRun.UntilAsync(
+            "monitor", new FakeConnector(), CliRun.ColorTerminal, text => ContainsInOrder(text, "Eneloop", "stop with Ctrl+C"));
 
         Assert.Equal(ExitCode.Success, run.ExitCode);
         Assert.Contains("stop with Ctrl+C", run.Out);
@@ -46,11 +44,7 @@ public sealed class MonitorTests
     [InlineData(true)]
     public async Task Monitor_Cancelled_StopsSuccessfully(bool terminal)
     {
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
-
-        var run = await (terminal
-            ? CliRun.OnColorTerminalAsync("monitor", new FakeConnector(), cancellation.Token)
-            : CliRun.RedirectedAsync("monitor", new FakeConnector(), cancellation.Token)).WaitAsync(Timeout);
+        var run = await CliRun.UntilAsync("monitor", new FakeConnector(), Console(terminal), text => text.Contains("LiIon"));
 
         Assert.Equal(ExitCode.Success, run.ExitCode);
         Assert.NotEmpty(run.Out);
@@ -60,13 +54,31 @@ public sealed class MonitorTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Monitor_MissingAnswer_WarnsAndContinues(bool terminal)
+    public async Task Monitor_DurationOver_StopsSuccessfully(bool terminal)
     {
-        var connector = new DroppingConnector(answersToDrop: 3);
+        const string arguments = "monitor --duration 0.5";
+        var start = Stopwatch.GetTimestamp();
 
         var run = await (terminal
-            ? CliRun.OnColorTerminalAsync("monitor --duration 1", connector)
-            : CliRun.RedirectedAsync("monitor --duration 1", connector)).WaitAsync(Timeout);
+            ? CliRun.OnColorTerminalAsync(arguments, new FakeConnector())
+            : CliRun.RedirectedAsync(arguments, new FakeConnector())).WaitAsync(CliRun.Timeout);
+
+        // What it has shown by then depends on the speed of the computer. Timers can end slightly early.
+        Assert.True(Stopwatch.GetElapsedTime(start) > TimeSpan.FromSeconds(0.4));
+        Assert.Equal(ExitCode.Success, run.ExitCode);
+        Assert.Empty(run.Error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Monitor_MissingAnswer_WarnsAndContinues(bool terminal)
+    {
+        var run = await CliRun.UntilAsync(
+            "monitor",
+            new DroppingConnector(answersToDrop: 3),
+            Console(terminal),
+            text => ContainsInOrder(text, "Warning: Slot ", "LiIon"));
 
         Assert.Equal(ExitCode.Success, run.ExitCode);
         Assert.Contains("Warning: Slot ", run.Out);
@@ -79,14 +91,25 @@ public sealed class MonitorTests
     public async Task Monitor_ConnectionLost_ReportsError(bool terminal)
     {
         var connector = new FakeConnector();
-        using var unplug = new Timer(_ => connector.Charger.Disconnect(), null, 200, System.Threading.Timeout.Infinite);
 
-        var run = await (terminal
-            ? CliRun.OnColorTerminalAsync("monitor", connector)
-            : CliRun.RedirectedAsync("monitor", connector)).WaitAsync(Timeout);
+        var run = await CliRun.UntilAsync(
+            "monitor", connector, Console(terminal), text => text.Contains("LiIon"), connector.Charger.Disconnect);
 
         Assert.Equal(ExitCode.ChargerError, run.ExitCode);
         Assert.Contains("Error: ", run.Error);
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private static Func<TextWriter, IAnsiConsole> Console(bool terminal) => terminal ? CliRun.ColorTerminal : CliRun.Redirected;
+
+    private static bool ContainsInOrder(string text, string first, string second)
+    {
+        var index = text.IndexOf(first, StringComparison.Ordinal);
+
+        return index >= 0 && text.IndexOf(second, index, StringComparison.Ordinal) >= 0;
     }
 
     #endregion

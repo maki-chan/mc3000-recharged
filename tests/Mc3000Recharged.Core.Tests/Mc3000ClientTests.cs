@@ -190,7 +190,10 @@ public sealed class Mc3000ClientTests
     public async Task ReadLiveAsync_ManyCallers_NeverSendsInParallel()
     {
         var transport = new OverlapDetector(new SimulatedCharger());
-        await using var client = await Mc3000Client.ConnectAsync(transport);
+
+        // The answers are slightly delayed, which must not lead to timeouts on a slow computer.
+        await using var client = await Mc3000Client.ConnectAsync(
+            transport, new Mc3000ClientOptions { ResponseTimeout = TimeSpan.FromSeconds(10) });
 
         var requests = new List<Task<LiveData>>();
 

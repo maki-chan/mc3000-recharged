@@ -9,7 +9,7 @@ internal sealed class DroppingConnector(int answersToDrop) : IChargerConnector
 {
     #region Fields
 
-    private readonly FakeConnector _inner = new();
+    private readonly FakeConnector _inner = new() { ResponseTimeout = TimeSpan.FromMilliseconds(500) };
 
     #endregion
 

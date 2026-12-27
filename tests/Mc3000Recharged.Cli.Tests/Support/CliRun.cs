@@ -7,38 +7,84 @@ namespace Mc3000Recharged.Cli.Tests.Support;
 /// <summary>The result of one run of the command line program.</summary>
 internal sealed record CliRun(int ExitCode, string Out, string Error)
 {
+    #region Fields
+
+    /// <summary>Far more than any run needs, even on a slow computer.</summary>
+    internal static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    #endregion
+
     #region Internal Methods
 
-    internal static Task<CliRun> RedirectedAsync(
-        string arguments, IChargerConnector connector, CancellationToken cancellationToken = default)
+    internal static Task<CliRun> RedirectedAsync(string arguments, IChargerConnector connector)
     {
-        return RunAsync(arguments, connector, writer => CliOutput.CreateConsole(new AnsiConsoleOutput(writer), null), cancellationToken);
+        return RunAsync(arguments, connector, Redirected);
     }
 
-    internal static Task<CliRun> OnTerminalWithNoColorAsync(
-        string arguments, IChargerConnector connector, CancellationToken cancellationToken = default)
+    internal static Task<CliRun> OnTerminalWithNoColorAsync(string arguments, IChargerConnector connector)
     {
-        return RunAsync(
-            arguments,
-            connector,
-            writer => CliOutput.CreateConsole(new FakeTerminal(writer), "1", AnsiSupport.Yes),
-            cancellationToken);
+        return RunAsync(arguments, connector, TerminalWithNoColor);
+    }
+
+    internal static Task<CliRun> OnColorTerminalAsync(string arguments, IChargerConnector connector)
+    {
+        return RunAsync(arguments, connector, ColorTerminal);
+    }
+
+    /// <summary>
+    /// Runs a command that does not end by itself. It is stopped as soon as the output is as expected, so the result
+    /// does not depend on the speed of the computer.
+    /// </summary>
+    /// <param name="arguments">The command line.</param>
+    /// <param name="connector">Connects to the simulated charger.</param>
+    /// <param name="createConsole">One of the consoles of this class.</param>
+    /// <param name="isExpected">Checks the output so far.</param>
+    /// <param name="stop">Ends the command. If omitted, it is cancelled, as with Ctrl+C.</param>
+    internal static async Task<CliRun> UntilAsync(
+        string arguments,
+        IChargerConnector connector,
+        Func<TextWriter, IAnsiConsole> createConsole,
+        Func<string, bool> isExpected,
+        Action? stop = null)
+    {
+        using var cancellation = new CancellationTokenSource();
+        await using var output = new WatchedWriter(isExpected);
+
+        // Started on another thread, because monitoring never waits if the output is slower than the polling.
+        var running = Task.Run(() => RunAsync(arguments, connector, createConsole, output, cancellation.Token));
+        await Task.WhenAny(running, output.Expected, Task.Delay(Timeout));
+
+        if (stop is null)
+        {
+            await cancellation.CancelAsync();
+        }
+        else
+        {
+            stop();
+        }
+
+        var run = await running.WaitAsync(Timeout);
+        Assert.True(output.Expected.IsCompleted, $"The expected output is missing.\n{run.Out}\n{run.Error}");
+
+        return run;
+    }
+
+    internal static IAnsiConsole Redirected(TextWriter writer) => CliOutput.CreateConsole(new AnsiConsoleOutput(writer), null);
+
+    internal static IAnsiConsole TerminalWithNoColor(TextWriter writer)
+    {
+        return CliOutput.CreateConsole(new FakeTerminal(writer), "1", AnsiSupport.Yes);
     }
 
     /// <summary>Forces colors, because the tests themselves may run without a terminal.</summary>
-    internal static Task<CliRun> OnColorTerminalAsync(
-        string arguments, IChargerConnector connector, CancellationToken cancellationToken = default)
+    internal static IAnsiConsole ColorTerminal(TextWriter writer)
     {
-        return RunAsync(
-            arguments,
-            connector,
-            writer => AnsiConsole.Create(new AnsiConsoleSettings
-            {
-                Out = new FakeTerminal(writer),
-                Ansi = AnsiSupport.Yes,
-                ColorSystem = ColorSystemSupport.Standard,
-            }),
-            cancellationToken);
+        return AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new FakeTerminal(writer),
+            Ansi = AnsiSupport.Yes,
+            ColorSystem = ColorSystemSupport.Standard,
+        });
     }
 
     #endregion
@@ -46,17 +92,28 @@ internal sealed record CliRun(int ExitCode, string Out, string Error)
     #region Private Methods
 
     private static async Task<CliRun> RunAsync(
-        string arguments, IChargerConnector connector, Func<TextWriter, IAnsiConsole> createConsole, CancellationToken cancellationToken)
+        string arguments, IChargerConnector connector, Func<TextWriter, IAnsiConsole> createConsole)
     {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
+        await using var output = new StringWriter();
+
+        return await RunAsync(arguments, connector, createConsole, output, CancellationToken.None);
+    }
+
+    private static async Task<CliRun> RunAsync(
+        string arguments,
+        IChargerConnector connector,
+        Func<TextWriter, IAnsiConsole> createConsole,
+        TextWriter output,
+        CancellationToken cancellationToken)
+    {
+        await using var error = new StringWriter();
         var exitCode = await CliApplication.RunAsync(
             arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries),
             new CliOutput(createConsole(output), createConsole(error)),
             connector,
             cancellationToken);
 
-        return new CliRun(exitCode, output.ToString(), error.ToString());
+        return new CliRun(exitCode, output.ToString() ?? "", error.ToString());
     }
 
     #endregion

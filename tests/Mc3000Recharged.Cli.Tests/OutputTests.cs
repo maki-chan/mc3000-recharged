@@ -115,7 +115,6 @@ public sealed class OutputTests
     [InlineData("info")]
     [InlineData("slots")]
     [InlineData("settings")]
-    [InlineData("monitor --duration 0.1")]
     [InlineData("--help")]
     [InlineData("bogus")]
     public async Task AllCommands_WithoutTerminalOrWithNoColor_WriteNoControlSequences(string arguments)
@@ -127,6 +126,18 @@ public sealed class OutputTests
         Assert.NotEmpty(noColor.Out + noColor.Error);
         Assert.DoesNotContain(Escape, redirected.Out + redirected.Error);
         Assert.DoesNotContain(Escape, noColor.Out + noColor.Error);
+    }
+
+    [Fact]
+    public async Task Monitor_WithoutTerminalOrWithNoColor_WritesNoControlSequences()
+    {
+        var redirected = await CliRun.UntilAsync("monitor", new FakeConnector(), CliRun.Redirected, IsMeasured);
+        var noColor = await CliRun.UntilAsync("monitor", new FakeConnector(), CliRun.TerminalWithNoColor, IsMeasured);
+
+        Assert.DoesNotContain(Escape, redirected.Out + redirected.Error);
+        Assert.DoesNotContain(Escape, noColor.Out + noColor.Error);
+
+        static bool IsMeasured(string text) => text.Contains("LiIon");
     }
 
     [Fact]
