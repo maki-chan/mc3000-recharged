@@ -210,6 +210,18 @@ public sealed class PacketParserTests
         parseShortenedLive.Should().ThrowExactly<ProtocolException>();
     }
 
+    [Fact]
+    public void ParseSystem_OtherCommandWithValidChecksum_ThrowsProtocolException()
+    {
+        // The checksum of a system response does not cover the command.
+        var frame = CreateSystem();
+        frame[0] = 0x55;
+
+        var act = () => PacketParser.ParseSystem(frame);
+
+        act.Should().ThrowExactly<ProtocolException>();
+    }
+
     #endregion
 
     #region Private Methods

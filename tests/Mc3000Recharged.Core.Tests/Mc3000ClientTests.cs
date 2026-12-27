@@ -1,7 +1,9 @@
 using Mc3000Recharged.Core.Client;
 using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Exceptions;
+using Mc3000Recharged.Core.Extensions;
 using Mc3000Recharged.Core.Protocol;
+using Mc3000Recharged.Core.Protocol.Layouts;
 using Mc3000Recharged.Core.Simulation;
 using Mc3000Recharged.Core.Tests.Support;
 
@@ -89,7 +91,7 @@ public sealed class Mc3000ClientTests
         charger.Insert(0, null, SimulatedCharger.CreateSettings(type));
 
         await AssertRejectedAsync(new SimulatedCharger(), _ => SimulatedCharger.CreateSettings(type));
-        await AssertRejectedAsync(charger, _ => TestData.VectorSettings);
+        await AssertRejectedAsync(charger, _ => TestData.VectorSettings, $"Slot 1 is set to {type}, which is not supported yet.");
     }
 
     [Fact]
@@ -103,7 +105,40 @@ public sealed class Mc3000ClientTests
     [Fact]
     public async Task UpdateSettingsAsync_RunningSlot_WritesNothing()
     {
-        await AssertRejectedAsync(SimulatedCharger.CreateDemo(), settings => settings with { Cycles = 5 });
+        await AssertRejectedAsync(SimulatedCharger.CreateDemo(), settings => settings with { Cycles = 5 }, "Slot 1 is running a program.");
+    }
+
+    [Fact]
+    public async Task UpdateSettingsAsync_OnlySettingsReportRunningSlot_WritesNothing()
+    {
+        await AssertReportedAsRunningAsync(ChargerCommand.ReadSettings, SettingsLayout.IsBusy, 1);
+    }
+
+    [Fact]
+    public async Task UpdateSettingsAsync_OnlyLiveDataReportRunningSlot_WritesNothing()
+    {
+        await AssertReportedAsRunningAsync(ChargerCommand.ReadLive, LiveLayout.Status, (byte)SlotStatus.Charge);
+    }
+
+    [Fact]
+    public async Task UpdateSettingsAsync_CancelledDirectlyBeforeWriting_WritesNothing()
+    {
+        var cancellation = new CancellationTokenSource();
+        var charger = new SimulatedCharger();
+        var transport = new AnswerInterceptor(charger, response =>
+        {
+            // The live data are the last thing that is read before writing.
+            if (response[ResponseLayout.Command] == (byte)ChargerCommand.ReadLive)
+            {
+                cancellation.Cancel();
+            }
+        });
+        await using var client = await Mc3000Client.ConnectAsync(transport);
+
+        var act = client.Awaiting(x => x.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }, cancellation.Token));
+
+        await act.Should().ThrowExactlyAsync<OperationCanceledException>();
+        charger.WriteCount.Should().Be(0);
     }
 
     [Fact]
@@ -125,7 +160,7 @@ public sealed class Mc3000ClientTests
 
         var act = client.Awaiting(x => x.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
 
-        await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>();
+        await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>().WithMessage("Slot 1 reports other settings*");
     }
 
     [Fact]
@@ -136,7 +171,7 @@ public sealed class Mc3000ClientTests
 
         var act = client.Awaiting(x => x.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
 
-        (await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>())
+        (await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>().WithMessage("*settings of slot 1 were stored*"))
             .Which.InnerException.Should().BeOfType<ChargerTimeoutException>();
         charger.WriteCount.Should().Be(1);
     }
@@ -188,6 +223,35 @@ public sealed class Mc3000ClientTests
         var data = await client.ReadLiveAsync(1);
 
         data.Slot.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ReadLiveAsync_LateAnswerToEarlierRequest_IsDropped()
+    {
+        var charger = new SimulatedCharger();
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+        await charger.SendAsync(PacketBuilder.ReadLive(0));
+        charger.Insert(0, null, SimulatedCharger.CreateSettings(BatteryType.Eneloop));
+
+        var data = await client.ReadLiveAsync(0);
+
+        data.BatteryType.Should().Be(BatteryType.Eneloop);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(4)]
+    public async Task SlotMethods_InvalidSlot_ThrowBeforeAnythingIsAwaited(int slot)
+    {
+        await using var client = await Mc3000Client.ConnectAsync(new SimulatedCharger());
+
+        var readLive = client.Invoking<Mc3000Client>(x => _ = x.ReadLiveAsync(slot));
+        var readSettings = client.Invoking<Mc3000Client>(x => _ = x.ReadSettingsAsync(slot));
+        var updateSettings = client.Invoking<Mc3000Client>(x => _ = x.UpdateSettingsAsync(slot, settings => settings));
+
+        readLive.Should().ThrowExactly<ArgumentOutOfRangeException>();
+        readSettings.Should().ThrowExactly<ArgumentOutOfRangeException>();
+        updateSettings.Should().ThrowExactly<ArgumentOutOfRangeException>();
     }
 
     [Fact]
@@ -300,13 +364,43 @@ public sealed class Mc3000ClientTests
 
     #region Private Methods
 
-    private static async Task AssertRejectedAsync(SimulatedCharger charger, Func<SlotSettings, SlotSettings> change)
+    /// <param name="charger">The charger, whose first slot is changed.</param>
+    /// <param name="change">The change that must be rejected.</param>
+    /// <param name="reason">The only reason that is expected, or null if it does not matter.</param>
+    private static async Task AssertRejectedAsync(
+        SimulatedCharger charger, Func<SlotSettings, SlotSettings> change, string? reason = null)
     {
         await using var client = await Mc3000Client.ConnectAsync(charger);
 
         var act = client.Awaiting(x => x.UpdateSettingsAsync(0, change));
 
-        await act.Should().ThrowExactlyAsync<SettingsRejectedException>();
+        var rejection = await act.Should().ThrowExactlyAsync<SettingsRejectedException>();
+        charger.WriteCount.Should().Be(0);
+
+        if (reason is not null)
+        {
+            rejection.Which.Reasons.Should().Equal(reason);
+        }
+    }
+
+    /// <summary>Changes one byte in every answer to a command, so that only this answer says that the slot is running.</summary>
+    private static async Task AssertReportedAsRunningAsync(ChargerCommand command, int offset, byte value)
+    {
+        var charger = new SimulatedCharger();
+        var transport = new AnswerInterceptor(charger, response =>
+        {
+            if (response[ResponseLayout.Command] == (byte)command)
+            {
+                response[offset] = value;
+                response[ResponseLayout.Checksum] = response.AsSpan(..ResponseLayout.Checksum).SumModulo256();
+            }
+        });
+        await using var client = await Mc3000Client.ConnectAsync(transport);
+
+        var act = client.Awaiting(x => x.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
+
+        (await act.Should().ThrowExactlyAsync<SettingsRejectedException>())
+            .Which.Reasons.Should().Equal("Slot 1 is running a program.");
         charger.WriteCount.Should().Be(0);
     }
 

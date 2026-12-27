@@ -290,6 +290,20 @@ public sealed class WriteGuardTests
         trickleTime.IsKnown.Should().Be(known);
     }
 
+    [Theory]
+    [InlineData(Type, 9, "Battery type 9 is unknown.")]
+    [InlineData(Mode, 5, "Mode 5 is unknown.")]
+    [InlineData(CycleModeOffset, 4, "Cycle mode 4 is unknown.")]
+    [InlineData(TrickleTimeOffset, 3, "Trickle time 3 is unknown.")]
+    public void ParseWriteRequest_UnknownCode_ThrowsSettingsRejectedException(int offset, byte code, string reason)
+    {
+        var frame = PatchByte(CreateVector(), offset, code);
+
+        var act = () => PacketParser.ParseWriteRequest(frame);
+
+        act.Should().ThrowExactly<SettingsRejectedException>().Which.Reasons.Should().Equal(reason);
+    }
+
     [Fact]
     public async Task UpdateSettingsAsync_UnknownTrickleTime_IsNotWrittenBack()
     {
