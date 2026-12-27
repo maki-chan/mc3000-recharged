@@ -1,8 +1,8 @@
 namespace Mc3000Recharged.Core.Tests.Support;
 
 /// <summary>
-/// Checks the regions of a source file, see CONTRIBUTING.md. It only looks at the lines, so it cannot tell whether a
-/// member is in the right region.
+/// Checks the regions of a source file, see docs/coding-style.md. It only looks at the lines, so it cannot tell whether
+/// a member is in the right region.
 /// </summary>
 internal static class RegionChecker
 {

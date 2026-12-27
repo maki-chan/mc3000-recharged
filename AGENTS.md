@@ -2,7 +2,7 @@
 
 MC3000 Recharged is an unofficial app for the SkyRC MC3000 battery charger, written in C# for .NET 11. It is meant to replace the official Windows software for monitoring and settings on Windows, Linux and macOS.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before you change anything. It holds the complete rules. This file only adds what an agent needs to know first.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/coding-style.md](docs/coding-style.md) before you change anything. They hold the complete rules. This file only adds what an agent needs to know first.
 
 Keep this file up to date. If a change adds a project, a command or a rule, or makes a sentence here wrong, update this file in the same commit.
 
@@ -26,6 +26,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
 | `build/Create-Package.ps1` | Builds, tries out and packs the command line program for one system |
 | `build/Inspect-Code.ps1` | Checks the code with the inspections of Rider, using InspectCode from `dotnet-tools.json` |
+| `docs/coding-style.md` | Rules for code and tests |
 | `licenses` | License texts of the packages that are part of the released program |
 | `.github/workflows` | `ci.yml` builds, tests and inspects every push, `release.yml` turns a version tag into a release draft |
 

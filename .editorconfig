@@ -14,8 +14,8 @@ indent_size = 2
 [*.md]
 trim_trailing_whitespace = false
 
-# The rules are explained in CONTRIBUTING.md. The severity of a rule only has an effect in the build if it is set with
-# dotnet_diagnostic. All warnings are errors, see Directory.Build.props.
+# The rules are explained in docs/coding-style.md. The severity of a rule only has an effect in the build if it is set
+# with dotnet_diagnostic. All warnings are errors, see Directory.Build.props.
 [*.cs]
 
 # A guideline for editors only. Nothing in the build checks it.
