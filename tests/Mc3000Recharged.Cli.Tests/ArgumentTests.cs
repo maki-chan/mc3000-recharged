@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Mc3000Recharged.Cli.Commands;
 using Mc3000Recharged.Cli.Tests.Support;
 using Mc3000Recharged.Core.Enums;
@@ -11,6 +12,9 @@ public sealed class ArgumentTests
     [Theory]
     [InlineData("", "No command given.")]
     [InlineData("bogus", "bogus")]
+    [InlineData("-v", "'v'")]
+    [InlineData("-v slots", "'v'")]
+    [InlineData("slots --simulate -V", "'V'")]
     [InlineData("Slots --simulate", "Slots")]
     [InlineData("slots extra --simulate", "extra")]
     [InlineData("slots settings", "settings")]
@@ -121,7 +125,27 @@ public sealed class ArgumentTests
         Assert.Equal(ExitCode.Success, run.ExitCode);
         Assert.Empty(run.Error);
         Assert.All(["info", "slots", "settings", "monitor"], command => Assert.Contains(command, run.Out));
+        Assert.Contains("-V, --version", run.Out);
+        Assert.DoesNotContain("-v,", run.Out);
         Assert.Contains("None of the commands changes anything on the charger.", run.Out);
+        Assert.Null(connector.Settings);
+    }
+
+    [Theory]
+    [InlineData("--version")]
+    [InlineData("-V")]
+    public async Task RunAsync_VersionOption_ShowsFullVersionWithoutCommit(string arguments)
+    {
+        var connector = new FakeConnector();
+        var productVersion = FileVersionInfo.GetVersionInfo(typeof(CliApplication).Assembly.Location).ProductVersion;
+
+        var run = await CliRun.RedirectedAsync(arguments, connector);
+
+        var version = run.Out.Trim();
+        Assert.Equal(ExitCode.Success, run.ExitCode);
+        Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$", version);
+        Assert.NotNull(productVersion);
+        Assert.StartsWith(version, productVersion);
         Assert.Null(connector.Settings);
     }
 
@@ -132,6 +156,7 @@ public sealed class ArgumentTests
 
         Assert.Equal(ExitCode.Success, run.ExitCode);
         Assert.All(["--simulate", "--speed", "--duration"], option => Assert.Contains(option, run.Out));
+        Assert.DoesNotContain("--version", run.Out);
     }
 
     [Fact]

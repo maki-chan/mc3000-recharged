@@ -125,6 +125,10 @@ Name tests `Method_Situation_Result`, for example `ParseLive_WrongChecksum_Throw
 
 All commits must be signed and show as "Verified" on GitHub. GPG, SSH and S/MIME signatures are all fine. See GitHub's guide on [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
 
+## Versions
+
+The version comes from the latest Git tag and is set by [MinVer](https://github.com/adamralph/minver) while building. It is not written down anywhere else. Commits after a tag get a version like `0.1.1-alpha.0.5`, which is five commits after `v0.1.0`. MinVer needs the history for this, so do not use a shallow clone.
+
 ## Use of AI
 
 AI tools are welcome, as long as their use is transparent:

@@ -36,6 +36,7 @@ dotnet run --project src/Mc3000Recharged.Cli -- monitor --simulate --speed 60
 ```
 
 The commands are `info`, `slots`, `settings`, and `monitor`. Options follow the command, and `--help` lists them.
+`--version` or `-V` shows the version.
 On a terminal, results are shown as colored tables, and `monitor` updates its table in place. In files and pipes,
 or if `NO_COLOR` is set, the output has no colors and `monitor` writes one line per reading. Errors and warnings go
 to standard error. The exit code is 0 for success, 1 for problems with the charger, and 2 for wrong arguments.

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Mc3000Recharged.Cli.Commands;
 using Mc3000Recharged.Cli.Connection;
 using Mc3000Recharged.Cli.Output;
@@ -11,8 +12,21 @@ internal static class CliApplication
 {
     #region Constants
 
-    /// <summary>Shows the version as major.minor.patch.</summary>
-    private const int VersionFieldCount = 3;
+    internal const string VersionOption = "--version";
+
+    /// <summary>A capital letter, so that -v stays free for a possible --verbose.</summary>
+    internal const string ShortVersionOption = "-V";
+
+    /// <summary>Separates the version from the commit it was built from.</summary>
+    private const char CommitSeparator = '+';
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>The full version from the Git tag, for example 0.2.0-beta.1, but without the commit.</summary>
+    internal static string Version { get; } = typeof(CliApplication).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split(CommitSeparator)[0] ?? "unknown";
 
     #endregion
 
@@ -26,11 +40,18 @@ internal static class CliApplication
             return ReportInvalidArguments(output, "No command given.");
         }
 
+        // Spectre has its own version option, but its short form is always -v. It stays off, because no version is set below.
+        if (args[0] is VersionOption or ShortVersionOption)
+        {
+            output.WriteRawLine(Version);
+
+            return ExitCode.Success;
+        }
+
         var app = new CommandApp();
         app.Configure(config =>
         {
             config.SetApplicationName("mc3000");
-            config.SetApplicationVersion(typeof(CliApplication).Assembly.GetName().Version?.ToString(VersionFieldCount) ?? "unknown");
             config.ConfigureConsole(output.Out);
             config.SetHelpProvider(new ReadOnlyHelpProvider(config.Settings));
 

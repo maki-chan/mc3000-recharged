@@ -61,6 +61,10 @@ The build, `dotnet format` and the tests find most violations. Do not switch off
 - Document the public types of the library with XML comments.
 - One type per file. Extensions for a type may be in the file of that type, all others belong in `Extensions`.
 
+## Versions
+
+- The version comes from the Git tag through MinVer. Never write a version number into a project file or the code.
+
 ## Dependencies and sources
 
 - Ask before you add a NuGet package. Its license must be compatible with MIT.
