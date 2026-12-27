@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Mc3000Recharged.App.Controls"
+             xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+             x:Class="Mc3000Recharged.App.Views.SettingsDialog"
+             x:ClassModifier="internal"
+             x:DataType="vm:SettingsViewModel"
+             Background="{DynamicResource ScrimBrush}"
+             AutomationProperties.Name="{DynamicResource Text.Settings}"
+             KeyboardNavigation.TabNavigation="Cycle">
+
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}" />
+  </UserControl.KeyBindings>
+
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:Choice">
+      <RadioButton Theme="{StaticResource OptionTheme}" AutomationProperties.Name="{Binding Text}" IsChecked="{Binding IsSelected}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right"
+                      VerticalAlignment="Center"
+                      IsVisible="{Binding IsNotRecommended}"
+                      Orientation="Horizontal"
+                      Spacing="5"
+                      TextElement.Foreground="{DynamicResource WarningBrush}">
+            <c:Icon VerticalAlignment="Center" Data="{StaticResource TriangleAlertIcon}" />
+            <TextBlock Classes="strong small" Text="{DynamicResource Text.NotRecommended}" />
+          </StackPanel>
+          <StackPanel VerticalAlignment="Center" Spacing="1">
+            <TextBlock Classes="strong" Text="{Binding Text}" />
+            <TextBlock Classes="muted small" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Hint}" />
+          </StackPanel>
+        </DockPanel>
+      </RadioButton>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Border Width="740"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Background="{DynamicResource CardBrush}"
+          BoxShadow="0 18 60 0 #59000000"
+          CornerRadius="16">
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Padding="20,14,14,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding CloseCommand}" AutomationProperties.Name="{DynamicResource Text.Close}">
+            <c:Icon Data="{StaticResource XIcon}" Size="16" />
+          </Button>
+          <TextBlock VerticalAlignment="Center" Classes="strong" FontSize="20" Text="{DynamicResource Text.Settings}" />
+        </DockPanel>
+      </Border>
+
+      <Border DockPanel.Dock="Bottom" Padding="20,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+        <DockPanel>
+          <Button Name="DoneButton" DockPanel.Dock="Right" Classes="primary" Command="{Binding CloseCommand}" Content="{DynamicResource Text.Done}" />
+          <Panel VerticalAlignment="Center">
+            <TextBlock Classes="muted small" IsVisible="{Binding !HasSaveFailed}" Text="{Binding SaveText}" />
+            <TextBlock Classes="small" Foreground="{DynamicResource ErrorBrush}" IsVisible="{Binding HasSaveFailed}" Text="{Binding SaveText}" />
+          </Panel>
+        </DockPanel>
+      </Border>
+
+      <Border DockPanel.Dock="Left" Width="164" Padding="10,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+        <StackPanel Spacing="4">
+          <RadioButton Name="GeneralCategory"
+                       Theme="{StaticResource NavigationTheme}"
+                       GroupName="SettingsCategories"
+                       AutomationProperties.Name="{DynamicResource Text.General}"
+                       IsChecked="True"
+                       Padding="10,0">
+            <StackPanel Orientation="Horizontal" Spacing="9">
+              <c:Icon VerticalAlignment="Center" Data="{StaticResource AppWindowIcon}" Size="16" />
+              <TextBlock Text="{DynamicResource Text.General}" />
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Name="ConnectionCategory"
+                       Theme="{StaticResource NavigationTheme}"
+                       GroupName="SettingsCategories"
+                       AutomationProperties.Name="{DynamicResource Text.Connection}"
+                       Padding="10,0">
+            <StackPanel Orientation="Horizontal" Spacing="9">
+              <c:Icon VerticalAlignment="Center" Data="{StaticResource PlugIcon}" Size="16" />
+              <TextBlock Text="{DynamicResource Text.Connection}" />
+            </StackPanel>
+          </RadioButton>
+        </StackPanel>
+      </Border>
+
+      <!-- High enough for every category, so that the dialog keeps its size. -->
+      <Panel MinHeight="216" Margin="22,16,22,24">
+        <StackPanel IsVisible="{Binding #GeneralCategory.IsChecked}" Spacing="8">
+          <TextBlock Classes="strong" Text="{DynamicResource Text.Appearance}" />
+          <ItemsControl ItemsSource="{Binding Themes}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid ColumnSpacing="10" Rows="1" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+
+          <TextBlock Margin="0,8,0,0" Classes="strong" Text="{DynamicResource Text.Language}" />
+          <TextBlock Classes="muted small" Text="{DynamicResource Text.LanguageHint}" />
+          <ComboBox HorizontalAlignment="Stretch"
+                    Height="38"
+                    AutomationProperties.Name="{DynamicResource Text.Language}"
+                    ItemsSource="{Binding Languages}"
+                    SelectedItem="{Binding SelectedLanguage}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:Choice">
+                <TextBlock Text="{Binding Text}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding #ConnectionCategory.IsChecked}" Spacing="8">
+          <TextBlock Classes="strong" Text="{DynamicResource Text.PollingRate}" />
+          <ItemsControl ItemsSource="{Binding PollingRates}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="8" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+      </Panel>
+    </DockPanel>
+  </Border>
+
+</UserControl>

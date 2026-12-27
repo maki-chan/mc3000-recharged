@@ -1,0 +1,52 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- All colors of the app. Text has a contrast of at least 4.5:1. The colors of the slots can also be told apart with
+       color blindness. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="WindowBrush" Color="#f1f3f6" />
+      <SolidColorBrush x:Key="CardBrush" Color="#ffffff" />
+      <SolidColorBrush x:Key="FieldBrush" Color="#ffffff" />
+      <SolidColorBrush x:Key="TextBrush" Color="#1a1d23" />
+      <SolidColorBrush x:Key="MutedTextBrush" Color="#5a6170" />
+      <SolidColorBrush x:Key="LineBrush" Color="#dcdfe6" />
+      <SolidColorBrush x:Key="AccentBrush" Color="#2456c9" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#ffffff" />
+      <SolidColorBrush x:Key="SelectionBrush" Color="#e9effb" />
+      <SolidColorBrush x:Key="ChargingBrush" Color="#1d5fc4" />
+      <SolidColorBrush x:Key="DischargingBrush" Color="#9a4a08" />
+      <SolidColorBrush x:Key="FinishedBrush" Color="#1c7440" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="#b42318" />
+      <SolidColorBrush x:Key="WarningBrush" Color="#9a4a08" />
+      <SolidColorBrush x:Key="Slot1Brush" Color="#1b7fd8" />
+      <SolidColorBrush x:Key="Slot2Brush" Color="#d06514" />
+      <SolidColorBrush x:Key="Slot3Brush" Color="#1a6323" />
+      <SolidColorBrush x:Key="Slot4Brush" Color="#97289a" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="WindowBrush" Color="#14161b" />
+      <SolidColorBrush x:Key="CardBrush" Color="#1d2027" />
+      <SolidColorBrush x:Key="FieldBrush" Color="#252932" />
+      <SolidColorBrush x:Key="TextBrush" Color="#eceef2" />
+      <SolidColorBrush x:Key="MutedTextBrush" Color="#a3a9b6" />
+      <SolidColorBrush x:Key="LineBrush" Color="#323743" />
+      <SolidColorBrush x:Key="AccentBrush" Color="#7da2f7" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#0f1a33" />
+      <SolidColorBrush x:Key="SelectionBrush" Color="#252d40" />
+      <SolidColorBrush x:Key="ChargingBrush" Color="#86adfb" />
+      <SolidColorBrush x:Key="DischargingBrush" Color="#f0a368" />
+      <SolidColorBrush x:Key="FinishedBrush" Color="#66cc8f" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="#f98a80" />
+      <SolidColorBrush x:Key="WarningBrush" Color="#f0a368" />
+      <SolidColorBrush x:Key="Slot1Brush" Color="#356ddc" />
+      <SolidColorBrush x:Key="Slot2Brush" Color="#f06e20" />
+      <SolidColorBrush x:Key="Slot3Brush" Color="#23b298" />
+      <SolidColorBrush x:Key="Slot4Brush" Color="#bf2b96" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Darkens the window behind a dialog, the same in both themes. -->
+  <SolidColorBrush x:Key="ScrimBrush" Color="#0a0d14" Opacity="0.52" />
+
+</ResourceDictionary>

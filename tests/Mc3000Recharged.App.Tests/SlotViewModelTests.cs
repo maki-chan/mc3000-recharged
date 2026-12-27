@@ -1,0 +1,118 @@
+using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Extensions;
+using Mc3000Recharged.App.Localization;
+using Mc3000Recharged.App.ViewModels;
+using Mc3000Recharged.Core.Client;
+using Mc3000Recharged.Core.Enums;
+using Mc3000Recharged.Core.Exceptions;
+using Mc3000Recharged.Core.Protocol;
+
+namespace Mc3000Recharged.App.Tests;
+
+public sealed class SlotViewModelTests
+{
+    #region Fields
+
+    private static readonly LiveData Data = new()
+    {
+        BatteryType = BatteryType.LiIon,
+        Status = SlotStatus.Charge,
+        Elapsed = new TimeSpan(11, 4, 5),
+        VoltageMv = 3861,
+        CurrentMa = 1004,
+        CapacityMah = 1412.3m,
+        BatteryTemperatureC = 29.4m,
+        InternalResistanceMilliohm = 42,
+    };
+
+    #endregion
+
+    #region Public Methods
+
+    [Theory]
+    [InlineData("English", "Charging", "3.86", "1.00 A", "1,412 mAh", "29.4 °C")]
+    [InlineData("German", "Lädt", "3,86", "1,00 A", "1.412 mAh", "29,4 °C")]
+    public void Update_Reading_FormatsValuesForLanguage(
+        string language, string status, string voltage, string current, string capacity, string temperature)
+    {
+        var slot = new SlotViewModel(0, new Localizer(Enum.Parse<AppLanguage>(language)), TimeRange.ThreeHours);
+
+        slot.Update(CreateReading(Data));
+
+        slot.Name.Should().Be("Slot 1");
+        slot.Battery.Should().Be("Li-ion");
+        slot.Kind.Should().Be(StatusKind.Charging);
+        slot.Resistance.Should().Be("42 mΩ");
+        slot.RunTime.Should().Be("11:04:05");
+        new[] { slot.Status, slot.Voltage, slot.Current, slot.Capacity, slot.Temperature }
+            .Should().Equal(status, voltage, current, capacity, temperature);
+    }
+
+    [Fact]
+    public void Update_NoResistance_ShowsDash()
+    {
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+
+        slot.Update(CreateReading(Data with { InternalResistanceMilliohm = 0 }));
+
+        slot.HasResistance.Should().BeFalse();
+        slot.Resistance.Should().Be("– mΩ");
+    }
+
+    [Fact]
+    public void Update_MissingAnswer_KeepsValuesAndReportsError()
+    {
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        slot.Update(CreateReading(Data));
+
+        slot.Update(new SlotReading(DateTimeOffset.UnixEpoch, 0, null, new ChargerTimeoutException("No answer.")));
+
+        slot.HasError.Should().BeTrue();
+        slot.Voltage.Should().Be("3.86");
+    }
+
+    [Fact]
+    public void Status_BeforeFirstReading_IsWaiting()
+    {
+        var slot = new SlotViewModel(3, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+
+        slot.Status.Should().Be("Waiting");
+        slot.Voltage.Should().Be("–");
+        slot.RunTime.Should().Be("–");
+    }
+
+    [Fact]
+    public void Status_UndocumentedCode_ShowsNumber()
+    {
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+
+        slot.Update(CreateReading(Data with { Status = (SlotStatus)77 }));
+
+        slot.Status.Should().Be("Unknown (77)");
+        slot.Kind.Should().Be(StatusKind.Idle);
+    }
+
+    [Fact]
+    public void Text_EveryKnownStatus_HasOwnText()
+    {
+        var texts = Enum.GetValues<SlotStatus>().Select(status => status.Text).ToArray();
+
+        texts.Should().OnlyHaveUniqueItems().And.NotContain(TextKey.StatusUnknown);
+    }
+
+    [Fact]
+    public void Kind_ErrorStatus_IsError()
+    {
+        var kinds = Enum.GetValues<SlotStatus>().Where(status => status.IsError).Select(status => status.Kind);
+
+        kinds.Should().NotBeEmpty().And.AllBeEquivalentTo(StatusKind.Error);
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private static SlotReading CreateReading(LiveData data) => new(DateTimeOffset.UnixEpoch, data.Slot, data, null);
+
+    #endregion
+}

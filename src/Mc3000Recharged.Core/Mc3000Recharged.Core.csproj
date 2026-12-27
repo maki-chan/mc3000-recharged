@@ -13,6 +13,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Mc3000Recharged.Core.Tests" />
     <InternalsVisibleTo Include="Mc3000Recharged.Cli.Tests" />
+    <InternalsVisibleTo Include="Mc3000Recharged.App.Tests" />
   </ItemGroup>
 
 </Project>

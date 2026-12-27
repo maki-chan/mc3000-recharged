@@ -1,0 +1,76 @@
+using System.Globalization;
+using System.Resources;
+using Avalonia.Controls;
+using Mc3000Recharged.App.Enums;
+
+namespace Mc3000Recharged.App.Localization;
+
+/// <summary>Supplies all texts of the user interface in the selected language. English replaces missing translations.</summary>
+internal sealed class Localizer(AppLanguage language)
+{
+    #region Constants
+
+    /// <summary>In XAML, a text is used as {DynamicResource Text.Settings}, for example.</summary>
+    internal const string ResourcePrefix = "Text.";
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>The files Resources/Texts.resx and Resources/Texts.de.resx.</summary>
+    internal static readonly ResourceManager Texts = new("Mc3000Recharged.App.Resources.Texts", typeof(Localizer).Assembly);
+
+    #endregion
+
+    #region Events
+
+    internal event EventHandler? LanguageChanged;
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>Also decides on the format of numbers.</summary>
+    internal CultureInfo Culture { get; private set; } = GetCulture(language);
+
+    internal AppLanguage Language
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            Culture = GetCulture(value);
+            LanguageChanged?.Invoke(this, EventArgs.Empty);
+        }
+    } = language;
+
+    internal string this[TextKey key] => Texts.GetString(key.ToString(), Culture) ?? key.ToString();
+
+    #endregion
+
+    #region Internal Methods
+
+    internal static CultureInfo GetCulture(AppLanguage language) => CultureInfo.GetCultureInfo(language == AppLanguage.German ? "de-DE" : "en-US");
+
+    internal string Format(TextKey key, params object[] values) => string.Format(Culture, this[key], values);
+
+    /// <summary>Creates resources with all texts, which XAML can use.</summary>
+    internal ResourceDictionary CreateResources()
+    {
+        var resources = new ResourceDictionary();
+
+        foreach (var key in Enum.GetValues<TextKey>())
+        {
+            resources.Add(ResourcePrefix + key, this[key]);
+        }
+
+        return resources;
+    }
+
+    #endregion
+}

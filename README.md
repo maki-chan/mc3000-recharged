@@ -8,7 +8,7 @@ A modern monitoring and settings application for the SkyRC MC3000 battery charge
 
 ## Status
 
-Early development. The library and the simulated charger exist, the desktop application does not yet.
+Early development. The desktop application can only show the values of the simulated charger yet.
 
 **Reading by USB has been tested with one real charger (firmware 1.27), but only with empty slots. Running programs,
 writing settings, and starting or stopping slots have never been tested with a real charger.**
@@ -17,8 +17,10 @@ writing settings, and starting or stopping slots have never been tested with a r
 | --- | --- |
 | `src/Mc3000Recharged.Core` | Protocol, USB connection, client, and simulated charger |
 | `src/Mc3000Recharged.Cli` | Command line program that only reads |
+| `src/Mc3000Recharged.App` | Desktop application, so far only for the simulated charger |
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library, which only use the simulated charger |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program, also without a real charger |
+| `tests/Mc3000Recharged.App.Tests` | Tests of the desktop application, also without a real charger |
 
 ## Build and test
 
@@ -28,6 +30,19 @@ Requires the .NET 11 SDK (11.0.101 or newer).
 dotnet build
 dotnet test
 ```
+
+The build tools of Avalonia send usage data. To prevent this, set the environment variable
+`AVALONIA_TELEMETRY_OPTOUT` to `1` before you build.
+
+## Desktop application
+
+```
+dotnet run --project src/Mc3000Recharged.App -- --simulate --speed 60
+```
+
+`--speed` makes the simulated charger run faster, and the time axis of the curves with it. Without `--simulate`, the application starts but does not connect,
+because it cannot use a real charger yet. Language, appearance, polling rate, and time range are stored on this
+computer and kept after a restart.
 
 ## Command line
 

@@ -1,0 +1,121 @@
+using Mc3000Recharged.App.Connection;
+using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Extensions;
+using Mc3000Recharged.App.Localization;
+using Mc3000Recharged.App.Settings;
+
+namespace Mc3000Recharged.App.ViewModels;
+
+/// <summary>The main window with its navigation and its status bar.</summary>
+internal sealed class MainViewModel : ObservableObject
+{
+    #region Fields
+
+    private readonly SettingsService _settings;
+    private readonly Localizer _localizer;
+    private readonly ChargerMonitor _monitor;
+    private AppPage _page = AppPage.Monitor;
+    private bool _isSettingsOpen;
+
+    #endregion
+
+    #region Properties
+
+    public MonitorViewModel Monitor { get; }
+
+    public SettingsViewModel Settings { get; }
+
+    public IReadOnlyList<Choice> Pages { get; }
+
+    public bool IsMonitorPage => _page == AppPage.Monitor;
+
+    public string PageTitle => Pages.First(page => page.IsSelected).Text;
+
+    public bool IsSettingsOpen
+    {
+        get => _isSettingsOpen;
+        private set => Set(ref _isSettingsOpen, value);
+    }
+
+    public Command OpenSettingsCommand { get; }
+
+    public string ConnectionText => _localizer[_monitor.State switch
+    {
+        ConnectionState.Connected => TextKey.ConnectionSimulated,
+        ConnectionState.Lost => TextKey.ConnectionLost,
+        _ => TextKey.ConnectionNone,
+    }];
+
+    public string? FirmwareText => _monitor.Firmware is { } firmware ? _localizer.Format(TextKey.Firmware, firmware) : null;
+
+    /// <summary>Every slot reports the temperature of the charger. The highest one is shown, to be on the safe side.</summary>
+    public string? ChargerTemperatureText => Monitor.Slots.Max(slot => slot.ChargerTemperatureC) is { } temperature
+        ? _localizer.Format(TextKey.ChargerTemperature, temperature.ToString("F0", _localizer.Culture))
+        : null;
+
+    public string? WarningText
+    {
+        get
+        {
+            var slot = Monitor.Slots.Select((slot, index) => slot.HasError ? index + 1 : 0).FirstOrDefault(number => number > 0);
+
+            return slot > 0 ? _localizer.Format(TextKey.NoAnswer, slot) : null;
+        }
+    }
+
+    public string PollingRateText => _localizer.Format(TextKey.PollingRateStatus, _localizer[_settings.Current.PollingRate.Text]);
+
+    #endregion
+
+    #region Constructors
+
+    internal MainViewModel(SettingsService settings, Localizer localizer, ChargerMonitor monitor)
+    {
+        _settings = settings;
+        _localizer = localizer;
+        _monitor = monitor;
+        Monitor = new MonitorViewModel(settings, localizer, monitor);
+        Settings = new SettingsViewModel(settings, localizer, () => IsSettingsOpen = false);
+        OpenSettingsCommand = new Command(() => IsSettingsOpen = true);
+        Pages =
+        [
+            CreatePage(AppPage.Monitor, TextKey.Monitor),
+            CreatePage(AppPage.Recordings, TextKey.Recordings),
+            CreatePage(AppPage.Presets, TextKey.Presets),
+        ];
+
+        settings.Changed += (_, _) => Refresh();
+        localizer.LanguageChanged += (_, _) => Refresh();
+        monitor.StateChanged += (_, _) => RaiseAllChanged();
+
+        // The slots were updated before, because their view model is older and gets the event first.
+        monitor.ReadingReceived += (_, _) => RaiseAllChanged();
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private Choice CreatePage(AppPage page, TextKey text)
+    {
+        return new Choice(() => _localizer[text], () => _page == page, () => ShowPage(page));
+    }
+
+    private void ShowPage(AppPage page)
+    {
+        _page = page;
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        foreach (var page in Pages)
+        {
+            page.Refresh();
+        }
+
+        RaiseAllChanged();
+    }
+
+    #endregion
+}

@@ -1,0 +1,108 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Mc3000Recharged.App.Controls"
+        xmlns:v="using:Mc3000Recharged.App.Views"
+        xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+        x:Class="Mc3000Recharged.App.Views.MainWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:MainViewModel"
+        Title="MC3000 Recharged"
+        Width="1280"
+        Height="840"
+        MinWidth="980"
+        MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="56"
+        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton,MaximizeButton,CloseButton">
+
+  <Window.Styles>
+    <Style Selector="StackPanel#Pages > RadioButton">
+      <Setter Property="Theme" Value="{StaticResource NavigationTheme}" />
+      <Setter Property="GroupName" Value="Pages" />
+      <Setter Property="WindowDecorationProperties.ElementRole" Value="User" />
+      <Setter Property="ContentTemplate">
+        <DataTemplate x:DataType="vm:Choice">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <c:Icon VerticalAlignment="Center" Data="{Binding $parent[RadioButton].((Geometry)Tag)}" Size="16" />
+            <TextBlock VerticalAlignment="Center" Text="{Binding Text}" />
+          </StackPanel>
+        </DataTemplate>
+      </Setter>
+    </Style>
+  </Window.Styles>
+
+  <Panel>
+    <DockPanel>
+      <!-- The header replaces the title bar. The free space on the right belongs to the buttons of the window. -->
+      <Border Name="Header"
+              DockPanel.Dock="Top"
+              Height="56"
+              Padding="20,0,150,0"
+              Background="{DynamicResource CardBrush}"
+              BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="0,0,0,1"
+              WindowDecorationProperties.ElementRole="TitleBar">
+        <DockPanel VerticalAlignment="Center">
+          <TextBlock DockPanel.Dock="Left"
+                     Margin="0,0,26,0"
+                     VerticalAlignment="Center"
+                     Classes="strong"
+                     FontSize="15"
+                     IsHitTestVisible="False"
+                     Text="MC3000 Recharged" />
+          <Button DockPanel.Dock="Right"
+                  Classes="icon"
+                  Command="{Binding OpenSettingsCommand}"
+                  WindowDecorationProperties.ElementRole="User"
+                  AutomationProperties.Name="{DynamicResource Text.Settings}"
+                  ToolTip.Tip="{DynamicResource Text.Settings}">
+            <c:Icon Data="{StaticResource SettingsIcon}" Size="18" />
+          </Button>
+          <StackPanel Name="Pages" HorizontalAlignment="Left" Orientation="Horizontal" Spacing="8">
+            <RadioButton AutomationProperties.Name="{Binding Pages[0].Text}"
+                         Content="{Binding Pages[0]}"
+                         IsChecked="{Binding Pages[0].IsSelected}"
+                         Tag="{StaticResource ActivityIcon}" />
+            <RadioButton AutomationProperties.Name="{Binding Pages[1].Text}"
+                         Content="{Binding Pages[1]}"
+                         IsChecked="{Binding Pages[1].IsSelected}"
+                         Tag="{StaticResource HistoryIcon}" />
+            <RadioButton AutomationProperties.Name="{Binding Pages[2].Text}"
+                         Content="{Binding Pages[2]}"
+                         IsChecked="{Binding Pages[2].IsSelected}"
+                         Tag="{StaticResource SlidersIcon}" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <Border DockPanel.Dock="Bottom"
+              Height="30"
+              Padding="20,0"
+              BorderBrush="{DynamicResource LineBrush}"
+              BorderThickness="0,1,0,0">
+        <DockPanel VerticalAlignment="Center" TextElement.FontSize="12">
+          <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding PollingRateText}" />
+          <StackPanel Orientation="Horizontal" Spacing="22">
+            <TextBlock Classes="muted" Text="{Binding ConnectionText}" />
+            <TextBlock Classes="muted" IsVisible="{Binding FirmwareText, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding FirmwareText}" />
+            <TextBlock Classes="muted"
+                       IsVisible="{Binding ChargerTemperatureText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Text="{Binding ChargerTemperatureText}" />
+            <TextBlock Foreground="{DynamicResource WarningBrush}"
+                       IsVisible="{Binding WarningText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Text="{Binding WarningText}" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <Panel>
+        <v:MonitorView DataContext="{Binding Monitor}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsMonitorPage}" />
+        <v:MessageView IsVisible="{Binding !IsMonitorPage}" Title="{Binding PageTitle}" Message="{DynamicResource Text.PageFollows}" />
+      </Panel>
+    </DockPanel>
+
+    <v:SettingsDialog DataContext="{Binding Settings}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsSettingsOpen}" />
+  </Panel>
+
+</Window>

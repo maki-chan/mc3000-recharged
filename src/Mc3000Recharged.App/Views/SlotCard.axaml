@@ -1,0 +1,105 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Mc3000Recharged.App.Controls"
+             xmlns:ch="using:Mc3000Recharged.App.Charts"
+             xmlns:e="using:Mc3000Recharged.App.Enums"
+             xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+             x:Class="Mc3000Recharged.App.Views.SlotCard"
+             x:ClassModifier="internal"
+             x:DataType="vm:SlotViewModel"
+             Name="Root"
+             AutomationProperties.Name="{Binding Name}">
+
+  <UserControl.Styles>
+    <Style Selector="StackPanel#StatusPanel">
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedTextBrush}" />
+      <Style Selector="^.resting c|Icon">
+        <Setter Property="Data" Value="{StaticResource PauseIcon}" />
+        <Setter Property="IsFilled" Value="True" />
+      </Style>
+      <Style Selector="^.charging">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource ChargingBrush}" />
+        <Style Selector="^ c|Icon">
+          <Setter Property="Data" Value="{StaticResource ZapIcon}" />
+          <Setter Property="IsFilled" Value="True" />
+        </Style>
+      </Style>
+      <Style Selector="^.discharging">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource DischargingBrush}" />
+        <Style Selector="^ c|Icon">
+          <Setter Property="Data" Value="{StaticResource ArrowDownIcon}" />
+        </Style>
+      </Style>
+      <Style Selector="^.finished">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource FinishedBrush}" />
+        <Style Selector="^ c|Icon">
+          <Setter Property="Data" Value="{StaticResource CheckIcon}" />
+        </Style>
+      </Style>
+      <Style Selector="^.error">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource ErrorBrush}" />
+        <Style Selector="^ c|Icon">
+          <Setter Property="Data" Value="{StaticResource TriangleAlertIcon}" />
+        </Style>
+      </Style>
+    </Style>
+    <Style Selector="Grid#Values > TextBlock">
+      <Setter Property="Padding" Value="0,2.5" />
+    </Style>
+    <Style Selector="Grid#Values > TextBlock.strong">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="TextBlock.missing">
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Border Padding="14,12,14,10"
+          Background="{DynamicResource CardBrush}"
+          BorderBrush="{DynamicResource LineBrush}"
+          BorderThickness="1"
+          CornerRadius="12">
+    <StackPanel>
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Classes="strong" Text="{Binding Name}" />
+        <StackPanel Name="StatusPanel"
+                    HorizontalAlignment="Right"
+                    Classes.resting="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Resting}}"
+                    Classes.charging="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Charging}}"
+                    Classes.discharging="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Discharging}}"
+                    Classes.finished="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Finished}}"
+                    Classes.error="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Error}}"
+                    Orientation="Horizontal"
+                    Spacing="5">
+          <c:Icon VerticalAlignment="Center" />
+          <TextBlock Classes="strong small" VerticalAlignment="Center" Text="{Binding Status}" />
+        </StackPanel>
+      </DockPanel>
+      <TextBlock Margin="0,4,0,3" Classes="muted small" Text="{Binding Battery}" />
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <TextBlock Classes="strong" FontSize="32" LetterSpacing="-0.64" Text="{Binding Voltage}" />
+        <TextBlock Margin="0,0,0,5" VerticalAlignment="Bottom" Classes="muted" FontSize="17" FontWeight="Medium" Text="V" />
+      </StackPanel>
+      <ch:Sparkline Height="48"
+                    Margin="-4,4,-4,6"
+                    AutomationProperties.Name="{DynamicResource Text.VoltageCurve}"
+                    Curve="{Binding Curve}"
+                    Ring="{DynamicResource CardBrush}"
+                    Stroke="{Binding #Root.Accent}" />
+      <Grid Name="Values" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+        <TextBlock Classes="muted" Text="{DynamicResource Text.Current}" />
+        <TextBlock Grid.Row="0" Grid.Column="1" Classes="strong" Text="{Binding Current}" />
+        <TextBlock Grid.Row="1" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.Capacity}" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Classes="strong" Text="{Binding Capacity}" />
+        <TextBlock Grid.Row="2" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.Temperature}" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Classes="strong" Text="{Binding Temperature}" />
+        <TextBlock Grid.Row="3" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.Resistance}" />
+        <TextBlock Grid.Row="3" Grid.Column="1" Classes="strong" Classes.missing="{Binding !HasResistance}" Text="{Binding Resistance}" />
+        <TextBlock Grid.Row="4" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.RunTime}" />
+        <TextBlock Grid.Row="4" Grid.Column="1" Classes="strong" Text="{Binding RunTime}" />
+      </Grid>
+    </StackPanel>
+  </Border>
+
+</UserControl>

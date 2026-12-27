@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Mc3000Recharged.App.Views.MessageView"
+             x:ClassModifier="internal"
+             Name="Root">
+
+  <StackPanel MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+    <TextBlock Classes="strong" FontSize="17" Text="{Binding #Root.Title}" TextAlignment="Center" />
+    <TextBlock Classes="muted" Text="{Binding #Root.Message}" TextAlignment="Center" TextWrapping="Wrap" />
+  </StackPanel>
+
+</UserControl>

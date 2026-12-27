@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Monitor" xml:space="preserve">
+    <value>Monitor</value>
+  </data>
+  <data name="Recordings" xml:space="preserve">
+    <value>Aufzeichnungen</value>
+  </data>
+  <data name="Presets" xml:space="preserve">
+    <value>Voreinstellungen</value>
+  </data>
+  <data name="PageFollows" xml:space="preserve">
+    <value>Diese Seite folgt in einer späteren Version.</value>
+  </data>
+  <data name="Slots" xml:space="preserve">
+    <value>Slots</value>
+  </data>
+  <data name="Slot" xml:space="preserve">
+    <value>Slot {0}</value>
+  </data>
+  <data name="Current" xml:space="preserve">
+    <value>Strom</value>
+  </data>
+  <data name="Capacity" xml:space="preserve">
+    <value>Kapazität</value>
+  </data>
+  <data name="Temperature" xml:space="preserve">
+    <value>Temperatur</value>
+  </data>
+  <data name="Resistance" xml:space="preserve">
+    <value>Innenwiderstand</value>
+  </data>
+  <data name="RunTime" xml:space="preserve">
+    <value>Laufzeit</value>
+  </data>
+  <data name="VoltageCurve" xml:space="preserve">
+    <value>Spannungskurve</value>
+  </data>
+  <data name="TimeRange" xml:space="preserve">
+    <value>Zeitraum</value>
+  </data>
+  <data name="TimeRangeOneHour" xml:space="preserve">
+    <value>1 Stunde</value>
+  </data>
+  <data name="TimeRangeThreeHours" xml:space="preserve">
+    <value>3 Stunden</value>
+  </data>
+  <data name="TimeRangeSixHours" xml:space="preserve">
+    <value>6 Stunden</value>
+  </data>
+  <data name="TimeRangeTwelveHours" xml:space="preserve">
+    <value>12 Stunden</value>
+  </data>
+  <data name="TimeRangeOneDay" xml:space="preserve">
+    <value>24 Stunden</value>
+  </data>
+  <data name="TimeRangeAll" xml:space="preserve">
+    <value>Alles</value>
+  </data>
+  <data name="StatusWaiting" xml:space="preserve">
+    <value>Wartet</value>
+  </data>
+  <data name="StatusStandby" xml:space="preserve">
+    <value>Bereit</value>
+  </data>
+  <data name="StatusCharging" xml:space="preserve">
+    <value>Lädt</value>
+  </data>
+  <data name="StatusDischarging" xml:space="preserve">
+    <value>Entlädt</value>
+  </data>
+  <data name="StatusResting" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="StatusFinished" xml:space="preserve">
+    <value>Fertig</value>
+  </data>
+  <data name="StatusInputVoltageLow" xml:space="preserve">
+    <value>Eingang zu niedrig</value>
+  </data>
+  <data name="StatusInputVoltageHigh" xml:space="preserve">
+    <value>Eingang zu hoch</value>
+  </data>
+  <data name="StatusAdc1Error" xml:space="preserve">
+    <value>ADC-1-Fehler</value>
+  </data>
+  <data name="StatusAdc2Error" xml:space="preserve">
+    <value>ADC-2-Fehler</value>
+  </data>
+  <data name="StatusBatteryBreak" xml:space="preserve">
+    <value>Akku getrennt</value>
+  </data>
+  <data name="StatusCheckBattery" xml:space="preserve">
+    <value>Akku prüfen</value>
+  </data>
+  <data name="StatusCapacityLimit" xml:space="preserve">
+    <value>Kapazitätsgrenze</value>
+  </data>
+  <data name="StatusTimeLimit" xml:space="preserve">
+    <value>Zeitgrenze</value>
+  </data>
+  <data name="StatusChargerTooHot" xml:space="preserve">
+    <value>Ladegerät zu heiß</value>
+  </data>
+  <data name="StatusBatteryTooHot" xml:space="preserve">
+    <value>Akku zu heiß</value>
+  </data>
+  <data name="StatusOverloadOrShortCircuit" xml:space="preserve">
+    <value>Überlast, Kurzschluss</value>
+  </data>
+  <data name="StatusReversePolarity" xml:space="preserve">
+    <value>Verpolt</value>
+  </data>
+  <data name="StatusUnknown" xml:space="preserve">
+    <value>Unbekannt ({0})</value>
+  </data>
+  <data name="ConnectionNone" xml:space="preserve">
+    <value>Nicht verbunden</value>
+  </data>
+  <data name="ConnectionSimulated" xml:space="preserve">
+    <value>Simulierter MC3000</value>
+  </data>
+  <data name="ConnectionLost" xml:space="preserve">
+    <value>Verbindung verloren</value>
+  </data>
+  <data name="NoAnswer" xml:space="preserve">
+    <value>Slot {0} hat nicht geantwortet</value>
+  </data>
+  <data name="NoChargerTitle" xml:space="preserve">
+    <value>Kein Ladegerät verbunden</value>
+  </data>
+  <data name="NoChargerHint" xml:space="preserve">
+    <value>Diese Version kennt nur das simulierte Ladegerät. Starte die App dafür mit --simulate.</value>
+  </data>
+  <data name="Firmware" xml:space="preserve">
+    <value>Firmware {0}</value>
+  </data>
+  <data name="ChargerTemperature" xml:space="preserve">
+    <value>Ladegerät {0} °C</value>
+  </data>
+  <data name="PollingRateStatus" xml:space="preserve">
+    <value>Abfragerate: {0}</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="General" xml:space="preserve">
+    <value>Allgemein</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Darstellung</value>
+  </data>
+  <data name="ThemeSystem" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="ThemeSystemHint" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="ThemeLight" xml:space="preserve">
+    <value>Hell</value>
+  </data>
+  <data name="ThemeDark" xml:space="preserve">
+    <value>Dunkel</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="LanguageHint" xml:space="preserve">
+    <value>Stellt die ganze App um</value>
+  </data>
+  <data name="Connection" xml:space="preserve">
+    <value>Verbindung</value>
+  </data>
+  <data name="PollingRate" xml:space="preserve">
+    <value>Abfragerate</value>
+  </data>
+  <data name="PollingRateStandard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="PollingRateHigh" xml:space="preserve">
+    <value>Hohe Auflösung</value>
+  </data>
+  <data name="PollingRateHighest" xml:space="preserve">
+    <value>Höchste Auflösung</value>
+  </data>
+  <data name="PollingRateHint" xml:space="preserve">
+    <value>Alle {0} ms, {1} Werte pro Slot und Sekunde</value>
+  </data>
+  <data name="PollingRateHintOne" xml:space="preserve">
+    <value>Alle {0} ms, 1 Wert pro Slot und Sekunde</value>
+  </data>
+  <data name="NotRecommended" xml:space="preserve">
+    <value>Nicht empfohlen</value>
+  </data>
+  <data name="SettingsSaved" xml:space="preserve">
+    <value>Änderungen gelten sofort und bleiben nach einem Neustart erhalten.</value>
+  </data>
+  <data name="SettingsNotSaved" xml:space="preserve">
+    <value>Änderungen gelten sofort, konnten aber nicht gespeichert werden.</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Schließen</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Fertig</value>
+  </data>
+</root>

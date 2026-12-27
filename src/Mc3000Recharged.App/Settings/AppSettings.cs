@@ -1,0 +1,20 @@
+using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.Core.Enums;
+
+namespace Mc3000Recharged.App.Settings;
+
+/// <summary>The settings of the app itself, not those of the charger. The defaults apply to the first start.</summary>
+internal sealed record AppSettings
+{
+    #region Properties
+
+    internal AppLanguage Language { get; init; } = AppLanguage.English;
+
+    internal AppTheme Theme { get; init; } = AppTheme.System;
+
+    internal PollingRate PollingRate { get; init; } = PollingRate.Standard;
+
+    internal TimeRange TimeRange { get; init; } = TimeRange.ThreeHours;
+
+    #endregion
+}

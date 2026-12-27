@@ -22,15 +22,15 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | --- | --- |
 | `src/Mc3000Recharged.Core` | Protocol, limits, USB connection, client and simulated charger. No dependency on a user interface |
 | `src/Mc3000Recharged.Cli` | Command line program, which connects read-only |
+| `src/Mc3000Recharged.App` | Desktop app with Avalonia. So far, it only shows the values of the simulated charger |
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
+| `tests/Mc3000Recharged.App.Tests` | Tests of the app, which run its windows without a screen |
 | `build/Create-Package.ps1` | Builds, tries out and packs the command line program for one system |
 | `build/Inspect-Code.ps1` | Checks the code with the inspections of Rider, using InspectCode from `dotnet-tools.json` |
 | `docs/coding-style.md` | Rules for code and tests |
-| `licenses` | License texts of the packages that are part of the released program |
+| `licenses` | License texts of the packages, fonts and icons that are part of the released programs |
 | `.github/workflows` | `ci.yml` builds, tests and inspects every push, `release.yml` turns a version tag into a release draft |
-
-The desktop app will use Avalonia. It does not exist yet.
 
 Inside `Core`:
 
@@ -38,6 +38,14 @@ Inside `Core`:
 - `Transport` sends and receives packets of 64 bytes, one request at a time.
 - `Client` is the public way to use a charger.
 - `Simulation` behaves like a charger and speaks the same protocol.
+
+Inside `App`:
+
+- `AppSession` creates and connects all parts. There is no package for dependency injection or MVVM.
+- `Connection` reads the charger in the background. `ChargerMonitor` is the only class that polls the charger.
+- `Settings` stores the settings of the app in a JSON file in the user's folder for application data.
+- `Localization` and `Resources` hold the texts, `Charts` the history and the small curves.
+- `ViewModels` hold the state of the `Views`. `Styles` hold colors, icons and the look of the controls.
 
 ## Commands
 
@@ -47,9 +55,11 @@ dotnet format --verify-no-changes
 dotnet test
 pwsh build/Inspect-Code.ps1
 dotnet run --project src/Mc3000Recharged.Cli -- monitor --simulate --speed 60
+dotnet run --project src/Mc3000Recharged.App -- --simulate --speed 60
 ```
 
-- Without `--simulate`, the last command connects to a real charger.
+- Without `--simulate`, the command line program connects to a real charger. The app does not connect at all then, because it cannot use a real charger yet.
+- Set the environment variable `AVALONIA_TELEMETRY_OPTOUT=1` before you build. Otherwise, the build tools of Avalonia send usage data.
 - Run a single test class with `dotnet test --filter FullyQualifiedName~PacketParserTests`.
 - `pwsh build/Create-Package.ps1 -Runtime win-x64` creates the release package in `artifacts/packages`. The runtime must match the system it runs on.
 - The first three commands must succeed before you call a change finished. Report failures as they are.
@@ -71,6 +81,20 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Build tests in the order arrange, act, assert, with one blank line between the blocks and no comments that name them.
 - Never write `data?.Slot.Should()` in a test, because it checks nothing if `data` is `null`. Write `(data?.Slot).Should()`.
 
+## User interface
+
+- Every text belongs in `Texts.resx` (English, the default), `Texts.de.resx` (German) and `TextKey`. The tests find missing translations. Use `{DynamicResource Text.<Key>}` in XAML, so that the language changes without a restart.
+- Format numbers with the culture of `Localizer`, never with the one of the system.
+- Take colors only from `Styles/Colors.axaml`, with `DynamicResource`, and define each one for light and dark.
+- Never show a state by color alone. Add an icon or a text.
+- Give important actions a visible label. A button with only an icon needs a tooltip and `AutomationProperties.Name`.
+- Icons come from [Lucide](https://lucide.dev). Copy only the paths of the icons that are used to `Styles/Icons.axaml`. Do not add an icon package. Fill a status icon with `IsFilled` if its shape is closed and can still be recognized.
+- Every setting survives a restart. An unknown or damaged value falls back to its default and must not reset the others.
+- Show values that are no longer updated differently from current ones.
+- Move things only briefly when something changes, never all the time, and not at all if the system has switched off animations (`SystemMotion`). Numbers never wait for a movement.
+- Tests of windows use `TestApp` and a temporary folder. They must never read or write the settings of the user.
+- Check a visible change in the running app, in light and dark and in both languages.
+
 ## Versions, workflows and releases
 
 - The version comes from the Git tag through MinVer. Never write a version number into a project file or the code.
@@ -82,6 +106,7 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 ## Dependencies and sources
 
 - Ask before you add a NuGet package. Its license must be compatible with MIT. If it becomes part of the released program, add its license text to `licenses`.
+- Use only the parts of Avalonia under the MIT license. Do not add products of Avalonia that cost money or need an account.
 - Do not add files, code or firmware from SkyRC, and do not copy code from projects under the GPL.
 - Mark facts about the protocol as unconfirmed until they have been checked with a real charger. The list is in [README.md](README.md).
 
