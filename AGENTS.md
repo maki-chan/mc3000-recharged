@@ -24,6 +24,9 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `src/Mc3000Recharged.Cli` | Command line program, which connects read-only |
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
+| `build/Create-Package.ps1` | Builds, tries out and packs the command line program for one system |
+| `licenses` | License texts of the packages that are part of the released program |
+| `.github/workflows` | `ci.yml` builds and tests every push, `release.yml` turns a version tag into a release draft |
 
 The desktop app will use Avalonia. It does not exist yet.
 
@@ -45,6 +48,7 @@ dotnet run --project src/Mc3000Recharged.Cli -- monitor --simulate --speed 60
 
 - Without `--simulate`, the last command connects to a real charger.
 - Run a single test class with `dotnet test --filter FullyQualifiedName~PacketParserTests`.
+- `pwsh build/Create-Package.ps1 -Runtime win-x64` creates the release package in `artifacts/packages`. The runtime must match the system it runs on.
 - The first three commands must succeed before you call a change finished. Report failures as they are.
 
 ## Code style that no tool checks
@@ -61,13 +65,17 @@ The build, `dotnet format` and the tests find most violations. Do not switch off
 - Document the public types of the library with XML comments.
 - One type per file. Extensions for a type may be in the file of that type, all others belong in `Extensions`.
 
-## Versions
+## Versions, workflows and releases
 
 - The version comes from the Git tag through MinVer. Never write a version number into a project file or the code.
+- Never create, move, delete or push a tag, and never publish a release, unless the person you work for has approved exactly that. A pushed version tag starts a release.
+- Never store signing keys or other secrets in the repository or on GitHub. The maintainer signs the checksums on their own device.
+- Pin every action in a workflow to a full commit hash, with its version in a comment behind it. Give each job only the permissions it needs.
+- Do not add macOS to `ci.yml` while the repository is private, because its minutes are expensive.
 
 ## Dependencies and sources
 
-- Ask before you add a NuGet package. Its license must be compatible with MIT.
+- Ask before you add a NuGet package. Its license must be compatible with MIT. If it becomes part of the released program, add its license text to `licenses`.
 - Do not add files, code or firmware from SkyRC, and do not copy code from projects under the GPL.
 - Mark facts about the protocol as unconfirmed until they have been checked with a real charger. The list is in [README.md](README.md).
 

@@ -22,6 +22,8 @@ Open an issue and discuss the idea before you write code. This avoids work on ch
 - Add or update tests where possible, and make sure `dotnet test` passes.
 - Describe how you tested the change.
 
+GitHub builds and tests every push and pull request on Windows and Linux. macOS is only tested for releases, because it is expensive while the repository is private.
+
 ## Code style
 
 Most rules are set up in `.editorconfig`, and warnings are errors. Before you open a pull request, make sure that these commands succeed:
@@ -125,9 +127,33 @@ Name tests `Method_Situation_Result`, for example `ParseLive_WrongChecksum_Throw
 
 All commits must be signed and show as "Verified" on GitHub. GPG, SSH and S/MIME signatures are all fine. See GitHub's guide on [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
 
-## Versions
+## Dependencies
+
+The license of a new package must be compatible with MIT. If the package becomes part of the released program, add its license text to the `licenses` folder, which is included in every release.
+
+## Versions and releases
 
 The version comes from the latest Git tag and is set by [MinVer](https://github.com/adamralph/minver) while building. It is not written down anywhere else. Commits after a tag get a version like `0.1.1-alpha.0.5`, which is five commits after `v0.1.0`. MinVer needs the history for this, so do not use a shallow clone.
+
+Only the maintainer creates releases:
+
+1. Create a signed tag on a commit of `main` and push it. Versions with a suffix, such as `v0.2.0-beta.1`, become pre-releases.
+
+   ```
+   git tag -s v0.1.0 -m "v0.1.0"
+   git push origin v0.1.0
+   ```
+
+2. GitHub checks the signature of the tag, runs the tests on Windows, Linux and macOS, builds a package on each of them and creates a draft of the release with the checksums in `SHA256SUMS`.
+3. Download `SHA256SUMS` from the draft and sign it. The private key stays on your own device and must never be stored on GitHub.
+
+   ```
+   gpg --armor --detach-sign SHA256SUMS
+   ```
+
+4. Add `SHA256SUMS.asc` to the draft, check the notes and publish the release.
+
+To check a download, run `gpg --verify SHA256SUMS.asc SHA256SUMS` and compare the checksum of the package with the one in `SHA256SUMS`.
 
 ## Use of AI
 
