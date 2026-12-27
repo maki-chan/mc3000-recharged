@@ -1,0 +1,75 @@
+# Instructions for AI agents
+
+MC3000 Recharged is an unofficial app for the SkyRC MC3000 battery charger, written in C# for .NET 11. It is meant to replace the official Windows software for monitoring and settings on Windows, Linux and macOS.
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before you change anything. It holds the complete rules. This file only adds what an agent needs to know first.
+
+Keep this file up to date. If a change adds a project, a command or a rule, or makes a sentence here wrong, update this file in the same commit.
+
+## Safety comes first
+
+Wrong charging values can damage batteries and cause fires. These rules have no exceptions:
+
+- Never send, add or prepare commands that write firmware (`0x88`). Firmware updates are out of scope.
+- Never bypass, weaken or remove the checks before sending: `CommandGuard`, `SettingsValidator`, `BatteryLimits` and the write sequence in `Mc3000Client`. Everything that is sent goes through `Mc3000Client`.
+- Never raise a limit or allow a new value without a source for it and tests for both sides of the limit. If the source is missing, ask.
+- Use the simulated charger. Do not connect to a real charger unless the person you work for has asked for it. Even then, only read (`0x55`, `0x5A`, `0x5F`). Writing settings, starting and stopping each need their explicit approval first.
+- Do not claim that something works on a real charger if only the simulator was used.
+
+## Projects
+
+| Path | Content |
+| --- | --- |
+| `src/Mc3000Recharged.Core` | Protocol, limits, USB connection, client and simulated charger. No dependency on a user interface |
+| `src/Mc3000Recharged.Cli` | Command line program, which connects read-only |
+| `tests/Mc3000Recharged.Core.Tests` | Tests of the library |
+| `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
+
+The desktop app will use Avalonia. It does not exist yet.
+
+Inside `Core`:
+
+- `Protocol` turns bytes into values and back. Byte positions are named in `Protocol/Layouts`.
+- `Transport` sends and receives packets of 64 bytes, one request at a time.
+- `Client` is the public way to use a charger.
+- `Simulation` behaves like a charger and speaks the same protocol.
+
+## Commands
+
+```
+dotnet build
+dotnet format --verify-no-changes
+dotnet test
+dotnet run --project src/Mc3000Recharged.Cli -- monitor --simulate --speed 60
+```
+
+- Without `--simulate`, the last command connects to a real charger.
+- Run a single test class with `dotnet test --filter FullyQualifiedName~PacketParserTests`.
+- The first three commands must succeed before you call a change finished. Report failures as they are.
+
+## Code style that no tool checks
+
+The build, `dotnet format` and the tests find most violations. Do not switch off a rule, suppress a warning or weaken a test to get a clean build. Pay attention to the rules that nothing enforces:
+
+- Put a blank line before `if`, `for`, `foreach`, `while`, `do`, `switch`, `try`, `lock`, `return`, `break`, `continue`, `throw` and before comments, but not directly after an opening brace or a `case` label.
+- Do not write comments at the end of a line. Comments explain why, not what, and are in English.
+- Keep everything as closed as possible: start with `private` and open a member only as far as needed.
+- Put each member into the correct region. The tests only check the names and the order of the regions.
+- Use `=>` only for members that fit on one line.
+- Name every magic number.
+- Avoid the null-forgiving operator `!`. If there is no other way, explain it in a comment.
+- Document the public types of the library with XML comments.
+- One type per file. Extensions for a type may be in the file of that type, all others belong in `Extensions`.
+
+## Dependencies and sources
+
+- Ask before you add a NuGet package. Its license must be compatible with MIT.
+- Do not add files, code or firmware from SkyRC, and do not copy code from projects under the GPL.
+- Mark facts about the protocol as unconfirmed until they have been checked with a real charger. The list is in [README.md](README.md).
+
+## Commits
+
+- Commit or push only if the person you work for has approved it. They review the changes first.
+- Every commit must be signed. Never skip signing, never try PINs and never force-push to `main`.
+- Name the AI tool in a `Co-Authored-By` line.
+- Keep each commit to one topic, with a message that says what changed and why.
