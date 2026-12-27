@@ -94,7 +94,7 @@ dotnet_diagnostic.VSTHRD105.severity = warning
 dotnet_diagnostic.VSTHRD116.severity = warning
 dotnet_diagnostic.VSTHRD117.severity = warning
 
-# The suffix Async, also for methods that return a task without being async. Test methods are exempt by themselves.
+# The suffix Async, also for methods that return a task without being async.
 dotnet_diagnostic.VSTHRD200.severity = warning
 
 # Off: rules for Visual Studio extensions, or for the library Microsoft.VisualStudio.Threading that is not used here
@@ -190,3 +190,6 @@ dotnet_diagnostic.VSTHRD111.severity = warning
 
 # Test classes must be public.
 dotnet_diagnostic.CA1515.severity = none
+
+# Test names follow their own pattern. The build exempts them because of a suppressor in xunit.analyzers, but Rider does not.
+dotnet_diagnostic.VSTHRD200.severity = none
