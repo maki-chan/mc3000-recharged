@@ -27,10 +27,12 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the app, which run its windows without a screen |
 | `build/Create-Package.ps1` | Builds, tries out and packs the command line program for one system |
+| `build/Check-Coverage.ps1` | Runs all tests and checks how much of the code they reach |
+| `build/Show-MutationReport.ps1` | Lists the changes that no test noticed, from the report of Stryker |
 | `build/Inspect-Code.ps1` | Checks the code with the inspections of Rider, using InspectCode from `dotnet-tools.json` |
 | `docs/coding-style.md` | Rules for code and tests |
 | `licenses` | License texts of the packages, fonts and icons that are part of the released programs |
-| `.github/workflows` | `ci.yml` builds, tests and inspects every push, `release.yml` turns a version tag into a release draft |
+| `.github/workflows` | `ci.yml` builds, tests and inspects every push, `mutation.yml` checks the tests of the library with Stryker once a week, `release.yml` turns a version tag into a release draft |
 
 Inside `Core`:
 
@@ -53,6 +55,7 @@ Inside `App`:
 dotnet build
 dotnet format --verify-no-changes
 dotnet test
+pwsh build/Check-Coverage.ps1
 pwsh build/Inspect-Code.ps1
 dotnet run --project src/Mc3000Recharged.Cli -- monitor --simulate --speed 60
 dotnet run --project src/Mc3000Recharged.App -- --simulate --speed 60
@@ -64,6 +67,14 @@ dotnet run --project src/Mc3000Recharged.App -- --simulate --speed 60
 - `pwsh build/Create-Package.ps1 -Runtime win-x64` creates the release package in `artifacts/packages`. The runtime must match the system it runs on.
 - The first three commands must succeed before you call a change finished. Report failures as they are.
 - Run `pwsh build/Inspect-Code.ps1` before every commit. It finds warnings that the build does not know, and fails if there are any. InspectCode has its own license from JetBrains, so ask the person you work for before you download it for the first time.
+
+## Coverage and mutation testing
+
+- The tests must reach at least 95 % of the lines and 90 % of the branches of `Core`, otherwise the workflow fails. `Cli` and `App` have lower limits that only cause a warning. All limits are in `build/Check-Coverage.ps1`.
+- Never lower a limit, leave out a class or change `stryker-config.json` to get a better result, unless the person you work for has approved it. Only the two classes that need a real charger are left out of the limit of `Core`.
+- Do not run Stryker on the computer of the person you work for unless they have asked for it, because it keeps the computer busy for minutes. The workflow `mutation.yml` can be started by hand on GitHub.
+- Do not aim for a perfect score. Add a test for a change that no test noticed only if it protects real behavior, and never change the product code for the score.
+- Stryker does not change numbers, so it cannot find a wrong value in `BatteryLimits`. Only the tests for both sides of each limit do that.
 
 ## Code style that no tool checks
 

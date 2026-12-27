@@ -1,0 +1,28 @@
+{
+  "stryker-config": {
+    "mutate": [
+      "**/*.cs",
+      "!**/Transport/HidChargerDevice.cs",
+      "!**/Transport/HidChargerTransport.cs",
+      "!**/Simulation/**/*.cs"
+    ],
+    "ignore-mutations": [
+      "string"
+    ],
+    "ignore-methods": [
+      "*ConfigureAwait",
+      "ArgumentNullException.ThrowIfNull",
+      "*SuppressFinalize"
+    ],
+    "reporters": [
+      "html",
+      "json",
+      "cleartext"
+    ],
+    "thresholds": {
+      "high": 90,
+      "low": 80,
+      "break": 0
+    }
+  }
+}

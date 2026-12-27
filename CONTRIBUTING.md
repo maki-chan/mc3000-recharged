@@ -42,6 +42,28 @@ pwsh build/Inspect-Code.ps1
 
 It uses InspectCode from JetBrains, which is not part of this project. The first run downloads about 200 MB from NuGet, and by using it you accept the [license of JetBrains](https://www.jetbrains.com/legal/docs/resharper/resharper_clt_license/).
 
+### Code coverage
+
+GitHub also measures which code the tests reach, and attaches a readable report to every run:
+
+| Project | Lines | Branches | Below the limit |
+| --- | --- | --- | --- |
+| Library (`Core`) | 95 % | 90 % | The check fails |
+| Command line program (`Cli`) | 85 % | 80 % | Warning |
+| Desktop app (`App`) | 85 % | 70 % | Warning |
+
+The limit of the library does not include `HidChargerDevice` and `HidChargerTransport`, because they need a real charger. You can run the same check yourself with PowerShell 7. The report is then in `artifacts/coverage/report`:
+
+```
+pwsh build/Check-Coverage.ps1
+```
+
+### Mutation testing
+
+Reaching a line does not mean that a test would notice a mistake in it. Once a week, [Stryker](https://stryker-mutator.io) therefore changes the code of the library in many small ways, for example `>` to `>=`, and checks whether a test fails. The result never fails a check. The maintainer can also start the workflow "Mutation testing" by hand. Its summary lists every change that no test noticed.
+
+Not all of them need a new test. Some changes make no difference, and others only affect details that are not worth a test. The simulated charger, the USB classes and changed texts are left out, see `stryker-config.json` in the tests of the library.
+
 ## Code style
 
 The rules for code and tests are in [docs/coding-style.md](docs/coding-style.md). Please read them before you write code.

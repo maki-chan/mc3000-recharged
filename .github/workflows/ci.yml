@@ -49,7 +49,23 @@ jobs:
         run: dotnet format --verify-no-changes --no-restore
 
       - name: Test
+        if: runner.os != 'Linux'
         run: dotnet test --no-build
+
+      # Once is enough, because the tests are the same on every system.
+      - name: Test and check coverage
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: ./build/Check-Coverage.ps1
+
+      # Also if the coverage is too low, because the report shows what is missing. There is none if a test has failed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux' && !cancelled()
+        with:
+          name: coverage-report
+          path: artifacts/coverage/report
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Inspect code
         if: runner.os == 'Linux'
