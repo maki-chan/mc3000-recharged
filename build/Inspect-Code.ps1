@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Checks the code with the inspections of Rider and fails if there are warnings.
+Checks the code with the inspections of Rider and fails if there are warnings or if a file was not checked.
 
 .DESCRIPTION
 Uses InspectCode from JetBrains, which NuGet downloads on the first run. It has its own license:
@@ -35,12 +35,26 @@ try {
 
     # Personal settings of Rider are ignored, so that the result is the same on every computer.
     # Without --no-swea, it also reports every public member of the library that nothing uses yet.
-    dotnet jb inspectcode 'Mc3000Recharged.slnx' --no-build --no-swea --no-updates --severity=WARNING --verbosity=WARN `
+    dotnet jb inspectcode 'Mc3000Recharged.slnx' --no-build --no-swea --no-updates --severity=WARNING --verbosity=INFO `
         '--disable-settings-layers=GlobalAll;GlobalPerProduct;SolutionPersonal;ProjectPersonal' `
-        "--toolset-path=$(Join-Path $sdk 'MSBuild.dll')" "--caches-home=$(Join-Path $output 'caches')" "--output=$report"
+        "--toolset-path=$(Join-Path $sdk 'MSBuild.dll')" "--caches-home=$(Join-Path $output 'caches')" "--output=$report" |
+        Tee-Object -Variable log | Where-Object { $_ -and $_ -notlike 'Inspecting *' }
+
+    $files = @(git -c core.quotePath=false ls-files --cached --others --exclude-standard '*.cs' | Where-Object { Test-Path $_ })
 }
 finally {
     Pop-Location
+}
+
+# InspectCode also succeeds if it cannot load a project, and just leaves out its files. It lists the others as
+# "Inspecting <src>\<Project>\Folder\File.cs", with brackets around solution folders and projects.
+$inspected = @($log) -like 'Inspecting *' -replace '^Inspecting |[<>]' -replace '\\', '/'
+$missing = @($files | Where-Object { $_ -notin $inspected })
+
+if ($missing.Count -gt 0) {
+    $missing | ForEach-Object { Write-Host "Not checked: $_" }
+
+    throw "InspectCode did not check $($missing.Count) of $($files.Count) files. Maybe it could not load a project."
 }
 
 # InspectCode also succeeds if it finds something, so the report decides.
@@ -55,7 +69,7 @@ foreach ($result in $results) {
 }
 
 if ($results.Count -gt 0) {
-    throw "InspectCode found $($results.Count) warnings."
+    throw "InspectCode checked $($files.Count) files and found $($results.Count) warnings."
 }
 
-Write-Host 'InspectCode found no warnings.'
+Write-Host "InspectCode checked $($files.Count) files and found no warnings."
