@@ -1,0 +1,127 @@
+name: Bug report
+description: Something does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        **If a battery gets unusually hot, swells or leaks, stop the charger and deal with the battery first.** The report can wait.
+
+  - type: checkboxes
+    id: search
+    attributes:
+      label: Existing issues
+      options:
+        - label: I searched the existing issues and did not find this problem.
+          required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you do, step by step?
+      placeholder: |
+        1. Connect the charger via USB
+        2. Start the app
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead? Include the exact error message if there is one. You can also attach screenshots.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - macOS
+    validations:
+      required: true
+
+  - type: input
+    id: os-version
+    attributes:
+      label: Operating system version
+      description: On Linux, please also name the distribution.
+      placeholder: Windows 11 25H2
+    validations:
+      required: true
+
+  - type: input
+    id: firmware
+    attributes:
+      label: Charger firmware version
+      description: Write "simulated" if you used the simulated charger, or "unknown" if you cannot find out.
+      placeholder: "1.27"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: battery-type
+    attributes:
+      label: Battery type
+      description: Select every type that shows the problem.
+      multiple: true
+      options:
+        - Not related to a battery
+        - LiIon
+        - LiFe
+        - LiIo4.35
+        - NiMH
+        - NiCd
+        - NiZn
+        - Eneloop
+        - RAM
+        - LTO
+        - Na-ion
+        - Other or unknown
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Charging mode
+      description: Select every mode that shows the problem.
+      multiple: true
+      options:
+        - Not related to a charging mode
+        - Charge
+        - Refresh
+        - Break-in
+        - Storage
+        - Discharge
+        - Cycle
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Anything else that could help, such as the slot settings, the number of the slot or how often the problem occurs.
