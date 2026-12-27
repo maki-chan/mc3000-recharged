@@ -37,11 +37,10 @@ public sealed class ArgumentTests
 
         var run = await CliRun.RedirectedAsync(arguments, connector);
 
-        Assert.Equal(ExitCode.InvalidArguments, run.ExitCode);
-        Assert.Empty(run.Out);
-        Assert.StartsWith("Error: ", run.Error);
-        Assert.Contains(message, run.Error);
-        Assert.Null(connector.Settings);
+        run.ExitCode.Should().Be(ExitCode.InvalidArguments);
+        run.Out.Should().BeEmpty();
+        run.Error.Should().StartWith("Error: ").And.Contain(message);
+        connector.Settings.Should().BeNull();
     }
 
     [Theory]
@@ -60,11 +59,11 @@ public sealed class ArgumentTests
         var speed = await CliRun.RedirectedAsync($"monitor --simulate --speed {number}", connector);
         var duration = await CliRun.RedirectedAsync($"monitor --simulate --duration {number}", connector);
 
-        Assert.Equal(ExitCode.InvalidArguments, speed.ExitCode);
-        Assert.StartsWith("Error: --speed needs a positive number up to 100000.", speed.Error);
-        Assert.Equal(ExitCode.InvalidArguments, duration.ExitCode);
-        Assert.StartsWith("Error: --duration needs a positive number up to 100000.", duration.Error);
-        Assert.Null(connector.Settings);
+        speed.ExitCode.Should().Be(ExitCode.InvalidArguments);
+        speed.Error.Should().StartWith("Error: --speed needs a positive number up to 100000.");
+        duration.ExitCode.Should().Be(ExitCode.InvalidArguments);
+        duration.Error.Should().StartWith("Error: --duration needs a positive number up to 100000.");
+        connector.Settings.Should().BeNull();
     }
 
     [Theory]
@@ -79,10 +78,10 @@ public sealed class ArgumentTests
 
         var run = await CliRun.RedirectedAsync(arguments, connector);
 
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.NotNull(connector.Settings);
-        Assert.Equal(simulate, connector.Settings.Simulate);
-        Assert.Equal(speed, connector.Settings.Speed);
+        run.ExitCode.Should().Be(ExitCode.Success);
+        connector.Settings.Should().NotBeNull();
+        connector.Settings.Simulate.Should().Be(simulate);
+        connector.Settings.Speed.Should().Be(speed);
     }
 
     [Fact]
@@ -92,7 +91,7 @@ public sealed class ArgumentTests
 
         await CliRun.RedirectedAsync("monitor --simulate --duration 0.05", connector);
 
-        Assert.Equal(TimeSpan.FromMilliseconds(50), Assert.IsType<MonitorSettings>(connector.Settings).Duration);
+        connector.Settings.Should().BeOfType<MonitorSettings>().Which.Duration.Should().Be(TimeSpan.FromMilliseconds(50));
     }
 
     [Theory]
@@ -108,9 +107,9 @@ public sealed class ArgumentTests
 
         var run = await CliRun.RedirectedAsync($"{arguments} --duration 0.05", connector);
 
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.Equal(expected, Assert.IsType<MonitorSettings>(connector.Settings).PollingRate);
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Error.Should().BeEmpty();
+        connector.Settings.Should().BeOfType<MonitorSettings>().Which.PollingRate.Should().Be(expected);
     }
 
     [Theory]
@@ -122,13 +121,12 @@ public sealed class ArgumentTests
 
         var run = await CliRun.RedirectedAsync(arguments, connector);
 
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.Empty(run.Error);
-        Assert.All(["info", "slots", "settings", "monitor"], command => Assert.Contains(command, run.Out));
-        Assert.Contains("-V, --version", run.Out);
-        Assert.DoesNotContain("-v,", run.Out);
-        Assert.Contains("None of the commands changes anything on the charger.", run.Out);
-        Assert.Null(connector.Settings);
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Error.Should().BeEmpty();
+        run.Out.Should().ContainAll("info", "slots", "settings", "monitor");
+        run.Out.Should().Contain("-V, --version").And.NotContain("-v,");
+        run.Out.Should().Contain("None of the commands changes anything on the charger.");
+        connector.Settings.Should().BeNull();
     }
 
     [Theory]
@@ -140,13 +138,12 @@ public sealed class ArgumentTests
         var productVersion = FileVersionInfo.GetVersionInfo(typeof(CliApplication).Assembly.Location).ProductVersion;
 
         var run = await CliRun.RedirectedAsync(arguments, connector);
-
         var version = run.Out.Trim();
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$", version);
-        Assert.NotNull(productVersion);
-        Assert.StartsWith(version, productVersion);
-        Assert.Null(connector.Settings);
+
+        run.ExitCode.Should().Be(ExitCode.Success);
+        version.Should().MatchRegex(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$");
+        productVersion.Should().NotBeNull().And.StartWith(version);
+        connector.Settings.Should().BeNull();
     }
 
     [Fact]
@@ -154,9 +151,8 @@ public sealed class ArgumentTests
     {
         var run = await CliRun.RedirectedAsync("monitor --help", new FakeConnector());
 
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.All(["--simulate", "--speed", "--duration"], option => Assert.Contains(option, run.Out));
-        Assert.DoesNotContain("--version", run.Out);
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Out.Should().ContainAll("--simulate", "--speed", "--duration").And.NotContain("--version");
     }
 
     [Fact]
@@ -166,12 +162,12 @@ public sealed class ArgumentTests
 
         // The output wraps at the width of the console, so spaces and line breaks are treated alike.
         var help = string.Join(' ', run.Out.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        Assert.Contains(
+
+        help.Should().Contain(
             $"-r, --high-res Poll every {PollingRate.HighResolution.Interval.TotalMilliseconds} ms instead of every "
-            + $"{PollingRate.Standard.Interval.TotalMilliseconds} ms.",
-            help);
-        Assert.Contains(
-            $"-R, --highest-res Poll every {PollingRate.HighestResolution.Interval.TotalMilliseconds} ms. Not recommended: ", help);
+            + $"{PollingRate.Standard.Interval.TotalMilliseconds} ms.");
+        help.Should().Contain(
+            $"-R, --highest-res Poll every {PollingRate.HighestResolution.Interval.TotalMilliseconds} ms. Not recommended: ");
     }
 
     #endregion

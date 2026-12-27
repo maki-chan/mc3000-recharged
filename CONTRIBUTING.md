@@ -123,6 +123,34 @@ public int CountRunningSlots(IReadOnlyList<LiveData> slots)
 
 Name tests `Method_Situation_Result`, for example `ParseLive_WrongChecksum_ThrowsProtocolException`. Each of the three parts starts with a capital letter or a digit. Asynchronous test methods do not need the suffix `Async`.
 
+Build tests in the order arrange, act, assert. Put exactly one blank line between these blocks and avoid others inside them, except where the rules above require one. Do not add comments such as `// Arrange`. The act block should be a single statement that keeps its result in a variable. Leave out arrange if there is nothing to prepare. If the steps of a test build on each other, it may check something in between.
+
+Write all checks with [AwesomeAssertions](https://awesomeassertions.org). `Assert` from xUnit is not available, so using it breaks the build. FluentAssertions is not an option, because its license restricts commercial use since version 8.
+
+- Use `ThrowExactly` or `ThrowExactlyAsync` for exceptions, and always await the latter.
+- Use `Equal` to compare collections and bytes, because `BeEquivalentTo` ignores the order.
+- Write `(data?.Slot).Should()`, not `data?.Slot.Should()`. The latter checks nothing if `data` is `null`.
+
+```csharp
+[Fact]
+public async Task ReadLiveAsync_EmptySlot_ReportsStandby()
+{
+    await using var client = await Mc3000Client.ConnectAsync(new SimulatedCharger());
+
+    var data = await client.ReadLiveAsync(0);
+
+    data.Status.Should().Be(SlotStatus.Standby);
+}
+
+[Fact]
+public void ReadLive_InvalidSlot_Throws()
+{
+    var act = () => PacketBuilder.ReadLive(4);
+
+    act.Should().ThrowExactly<ArgumentOutOfRangeException>();
+}
+```
+
 ## Signed commits
 
 All commits must be signed and show as "Verified" on GitHub. GPG, SSH and S/MIME signatures are all fine. See GitHub's guide on [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).

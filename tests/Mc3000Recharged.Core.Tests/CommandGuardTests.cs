@@ -15,7 +15,7 @@ public sealed class CommandGuardTests
     {
         var allowed = Enumerable.Range(0, 256).Where(command => CommandGuard.IsAllowed((byte)command, TransportAccess.ReadWrite));
 
-        Assert.Equal([0x05, 0x11, 0x55, 0x5A, 0x5F, 0xFE], allowed);
+        allowed.Should().Equal(0x05, 0x11, 0x55, 0x5A, 0x5F, 0xFE);
     }
 
     [Fact]
@@ -23,7 +23,7 @@ public sealed class CommandGuardTests
     {
         var allowed = Enumerable.Range(0, 256).Where(command => CommandGuard.IsAllowed((byte)command, TransportAccess.ReadOnly));
 
-        Assert.Equal([0x55, 0x5A, 0x5F], allowed);
+        allowed.Should().Equal(0x55, 0x5A, 0x5F);
     }
 
     [Fact]
@@ -33,24 +33,25 @@ public sealed class CommandGuardTests
         var frame = new byte[64];
         Convert.FromHexString("0F03880088FFFF").CopyTo(frame, 0);
 
-        var exception = await Assert.ThrowsAsync<CommandNotAllowedException>(async () => await charger.SendAsync(frame));
+        var act = charger.Awaiting(x => x.SendAsync(frame));
 
-        Assert.Equal(0x88, exception.Command);
+        (await act.Should().ThrowExactlyAsync<CommandNotAllowedException>()).Which.Command.Should().Be(0x88);
     }
 
     [Fact]
     public async Task SendAsync_ReadOnlyAccess_RefusesToWriteAndStart()
     {
         await using var charger = new SimulatedCharger(new SimulatedChargerOptions { Access = TransportAccess.ReadOnly });
-
         var frames = new[] { PacketBuilder.WriteSettings(0, TestData.VectorSettings), PacketBuilder.StartAll(), PacketBuilder.StopAll() };
 
         foreach (var frame in frames)
         {
-            await Assert.ThrowsAsync<CommandNotAllowedException>(async () => await charger.SendAsync(frame));
+            var act = charger.Awaiting(x => x.SendAsync(frame));
+
+            await act.Should().ThrowExactlyAsync<CommandNotAllowedException>();
         }
 
-        Assert.Equal(0, charger.WriteCount);
+        charger.WriteCount.Should().Be(0);
     }
 
     [Theory]
@@ -67,14 +68,19 @@ public sealed class CommandGuardTests
         var frame = PacketBuilder.ReadLive(0);
         frame[offset] = value;
 
-        Assert.Throws<ProtocolException>(() => CommandGuard.EnsureAllowed(frame, TransportAccess.ReadWrite));
+        var act = () => CommandGuard.EnsureAllowed(frame, TransportAccess.ReadWrite);
+
+        act.Should().ThrowExactly<ProtocolException>();
     }
 
     [Fact]
     public void EnsureAllowed_OtherLength_ThrowsProtocolException()
     {
-        Assert.Throws<ProtocolException>(() => CommandGuard.EnsureAllowed(new byte[65], TransportAccess.ReadWrite));
-        Assert.Throws<ProtocolException>(() => CommandGuard.EnsureAllowed([], TransportAccess.ReadWrite));
+        var checkTooLong = () => CommandGuard.EnsureAllowed(new byte[65], TransportAccess.ReadWrite);
+        var checkEmpty = () => CommandGuard.EnsureAllowed([], TransportAccess.ReadWrite);
+
+        checkTooLong.Should().ThrowExactly<ProtocolException>();
+        checkEmpty.Should().ThrowExactly<ProtocolException>();
     }
 
     #endregion

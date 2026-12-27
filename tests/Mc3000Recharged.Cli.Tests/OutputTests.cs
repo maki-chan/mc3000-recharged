@@ -9,7 +9,7 @@ public sealed class OutputTests
 {
     #region Constants
 
-    private const char Escape = '\e';
+    private const string Escape = "\e";
 
     #endregion
 
@@ -26,11 +26,11 @@ public sealed class OutputTests
     {
         var run = await CliRun.RedirectedAsync("info", new FakeConnector());
 
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.Matches(@"Device type\s+100083", run.Out);
-        Assert.Matches(@"Firmware\s+1\.25", run.Out);
-        Assert.Matches(@"Can be written\s+yes", run.Out);
-        Assert.Empty(run.Error);
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Out.Should().MatchRegex(@"Device type\s+100083");
+        run.Out.Should().MatchRegex(@"Firmware\s+1\.25");
+        run.Out.Should().MatchRegex(@"Can be written\s+yes");
+        run.Error.Should().BeEmpty();
     }
 
     [Fact]
@@ -41,21 +41,21 @@ public sealed class OutputTests
 
         var run = await CliRun.RedirectedAsync("info", new FakeConnector { Charger = charger });
 
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.Matches(@"Can be written\s+no", run.Out);
-        Assert.Equal("Warning: Settings can only be written with firmware 1.12 or newer.", run.Error.Trim());
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Out.Should().MatchRegex(@"Can be written\s+no");
+        run.Error.Trim().Should().Be("Warning: Settings can only be written with firmware 1.12 or newer.");
     }
 
     [Fact]
     public async Task Slots_AllSlots_ShowsOneRowPerSlot()
     {
         var run = await CliRun.RedirectedAsync("slots", new FakeConnector());
-
         var lines = run.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        Assert.Equal(5, lines.Length);
-        Assert.Matches(@"^Slot\s+Battery\s+Status\s+Time\s+V\s+A\s+mAh\s+°C\s+mΩ$", lines[0]);
-        Assert.Matches(@"^1\s+LiIon\s+Charge\s+00:00:0\d\s+3\.7\d\d\s+1\.000\s", lines[1]);
-        Assert.StartsWith("4", lines[4]);
+
+        lines.Should().HaveCount(5);
+        lines[0].Should().MatchRegex(@"^Slot\s+Battery\s+Status\s+Time\s+V\s+A\s+mAh\s+°C\s+mΩ$");
+        lines[1].Should().MatchRegex(@"^1\s+LiIon\s+Charge\s+00:00:0\d\s+3\.7\d\d\s+1\.000\s");
+        lines[4].Should().StartWith("4");
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class OutputTests
 
         var run = await CliRun.RedirectedAsync("slots", connector);
 
-        Assert.Contains("Error: ReversePolarity", run.Out);
+        run.Out.Should().Contain("Error: ReversePolarity");
     }
 
     [Fact]
@@ -74,10 +74,10 @@ public sealed class OutputTests
     {
         var run = await CliRun.RedirectedAsync("settings", new FakeConnector());
 
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.Matches(@"Slot 1\s+Slot 2\s+Slot 3\s+Slot 4", run.Out);
-        Assert.Matches(@"Mode\s+Charge\s+Discharge\s+Cycle\s+Storage", run.Out);
-        Assert.Matches(@"Charge cutoff\s+4200 mV\s+4200 mV\s+1650 mV\s+3300 mV", run.Out);
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Out.Should().MatchRegex(@"Slot 1\s+Slot 2\s+Slot 3\s+Slot 4");
+        run.Out.Should().MatchRegex(@"Mode\s+Charge\s+Discharge\s+Cycle\s+Storage");
+        run.Out.Should().MatchRegex(@"Charge cutoff\s+4200 mV\s+4200 mV\s+1650 mV\s+3300 mV");
     }
 
     [Fact]
@@ -89,8 +89,8 @@ public sealed class OutputTests
 
         var run = await CliRun.RedirectedAsync("settings", connector);
 
-        Assert.Matches(@"Capacity limit\s+off\s+2000 mAh", run.Out);
-        Assert.Matches(@"Restart voltage\s+off\s+4150 mV", run.Out);
+        run.Out.Should().MatchRegex(@"Capacity limit\s+off\s+2000 mAh");
+        run.Out.Should().MatchRegex(@"Restart voltage\s+off\s+4150 mV");
     }
 
     [Theory]
@@ -108,7 +108,7 @@ public sealed class OutputTests
 
         var run = await CliRun.RedirectedAsync("settings", connector);
 
-        Assert.Matches($@"Mode\s+{expected}\s", run.Out);
+        run.Out.Should().MatchRegex($@"Mode\s+{expected}\s");
     }
 
     [Theory]
@@ -122,10 +122,8 @@ public sealed class OutputTests
         var redirected = await CliRun.RedirectedAsync(arguments, new FakeConnector());
         var noColor = await CliRun.OnTerminalWithNoColorAsync(arguments, new FakeConnector());
 
-        Assert.NotEmpty(redirected.Out + redirected.Error);
-        Assert.NotEmpty(noColor.Out + noColor.Error);
-        Assert.DoesNotContain(Escape, redirected.Out + redirected.Error);
-        Assert.DoesNotContain(Escape, noColor.Out + noColor.Error);
+        (redirected.Out + redirected.Error).Should().NotBeEmpty().And.NotContain(Escape);
+        (noColor.Out + noColor.Error).Should().NotBeEmpty().And.NotContain(Escape);
     }
 
     [Fact]
@@ -134,8 +132,8 @@ public sealed class OutputTests
         var redirected = await CliRun.UntilAsync("monitor", new FakeConnector(), CliRun.Redirected, IsMeasured);
         var noColor = await CliRun.UntilAsync("monitor", new FakeConnector(), CliRun.TerminalWithNoColor, IsMeasured);
 
-        Assert.DoesNotContain(Escape, redirected.Out + redirected.Error);
-        Assert.DoesNotContain(Escape, noColor.Out + noColor.Error);
+        (redirected.Out + redirected.Error).Should().NotContain(Escape);
+        (noColor.Out + noColor.Error).Should().NotContain(Escape);
 
         static bool IsMeasured(string text) => text.Contains("LiIon");
     }
@@ -145,9 +143,9 @@ public sealed class OutputTests
     {
         var run = await CliRun.RedirectedAsync("slots", new FakeConnector { Failure = Failure });
 
-        Assert.Equal(ExitCode.ChargerError, run.ExitCode);
-        Assert.Empty(run.Out);
-        Assert.Equal($"Error: {Failure.Message}", run.Error.Trim());
+        run.ExitCode.Should().Be(ExitCode.ChargerError);
+        run.Out.Should().BeEmpty();
+        run.Error.Trim().Should().Be($"Error: {Failure.Message}");
     }
 
     [Fact]
@@ -155,8 +153,8 @@ public sealed class OutputTests
     {
         var run = await CliRun.OnColorTerminalAsync("slots", new FakeConnector { Failure = Failure });
 
-        Assert.Empty(run.Out);
-        Assert.Contains($"{Escape}[91mError: {Failure.Message}", run.Error);
+        run.Out.Should().BeEmpty();
+        run.Error.Should().Contain($"{Escape}[91mError: {Failure.Message}");
     }
 
     [Fact]
@@ -167,7 +165,7 @@ public sealed class OutputTests
 
         var run = await CliRun.OnColorTerminalAsync("info", new FakeConnector { Charger = charger });
 
-        Assert.Contains($"{Escape}[93mWarning: ", run.Error);
+        run.Error.Should().Contain($"{Escape}[93mWarning: ");
     }
 
     [Fact]
@@ -177,7 +175,7 @@ public sealed class OutputTests
 
         await CliRun.RedirectedAsync("slots", connector);
 
-        Assert.False(connector.Charger.IsConnected);
+        connector.Charger.IsConnected.Should().BeFalse();
     }
 
     #endregion

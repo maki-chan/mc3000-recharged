@@ -30,8 +30,8 @@ public sealed class TestNameTests
             .ToArray();
 
         // The search has to find at least this test, otherwise it is broken and the check would always pass.
-        Assert.Contains(tests, method => method.Name == nameof(TestMethods_WholeAssembly_FollowNamingScheme));
-        Assert.True(wrongNames.Length == 0, $"Rename these tests to Method_Situation_Result: {string.Join(", ", wrongNames)}");
+        tests.Should().Contain(method => method.Name == nameof(TestMethods_WholeAssembly_FollowNamingScheme));
+        wrongNames.Should().BeEmpty("these tests must be renamed to Method_Situation_Result: {0}", string.Join(", ", wrongNames));
     }
 
     #endregion

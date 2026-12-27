@@ -57,9 +57,10 @@ public sealed class WriteGuardTests
         await using var charger = new SimulatedCharger();
 
         await charger.SendAsync(CreateVector());
+        var stored = await ReadBackAsync(charger);
 
-        Assert.Equal(1, charger.WriteCount);
-        Assert.Equal(TestData.VectorSettings, await ReadBackAsync(charger));
+        charger.WriteCount.Should().Be(1);
+        stored.Should().Be(TestData.VectorSettings);
     }
 
     [Theory]
@@ -79,7 +80,9 @@ public sealed class WriteGuardTests
     [InlineData(CutTime, 1441)]
     public Task SendAsync_WordOutsideLimits_IsRefused(int offset, int value)
     {
-        return AssertRefusedAsync<SettingsRejectedException>(Patch(CreateVector(), (offset, value)));
+        var frame = Patch(CreateVector(), (offset, value));
+
+        return AssertRefusedAsync<SettingsRejectedException>(frame);
     }
 
     [Theory]
@@ -103,7 +106,9 @@ public sealed class WriteGuardTests
     [InlineData(CutTemperature, 81)]
     public Task SendAsync_ByteOutsideLimits_IsRefused(int offset, byte value)
     {
-        return AssertRefusedAsync<SettingsRejectedException>(PatchByte(CreateVector(), offset, value));
+        var frame = PatchByte(CreateVector(), offset, value);
+
+        return AssertRefusedAsync<SettingsRejectedException>(frame);
     }
 
     [Theory]
@@ -112,13 +117,16 @@ public sealed class WriteGuardTests
     public Task SendAsync_UnsupportedTypeWithPlausibleVoltages_IsRefused(BatteryType type)
     {
         var limits = BatteryLimits.For(type);
-        var frame = Patch(
-            CreateVector(),
-            (ChargeCutoff, limits.ChargeCutoff.Default),
-            (DischargeCutoff, limits.DischargeCutoff.Default),
-            (Restart, limits.Restart.Default));
+        var frame = PatchByte(
+            Patch(
+                CreateVector(),
+                (ChargeCutoff, limits.ChargeCutoff.Default),
+                (DischargeCutoff, limits.DischargeCutoff.Default),
+                (Restart, limits.Restart.Default)),
+            Type,
+            (byte)type);
 
-        return AssertRefusedAsync<SettingsRejectedException>(PatchByte(frame, Type, (byte)type));
+        return AssertRefusedAsync<SettingsRejectedException>(frame);
     }
 
     [Theory]
@@ -148,12 +156,12 @@ public sealed class WriteGuardTests
                 (DischargeCurrent, 1000)),
             Type,
             (byte)type);
-
         await using var charger = new SimulatedCharger();
+
         await charger.SendAsync(minimum);
         await charger.SendAsync(maximum);
-        Assert.Equal(2, charger.WriteCount);
 
+        charger.WriteCount.Should().Be(2);
         await AssertRefusedAsync<SettingsRejectedException>(Patch(minimum, (ChargeCutoff, limits.ChargeCutoff.Minimum - 1)));
         await AssertRefusedAsync<SettingsRejectedException>(Patch(minimum, (DischargeCutoff, limits.DischargeCutoff.Minimum - 1)));
         await AssertRefusedAsync<SettingsRejectedException>(Patch(minimum, (Restart, limits.Restart.Minimum - 1)));
@@ -169,15 +177,18 @@ public sealed class WriteGuardTests
         await using var charger = new SimulatedCharger();
 
         await charger.SendAsync(Patch(CreateVector(), (Restart, 0), (Capacity, 0)));
+        var stored = await ReadBackAsync(charger);
 
-        Assert.Equal(1, charger.WriteCount);
-        Assert.Equal(TestData.VectorSettings with { RestartVoltageMv = 0, CapacityMah = 0 }, await ReadBackAsync(charger));
+        charger.WriteCount.Should().Be(1);
+        stored.Should().Be(TestData.VectorSettings with { RestartVoltageMv = 0, CapacityMah = 0 });
     }
 
     [Fact]
     public async Task SendAsync_StorageModeWithFullChargeVoltage_IsRefused()
     {
-        await AssertRefusedAsync<SettingsRejectedException>(PatchByte(CreateVector(), Mode, 2));
+        var frame = PatchByte(CreateVector(), Mode, 2);
+
+        await AssertRefusedAsync<SettingsRejectedException>(frame);
     }
 
     [Fact]
@@ -197,7 +208,9 @@ public sealed class WriteGuardTests
         new byte[] { 0x0F, 0x04, command, 0x00, 0x04, (byte)(command + 4), 0xFF, 0xFF }.CopyTo(frame, 0);
         await using var charger = new SimulatedCharger();
 
-        await Assert.ThrowsAsync<ProtocolException>(async () => await charger.SendAsync(frame));
+        var act = charger.Awaiting(x => x.SendAsync(frame));
+
+        await act.Should().ThrowExactlyAsync<ProtocolException>();
     }
 
     [Fact]
@@ -208,8 +221,9 @@ public sealed class WriteGuardTests
 
         await charger.SendAsync(frame);
         Array.Fill(frame, (byte)0xFF);
+        var stored = await ReadBackAsync(charger);
 
-        Assert.Equal(TestData.VectorSettings, await ReadBackAsync(charger));
+        stored.Should().Be(TestData.VectorSettings);
     }
 
     [Fact]
@@ -219,8 +233,9 @@ public sealed class WriteGuardTests
         await using var charger = new SimulatedCharger();
 
         await charger.SendAsync(memory.Memory);
+        var stored = await ReadBackAsync(charger);
 
-        Assert.Equal(TestData.VectorSettings, await ReadBackAsync(charger));
+        stored.Should().Be(TestData.VectorSettings);
     }
 
     [Fact]
@@ -229,19 +244,10 @@ public sealed class WriteGuardTests
         var types = typeof(ChargerTransport).Assembly.GetExportedTypes();
         const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-        // Nobody else can derive from the base class, and the method that applies the checks is not virtual. It is not
-        // public either, so that writing is only possible with the client, which also checks the firmware and the slot.
-        Assert.All(typeof(ChargerTransport).GetConstructors(all), constructor => Assert.True(constructor.IsFamilyAndAssembly));
+        var constructors = typeof(ChargerTransport).GetConstructors(all);
         var send = typeof(ChargerTransport).GetMethod(nameof(ChargerTransport.SendAsync), all);
-        Assert.NotNull(send);
-        Assert.True(send.IsAssembly);
-        Assert.True(!send.IsVirtual || send.IsFinal);
-        Assert.DoesNotContain(types, type => type.GetMethod(nameof(ChargerTransport.SendAsync)) is not null);
-        Assert.DoesNotContain(typeof(IChargerTransport), types);
-        Assert.DoesNotContain(typeof(PacketBuilder), types);
-        Assert.All(types.Where(type => type.IsSubclassOf(typeof(ChargerTransport))), type => Assert.True(type.IsSealed));
-
-        // Nothing that callers can reach hands out a HidSharp object.
+        var typesWithSend = types.Where(type => type.GetMethod(nameof(ChargerTransport.SendAsync)) is not null);
+        var transports = types.Where(type => type.IsSubclassOf(typeof(ChargerTransport)));
         var exposed = types.SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
             .SelectMany(member => member switch
             {
@@ -250,7 +256,19 @@ public sealed class WriteGuardTests
                 FieldInfo field => [field.FieldType],
                 _ => Enumerable.Empty<Type>(),
             });
-        Assert.DoesNotContain(exposed, type => type.Assembly.GetName().Name == "HidSharp");
+
+        // Nobody else can derive from the base class, and the method that applies the checks is not virtual. It is not
+        // public either, so that writing is only possible with the client, which also checks the firmware and the slot.
+        constructors.Should().AllSatisfy(constructor => constructor.IsFamilyAndAssembly.Should().BeTrue());
+        send.Should().NotBeNull();
+        send.IsAssembly.Should().BeTrue();
+        (!send.IsVirtual || send.IsFinal).Should().BeTrue();
+        typesWithSend.Should().BeEmpty();
+        types.Should().NotContain(typeof(IChargerTransport)).And.NotContain(typeof(PacketBuilder));
+        transports.Should().AllSatisfy(type => type.IsSealed.Should().BeTrue());
+
+        // Nothing that callers can reach hands out a HidSharp object.
+        exposed.Should().NotContain(type => type.Assembly.GetName().Name == "HidSharp");
     }
 
     [Theory]
@@ -268,8 +286,8 @@ public sealed class WriteGuardTests
 
         var trickleTime = PacketParser.ParseSettings(response).Settings.TrickleTime;
 
-        Assert.Equal(raw, (byte)trickleTime);
-        Assert.Equal(known, trickleTime.IsKnown);
+        ((byte)trickleTime).Should().Be(raw);
+        trickleTime.IsKnown.Should().Be(known);
     }
 
     [Fact]
@@ -279,13 +297,15 @@ public sealed class WriteGuardTests
         charger.Insert(0, null, TestData.VectorSettings with { TrickleTime = (TrickleTime)3 });
         await using var client = await Mc3000Client.ConnectAsync(charger);
 
-        var exception = await Assert.ThrowsAsync<SettingsRejectedException>(
-            () => client.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
-        Assert.Equal(["Trickle time 3 is unknown."], exception.Reasons);
-        Assert.Equal(0, charger.WriteCount);
+        var act = client.Awaiting(x => x.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
+
+        (await act.Should().ThrowExactlyAsync<SettingsRejectedException>())
+            .Which.Reasons.Should().Equal("Trickle time 3 is unknown.");
+        charger.WriteCount.Should().Be(0);
 
         var stored = await client.UpdateSettingsAsync(0, settings => settings with { TrickleTime = TrickleTime.End });
-        Assert.Equal(TrickleTime.End, stored.TrickleTime);
+
+        stored.TrickleTime.Should().Be(TrickleTime.End);
     }
 
     #endregion
@@ -298,10 +318,11 @@ public sealed class WriteGuardTests
         await using var charger = new SimulatedCharger();
         var before = await ReadBackAsync(charger);
 
-        await Assert.ThrowsAsync<TException>(async () => await charger.SendAsync(frame));
+        var act = charger.Awaiting(x => x.SendAsync(frame));
 
-        Assert.Equal(0, charger.WriteCount);
-        Assert.Equal(before, await ReadBackAsync(charger));
+        await act.Should().ThrowExactlyAsync<TException>();
+        charger.WriteCount.Should().Be(0);
+        (await ReadBackAsync(charger)).Should().Be(before);
     }
 
     private static async Task<SlotSettings> ReadBackAsync(SimulatedCharger charger)

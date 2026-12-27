@@ -29,14 +29,16 @@ public sealed class RegionTests
             .Select(file => Path.GetRelativePath(root, file))
             .Where(file => !file.Split(Path.DirectorySeparatorChar).Any(BuildFolders.Contains))
             .ToArray();
+
         var problems = files
             .SelectMany(file => RegionChecker.FindProblems(File.ReadAllText(Path.Combine(root, file)))
                 .Select(problem => $"{file}, {problem}"))
             .ToArray();
 
         // The search has to find files in both folders, otherwise it is broken and the check would always pass.
-        Assert.All(SourceFolders, folder => Assert.Contains(files, file => file.StartsWith(folder, StringComparison.Ordinal)));
-        Assert.True(problems.Length == 0, string.Join(Environment.NewLine, problems));
+        SourceFolders.Should().AllSatisfy(
+            folder => files.Should().Contain(file => file.StartsWith(folder, StringComparison.Ordinal)));
+        problems.Should().BeEmpty("these places must be corrected:\n{0}", string.Join('\n', problems));
     }
 
     [Theory]
@@ -50,9 +52,9 @@ public sealed class RegionTests
     [InlineData("    private int A;", "member outside of a region")]
     public void FindProblems_WrongRegions_ReportsProblem(string source, string expected)
     {
-        var problem = Assert.Single(RegionChecker.FindProblems(source));
+        var problems = RegionChecker.FindProblems(source);
 
-        Assert.Contains(expected, problem, StringComparison.Ordinal);
+        problems.Should().ContainSingle().Which.Should().Contain(expected);
     }
 
     [Fact]
@@ -62,10 +64,11 @@ public sealed class RegionTests
         const string methods = "    #region Private Methods\n    private void B() { }\n    #endregion\n";
         const string extension =
             "    extension(int value)\n    {\n        #region Constants\n        private const int C = 1;\n        #endregion\n    }\n";
-
         const string source = "class First\n{\n" + methods + "}\n\nclass Second\n{\n" + constants + extension + "}\n";
 
-        Assert.Empty(RegionChecker.FindProblems(source));
+        var problems = RegionChecker.FindProblems(source);
+
+        problems.Should().BeEmpty();
     }
 
     #endregion
@@ -81,7 +84,7 @@ public sealed class RegionTests
             folder = folder.Parent;
         }
 
-        Assert.NotNull(folder);
+        folder.Should().NotBeNull();
 
         return folder.FullName;
     }

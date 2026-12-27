@@ -41,10 +41,12 @@ public sealed class SettingsValidatorTests
     {
         var settings = SimulatedCharger.CreateSettings(type);
 
-        Assert.Empty(SettingsValidator.Validate(settings with { RestartVoltageMv = 0 }));
-        Assert.All(
-            [-1, 1, 100, BatteryLimits.For(type).Restart.Minimum - 1],
-            value => Assert.Single(SettingsValidator.Validate(settings with { RestartVoltageMv = value })));
+        var problemsIfOff = SettingsValidator.Validate(settings with { RestartVoltageMv = 0 });
+        var problemsBelowLimit = new[] { -1, 1, 100, BatteryLimits.For(type).Restart.Minimum - 1 }
+            .Select(value => SettingsValidator.Validate(settings with { RestartVoltageMv = value }));
+
+        problemsIfOff.Should().BeEmpty();
+        problemsBelowLimit.Should().AllSatisfy(problems => problems.Should().ContainSingle());
     }
 
     [Theory]
@@ -93,24 +95,32 @@ public sealed class SettingsValidatorTests
     [InlineData((BatteryType)9)]
     public void Validate_UnsupportedBatteryType_ReportsError(BatteryType type)
     {
-        Assert.NotEmpty(SettingsValidator.Validate(TestData.VectorSettings with { BatteryType = type }));
+        var problems = SettingsValidator.Validate(TestData.VectorSettings with { BatteryType = type });
+
+        problems.Should().NotBeEmpty();
     }
 
     [Fact]
     public void Validate_UnknownModeOrUnevenTrickleCurrent_ReportsError()
     {
-        Assert.Single(SettingsValidator.Validate(TestData.VectorSettings with { Mode = (ChargeMode)5 }));
-        Assert.Single(SettingsValidator.Validate(TestData.VectorSettings with { CycleMode = (CycleMode)4 }));
-        Assert.Single(SettingsValidator.Validate(TestData.VectorSettings with { TrickleCurrentMa = 55 }));
+        var unknownMode = SettingsValidator.Validate(TestData.VectorSettings with { Mode = (ChargeMode)5 });
+        var unknownCycleMode = SettingsValidator.Validate(TestData.VectorSettings with { CycleMode = (CycleMode)4 });
+        var unevenTrickleCurrent = SettingsValidator.Validate(TestData.VectorSettings with { TrickleCurrentMa = 55 });
+
+        unknownMode.Should().ContainSingle();
+        unknownCycleMode.Should().ContainSingle();
+        unevenTrickleCurrent.Should().ContainSingle();
     }
 
     [Fact]
     public void EnsureValid_SeveralProblems_ReportsAllOfThem()
     {
-        var exception = Assert.Throws<SettingsRejectedException>(
-            () => SettingsValidator.EnsureValid(TestData.VectorSettings with { Cycles = 0, CutTemperatureC = 90 }));
+        var settings = TestData.VectorSettings with { Cycles = 0, CutTemperatureC = 90 };
 
-        Assert.Equal(["Cycles 0 is outside 1-99.", "Cut temperature 90 °C is outside 20-80 °C."], exception.Reasons);
+        var act = () => SettingsValidator.EnsureValid(settings);
+
+        act.Should().ThrowExactly<SettingsRejectedException>()
+            .Which.Reasons.Should().Equal("Cycles 0 is outside 1-99.", "Cut temperature 90 °C is outside 20-80 °C.");
     }
 
     #endregion
@@ -119,10 +129,15 @@ public sealed class SettingsValidatorTests
 
     private static void AssertRange(int minimum, int maximum, Func<int, SlotSettings> create, int step = 1)
     {
-        Assert.Empty(SettingsValidator.Validate(create(minimum)));
-        Assert.Empty(SettingsValidator.Validate(create(maximum)));
-        Assert.Single(SettingsValidator.Validate(create(minimum - step)));
-        Assert.NotEmpty(SettingsValidator.Validate(create(maximum + step)));
+        var atMinimum = SettingsValidator.Validate(create(minimum));
+        var atMaximum = SettingsValidator.Validate(create(maximum));
+        var belowMinimum = SettingsValidator.Validate(create(minimum - step));
+        var aboveMaximum = SettingsValidator.Validate(create(maximum + step));
+
+        atMinimum.Should().BeEmpty();
+        atMaximum.Should().BeEmpty();
+        belowMinimum.Should().ContainSingle();
+        aboveMaximum.Should().NotBeEmpty();
     }
 
     #endregion

@@ -64,6 +64,8 @@ The build, `dotnet format` and the tests find most violations. Do not switch off
 - Avoid the null-forgiving operator `!`. If there is no other way, explain it in a comment.
 - Document the public types of the library with XML comments.
 - One type per file. Extensions for a type may be in the file of that type, all others belong in `Extensions`.
+- Build tests in the order arrange, act, assert, with one blank line between the blocks and no comments that name them.
+- Never write `data?.Slot.Should()` in a test, because it checks nothing if `data` is `null`. Write `(data?.Slot).Should()`.
 
 ## Versions, workflows and releases
 

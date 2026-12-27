@@ -26,8 +26,8 @@ public sealed class Mc3000ClientTests
     {
         await using var client = await Mc3000Client.ConnectAsync(new SimulatedCharger());
 
-        Assert.True(client.IsConnected);
-        Assert.Equal(new Version(1, 25), client.DeviceInfo.Firmware);
+        client.IsConnected.Should().BeTrue();
+        client.DeviceInfo.Firmware.Should().Be(new Version(1, 25));
     }
 
     [Fact]
@@ -35,9 +35,10 @@ public sealed class Mc3000ClientTests
     {
         var charger = new SimulatedCharger(new SimulatedChargerOptions { DeviceType = "100084" });
 
-        await Assert.ThrowsAsync<UnsupportedDeviceException>(() => Mc3000Client.ConnectAsync(charger));
+        var act = () => Mc3000Client.ConnectAsync(charger);
 
-        Assert.False(charger.IsConnected);
+        await act.Should().ThrowExactlyAsync<UnsupportedDeviceException>();
+        charger.IsConnected.Should().BeFalse();
     }
 
     [Fact]
@@ -53,11 +54,13 @@ public sealed class Mc3000ClientTests
         };
 
         var stored = await client.UpdateSettingsAsync(2, _ => wanted);
+        var changedSlot = await client.ReadSettingsAsync(2);
+        var otherSlot = await client.ReadSettingsAsync(1);
 
-        Assert.Equal(wanted, stored);
-        Assert.Equal(wanted, (await client.ReadSettingsAsync(2)).Settings);
-        Assert.Equal(1, charger.WriteCount);
-        Assert.NotEqual(wanted, (await client.ReadSettingsAsync(1)).Settings);
+        stored.Should().Be(wanted);
+        changedSlot.Settings.Should().Be(wanted);
+        charger.WriteCount.Should().Be(1);
+        otherSlot.Settings.Should().NotBe(wanted);
     }
 
     [Fact]
@@ -68,7 +71,7 @@ public sealed class Mc3000ClientTests
 
         await client.UpdateSettingsAsync(0, settings => settings);
 
-        Assert.Equal(0, charger.WriteCount);
+        charger.WriteCount.Should().Be(0);
     }
 
     [Fact]
@@ -82,10 +85,10 @@ public sealed class Mc3000ClientTests
     [InlineData(BatteryType.Ram)]
     public async Task UpdateSettingsAsync_UnsupportedBatteryType_WritesNothing(BatteryType type)
     {
-        await AssertRejectedAsync(new SimulatedCharger(), _ => SimulatedCharger.CreateSettings(type));
-
         var charger = new SimulatedCharger();
         charger.Insert(0, null, SimulatedCharger.CreateSettings(type));
+
+        await AssertRejectedAsync(new SimulatedCharger(), _ => SimulatedCharger.CreateSettings(type));
         await AssertRejectedAsync(charger, _ => TestData.VectorSettings);
     }
 
@@ -112,7 +115,7 @@ public sealed class Mc3000ClientTests
 
         await client.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 });
 
-        Assert.Equal(1, charger.WriteCount);
+        charger.WriteCount.Should().Be(1);
     }
 
     [Fact]
@@ -120,8 +123,9 @@ public sealed class Mc3000ClientTests
     {
         await using var client = await Mc3000Client.ConnectAsync(new SimulatedCharger { IgnoresWrites = true });
 
-        await Assert.ThrowsAsync<SettingsNotVerifiedException>(
-            () => client.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
+        var act = client.Awaiting(x => x.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
+
+        await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>();
     }
 
     [Fact]
@@ -130,11 +134,11 @@ public sealed class Mc3000ClientTests
         var charger = new SimulatedCharger();
         await using var client = await Mc3000Client.ConnectAsync(new WriteAnswerFilter(charger), Fast);
 
-        var exception = await Assert.ThrowsAsync<SettingsNotVerifiedException>(
-            () => client.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
+        var act = client.Awaiting(x => x.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
 
-        Assert.IsType<ChargerTimeoutException>(exception.InnerException);
-        Assert.Equal(1, charger.WriteCount);
+        (await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>())
+            .Which.InnerException.Should().BeOfType<ChargerTimeoutException>();
+        charger.WriteCount.Should().Be(1);
     }
 
     [Fact]
@@ -142,11 +146,12 @@ public sealed class Mc3000ClientTests
     {
         var charger = new SimulatedCharger();
         await using var client = await Mc3000Client.ConnectAsync(charger, Fast);
-
         charger.DropNextResponses(1);
-        await Assert.ThrowsAsync<ChargerTimeoutException>(() => client.ReadLiveAsync(0));
 
-        Assert.Equal(0, (await client.ReadLiveAsync(0)).Slot);
+        var act = client.Awaiting(x => x.ReadLiveAsync(0));
+
+        await act.Should().ThrowExactlyAsync<ChargerTimeoutException>();
+        (await act()).Slot.Should().Be(0);
     }
 
     [Fact]
@@ -155,13 +160,13 @@ public sealed class Mc3000ClientTests
         var charger = new SimulatedCharger();
         await using var client = await Mc3000Client.ConnectAsync(charger);
 
+        var readLive = client.Awaiting(x => x.ReadLiveAsync(0));
+        var readSettings = client.Awaiting(x => x.ReadSettingsAsync(0));
+
         charger.CorruptNextResponse();
-
-        await Assert.ThrowsAsync<ProtocolException>(() => client.ReadLiveAsync(0));
-
+        await readLive.Should().ThrowExactlyAsync<ProtocolException>();
         charger.CorruptNextResponse();
-
-        await Assert.ThrowsAsync<ProtocolException>(() => client.ReadSettingsAsync(0));
+        await readSettings.Should().ThrowExactlyAsync<ProtocolException>();
     }
 
     [Fact]
@@ -170,7 +175,6 @@ public sealed class Mc3000ClientTests
         var charger = new SimulatedCharger();
         charger.Insert(1, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
         await using var client = await Mc3000Client.ConnectAsync(charger);
-
         var otherSlot = new byte[64];
         otherSlot[0] = 0x55;
         otherSlot[63] = 0x55;
@@ -183,7 +187,7 @@ public sealed class Mc3000ClientTests
 
         var data = await client.ReadLiveAsync(1);
 
-        Assert.Equal(1, data.Slot);
+        data.Slot.Should().Be(1);
     }
 
     [Fact]
@@ -195,17 +199,10 @@ public sealed class Mc3000ClientTests
         await using var client = await Mc3000Client.ConnectAsync(
             transport, new Mc3000ClientOptions { ResponseTimeout = TimeSpan.FromSeconds(10) });
 
-        var requests = new List<Task<LiveData>>();
+        var results = await ReadInParallelAsync(client, 100);
 
-        for (var i = 0; i < 100; i++)
-        {
-            requests.Add(client.ReadLiveAsync(i % 4));
-        }
-
-        var results = await Task.WhenAll(requests);
-
-        Assert.Equal(Enumerable.Range(0, 100).Select(i => i % 4), results.Select(data => data.Slot));
-        Assert.False(transport.Overlapped);
+        results.Select(data => data.Slot).Should().Equal(Enumerable.Range(0, 100).Select(i => i % 4));
+        transport.Overlapped.Should().BeFalse();
     }
 
     [Fact]
@@ -216,10 +213,10 @@ public sealed class Mc3000ClientTests
 
         var readings = await TakeAsync(client, 8);
 
-        Assert.Equal([0, 1, 2, 3, 0, 1, 2, 3], readings.Select(reading => reading.Slot));
-        Assert.All(readings, reading => Assert.Equal(reading.Slot, reading.Data?.Slot));
-        Assert.Equal(readings.OrderBy(reading => reading.Timestamp), readings);
-        Assert.InRange(readings[0].Timestamp, start, DateTimeOffset.UtcNow);
+        readings.Select(reading => reading.Slot).Should().Equal(0, 1, 2, 3, 0, 1, 2, 3);
+        readings.Select(reading => reading.Data?.Slot).Should().Equal(0, 1, 2, 3, 0, 1, 2, 3);
+        readings.Should().BeInAscendingOrder(reading => reading.Timestamp);
+        readings[0].Timestamp.Should().BeOnOrAfter(start).And.BeOnOrBefore(DateTimeOffset.UtcNow);
     }
 
     [Fact]
@@ -231,16 +228,18 @@ public sealed class Mc3000ClientTests
 
         var readings = await TakeAsync(client, 3);
 
-        Assert.Null(readings[0].Data);
-        Assert.IsType<ChargerTimeoutException>(readings[0].Error);
-        Assert.NotNull(readings[1].Data);
-        Assert.NotNull(readings[2].Data);
+        readings[0].Data.Should().BeNull();
+        readings[0].Error.Should().BeOfType<ChargerTimeoutException>();
+        readings[1].Data.Should().NotBeNull();
+        readings[2].Data.Should().NotBeNull();
     }
 
     [Fact]
     public void PollInterval_DefaultOptions_ReadsEverySlotOncePerSecond()
     {
-        Assert.Equal(TimeSpan.FromSeconds(1), new Mc3000ClientOptions().PollInterval * Frame.SlotCount);
+        var options = new Mc3000ClientOptions();
+
+        (options.PollInterval * Frame.SlotCount).Should().Be(TimeSpan.FromSeconds(1));
     }
 
     [Fact]
@@ -251,9 +250,9 @@ public sealed class Mc3000ClientTests
         var notifications = 0;
         client.Disconnected += (_, _) => notifications++;
 
-        await Assert.ThrowsAsync<ChargerDisconnectedException>(async () =>
+        var monitor = client.Awaiting(async Task (x) =>
         {
-            await foreach (var reading in client.MonitorAsync())
+            await foreach (var reading in x.MonitorAsync())
             {
                 if (reading.Slot == 2)
                 {
@@ -261,10 +260,12 @@ public sealed class Mc3000ClientTests
                 }
             }
         });
+        var readAfterwards = client.Awaiting(x => x.ReadSystemAsync());
 
-        Assert.Equal(1, notifications);
-        Assert.False(client.IsConnected);
-        await Assert.ThrowsAsync<ChargerDisconnectedException>(() => client.ReadSystemAsync());
+        await monitor.Should().ThrowExactlyAsync<ChargerDisconnectedException>();
+        notifications.Should().Be(1);
+        client.IsConnected.Should().BeFalse();
+        await readAfterwards.Should().ThrowExactlyAsync<ChargerDisconnectedException>();
     }
 
     [Fact]
@@ -277,8 +278,9 @@ public sealed class Mc3000ClientTests
 
         var pending = client.ReadLiveAsync(0);
         charger.Disconnect();
+        var act = () => pending.WaitAsync(TimeSpan.FromSeconds(10));
 
-        await Assert.ThrowsAsync<ChargerDisconnectedException>(() => pending.WaitAsync(TimeSpan.FromSeconds(10)));
+        await act.Should().ThrowExactlyAsync<ChargerDisconnectedException>();
     }
 
     [Fact]
@@ -290,8 +292,8 @@ public sealed class Mc3000ClientTests
 
         await client.DisposeAsync();
 
-        Assert.False(notified);
-        Assert.False(client.IsConnected);
+        notified.Should().BeFalse();
+        client.IsConnected.Should().BeFalse();
     }
 
     #endregion
@@ -302,9 +304,16 @@ public sealed class Mc3000ClientTests
     {
         await using var client = await Mc3000Client.ConnectAsync(charger);
 
-        await Assert.ThrowsAsync<SettingsRejectedException>(() => client.UpdateSettingsAsync(0, change));
+        var act = client.Awaiting(x => x.UpdateSettingsAsync(0, change));
 
-        Assert.Equal(0, charger.WriteCount);
+        await act.Should().ThrowExactlyAsync<SettingsRejectedException>();
+        charger.WriteCount.Should().Be(0);
+    }
+
+    /// <summary>Sends all requests at once, for the four slots in turn.</summary>
+    private static Task<LiveData[]> ReadInParallelAsync(Mc3000Client client, int count)
+    {
+        return Task.WhenAll(Enumerable.Range(0, count).Select(i => client.ReadLiveAsync(i % 4)));
     }
 
     private static async Task<List<SlotReading>> TakeAsync(Mc3000Client client, int count)

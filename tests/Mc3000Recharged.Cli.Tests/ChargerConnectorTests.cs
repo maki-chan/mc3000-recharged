@@ -16,11 +16,14 @@ public sealed class ChargerConnectorTests
         await using var client = await new ChargerConnector().ConnectAsync(
             new ConnectionSettings { Simulate = true }, CancellationToken.None);
 
-        Assert.Equal(0, (await client.ReadLiveAsync(0)).Slot);
+        var data = await client.ReadLiveAsync(0);
+        var startAll = client.Awaiting(x => x.StartAllAsync());
+        var stopAll = client.Awaiting(x => x.StopAllAsync());
 
         // Checked by the transport, which uses the same access level for the simulator and for USB.
-        await Assert.ThrowsAsync<CommandNotAllowedException>(() => client.StartAllAsync());
-        await Assert.ThrowsAsync<CommandNotAllowedException>(() => client.StopAllAsync());
+        await startAll.Should().ThrowExactlyAsync<CommandNotAllowedException>();
+        await stopAll.Should().ThrowExactlyAsync<CommandNotAllowedException>();
+        data.Slot.Should().Be(0);
     }
 
     [Theory]
@@ -33,8 +36,8 @@ public sealed class ChargerConnectorTests
 
         await using var client = await new ChargerConnector().ConnectAsync(settings, CancellationToken.None);
 
-        Assert.Equal(expected, client.Options.PollingRate);
-        Assert.Equal(expected.Interval, client.Options.PollInterval);
+        client.Options.PollingRate.Should().Be(expected);
+        client.Options.PollInterval.Should().Be(expected.Interval);
     }
 
     #endregion

@@ -19,12 +19,12 @@ public sealed class MonitorTests
     {
         var run = await CliRun.UntilAsync(
             "monitor", new FakeConnector(), CliRun.Redirected, text => ContainsInOrder(text, "Slot 4: ", "Slot 1: "));
-
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.Empty(run.Error);
         var lines = run.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Assert.All(lines, line => Assert.Matches(@"^\d\d:\d\d:\d\d\.\d{3}  Slot [1-4]: ", line));
-        Assert.Matches(@"Slot 1: LiIon   Charge     00:00:0\d  3\.7\d\d V  1\.000 A ", lines[0]);
+
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Error.Should().BeEmpty();
+        lines.Should().AllSatisfy(line => line.Should().MatchRegex(@"^\d\d:\d\d:\d\d\.\d{3}  Slot [1-4]: "));
+        lines[0].Should().MatchRegex(@"Slot 1: LiIon   Charge     00:00:0\d  3\.7\d\d V  1\.000 A ");
     }
 
     [Fact]
@@ -33,10 +33,8 @@ public sealed class MonitorTests
         var run = await CliRun.UntilAsync(
             "monitor", new FakeConnector(), CliRun.ColorTerminal, text => ContainsInOrder(text, "Eneloop", "stop with Ctrl+C"));
 
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.Contains("stop with Ctrl+C", run.Out);
-        Assert.Contains("Eneloop", run.Out);
-        Assert.Contains(ShowCursor, run.Out);
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Out.Should().ContainAll("stop with Ctrl+C", "Eneloop", ShowCursor);
     }
 
     [Theory]
@@ -46,9 +44,9 @@ public sealed class MonitorTests
     {
         var run = await CliRun.UntilAsync("monitor", new FakeConnector(), Console(terminal), text => text.Contains("LiIon"));
 
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.NotEmpty(run.Out);
-        Assert.Empty(run.Error);
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Out.Should().NotBeEmpty();
+        run.Error.Should().BeEmpty();
     }
 
     [Theory]
@@ -62,11 +60,12 @@ public sealed class MonitorTests
         var run = await (terminal
             ? CliRun.OnColorTerminalAsync(arguments, new FakeConnector())
             : CliRun.RedirectedAsync(arguments, new FakeConnector())).WaitAsync(CliRun.Timeout);
+        var elapsed = Stopwatch.GetElapsedTime(start);
 
         // What it has shown by then depends on the speed of the computer. Timers can end slightly early.
-        Assert.True(Stopwatch.GetElapsedTime(start) > TimeSpan.FromSeconds(0.4));
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.Empty(run.Error);
+        elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(0.4));
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Error.Should().BeEmpty();
     }
 
     [Theory]
@@ -80,9 +79,8 @@ public sealed class MonitorTests
             Console(terminal),
             text => ContainsInOrder(text, "Warning: Slot ", "LiIon"));
 
-        Assert.Equal(ExitCode.Success, run.ExitCode);
-        Assert.Contains("Warning: Slot ", run.Out);
-        Assert.Contains("LiIon", run.Out);
+        run.ExitCode.Should().Be(ExitCode.Success);
+        run.Out.Should().ContainAll("Warning: Slot ", "LiIon");
     }
 
     [Theory]
@@ -95,8 +93,8 @@ public sealed class MonitorTests
         var run = await CliRun.UntilAsync(
             "monitor", connector, Console(terminal), text => text.Contains("LiIon"), connector.Charger.Disconnect);
 
-        Assert.Equal(ExitCode.ChargerError, run.ExitCode);
-        Assert.Contains("Error: ", run.Error);
+        run.ExitCode.Should().Be(ExitCode.ChargerError);
+        run.Error.Should().Contain("Error: ");
     }
 
     #endregion

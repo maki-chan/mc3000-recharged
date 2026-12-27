@@ -31,14 +31,14 @@ public sealed class SimulatedChargerTests
         charger.Advance(TimeSpan.FromHours(4));
         var end = await client.ReadLiveAsync(0);
 
-        Assert.Equal(SlotStatus.Charge, early.Status);
-        Assert.Equal(1000, early.CurrentMa);
-        Assert.InRange(early.CapacityMah, 166, 167);
-        Assert.True(later.VoltageMv > early.VoltageMv);
-        Assert.Equal(SlotStatus.Finished, end.Status);
-        Assert.Equal(0, end.CurrentMa);
-        Assert.InRange(end.VoltageMv, 4180, 4200);
-        Assert.InRange(end.CapacityMah, 1550, 1650);
+        early.Status.Should().Be(SlotStatus.Charge);
+        early.CurrentMa.Should().Be(1000);
+        early.CapacityMah.Should().BeInRange(166, 167);
+        later.VoltageMv.Should().BeGreaterThan(early.VoltageMv);
+        end.Status.Should().Be(SlotStatus.Finished);
+        end.CurrentMa.Should().Be(0);
+        end.VoltageMv.Should().BeInRange(4180, 4200);
+        end.CapacityMah.Should().BeInRange(1550, 1650);
     }
 
     [Fact]
@@ -55,11 +55,11 @@ public sealed class SimulatedChargerTests
         charger.Advance(TimeSpan.FromHours(5));
         var end = await client.ReadLiveAsync(0);
 
-        Assert.Equal(SlotStatus.Discharge, early.Status);
-        Assert.Equal(500, early.CurrentMa);
-        Assert.Equal(SlotStatus.Finished, end.Status);
-        Assert.InRange(end.VoltageMv, 3000, 3100);
-        Assert.InRange(end.CapacityMah, 1900, 2050);
+        early.Status.Should().Be(SlotStatus.Discharge);
+        early.CurrentMa.Should().Be(500);
+        end.Status.Should().Be(SlotStatus.Finished);
+        end.VoltageMv.Should().BeInRange(3000, 3100);
+        end.CapacityMah.Should().BeInRange(1900, 2050);
     }
 
     [Fact]
@@ -72,8 +72,8 @@ public sealed class SimulatedChargerTests
         charger.Advance(TimeSpan.FromHours(2));
         var end = await client.ReadLiveAsync(0);
 
-        Assert.Equal(SlotStatus.Finished, end.Status);
-        Assert.InRange(end.CapacityMah, 400, 430);
+        end.Status.Should().Be(SlotStatus.Finished);
+        end.CapacityMah.Should().BeInRange(400, 430);
     }
 
     [Fact]
@@ -88,7 +88,6 @@ public sealed class SimulatedChargerTests
         var charger = Create(new SimulatedBattery(BatteryType.LiIon, 1000, 0.5), settings);
         await using var client = await ConnectAsync(charger);
         await client.StartAllAsync();
-
         var seen = new List<(SlotStatus Status, int Cycle)>();
 
         for (var minute = 0; minute < 24 * 60; minute++)
@@ -102,12 +101,15 @@ public sealed class SimulatedChargerTests
             }
         }
 
-        Assert.Equal(
-            [
-                (SlotStatus.Discharge, 1), (SlotStatus.Rest, 1), (SlotStatus.Charge, 1), (SlotStatus.Rest, 1),
-                (SlotStatus.Discharge, 2), (SlotStatus.Rest, 2), (SlotStatus.Charge, 2), (SlotStatus.Finished, 2),
-            ],
-            seen);
+        seen.Should().Equal(
+            (SlotStatus.Discharge, 1),
+            (SlotStatus.Rest, 1),
+            (SlotStatus.Charge, 1),
+            (SlotStatus.Rest, 1),
+            (SlotStatus.Discharge, 2),
+            (SlotStatus.Rest, 2),
+            (SlotStatus.Charge, 2),
+            (SlotStatus.Finished, 2));
     }
 
     [Theory]
@@ -127,8 +129,8 @@ public sealed class SimulatedChargerTests
         charger.Advance(TimeSpan.FromHours(5));
         var end = await client.ReadLiveAsync(0);
 
-        Assert.Equal(SlotStatus.Finished, end.Status);
-        Assert.InRange(end.VoltageMv, 3780, 3820);
+        end.Status.Should().Be(SlotStatus.Finished);
+        end.VoltageMv.Should().BeInRange(3780, 3820);
     }
 
     [Fact]
@@ -139,8 +141,9 @@ public sealed class SimulatedChargerTests
         await client.StartAllAsync();
 
         charger.Advance(TimeSpan.FromHours(1));
+        var end = await client.ReadLiveAsync(0);
 
-        Assert.Equal(SlotStatus.TimeLimit, (await client.ReadLiveAsync(0)).Status);
+        end.Status.Should().Be(SlotStatus.TimeLimit);
     }
 
     [Fact]
@@ -151,8 +154,9 @@ public sealed class SimulatedChargerTests
         await client.StartAllAsync();
 
         _time.Advance(TimeSpan.FromSeconds(10));
+        var data = await client.ReadLiveAsync(0);
 
-        Assert.Equal(TimeSpan.FromMinutes(10), (await client.ReadLiveAsync(0)).Elapsed);
+        data.Elapsed.Should().Be(TimeSpan.FromMinutes(10));
     }
 
     [Theory]
@@ -171,11 +175,12 @@ public sealed class SimulatedChargerTests
         var stillFailed = await client.ReadLiveAsync(0);
         charger.ClearError(0);
         await client.StartAllAsync();
+        var restarted = await client.ReadLiveAsync(0);
 
-        Assert.Equal(error, failed.Status);
-        Assert.Equal(0, failed.CurrentMa);
-        Assert.Equal(error, stillFailed.Status);
-        Assert.Equal(SlotStatus.Charge, (await client.ReadLiveAsync(0)).Status);
+        failed.Status.Should().Be(error);
+        failed.CurrentMa.Should().Be(0);
+        stillFailed.Status.Should().Be(error);
+        restarted.Status.Should().Be(SlotStatus.Charge);
     }
 
     [Fact]
@@ -185,11 +190,14 @@ public sealed class SimulatedChargerTests
         await using var client = await ConnectAsync(charger);
 
         await client.StartAllAsync();
-        Assert.Equal(SlotStatus.Charge, (await client.ReadLiveAsync(0)).Status);
-        Assert.Equal(SlotStatus.Standby, (await client.ReadLiveAsync(1)).Status);
-
+        var started = await client.ReadLiveAsync(0);
+        var empty = await client.ReadLiveAsync(1);
         await client.StopAllAsync();
-        Assert.Equal(SlotStatus.Standby, (await client.ReadLiveAsync(0)).Status);
+        var stopped = await client.ReadLiveAsync(0);
+
+        started.Status.Should().Be(SlotStatus.Charge);
+        empty.Status.Should().Be(SlotStatus.Standby);
+        stopped.Status.Should().Be(SlotStatus.Standby);
     }
 
     [Fact]
@@ -197,10 +205,10 @@ public sealed class SimulatedChargerTests
     {
         await using var client = await Mc3000Client.ConnectAsync(SimulatedCharger.CreateDemo());
 
-        for (var slot = 0; slot < 4; slot++)
-        {
-            Assert.True((await client.ReadLiveAsync(slot)).Status.IsWorking);
-        }
+        var slots = await Task.WhenAll(
+            client.ReadLiveAsync(0), client.ReadLiveAsync(1), client.ReadLiveAsync(2), client.ReadLiveAsync(3));
+
+        slots.Should().AllSatisfy(data => data.Status.IsWorking.Should().BeTrue());
     }
 
     #endregion

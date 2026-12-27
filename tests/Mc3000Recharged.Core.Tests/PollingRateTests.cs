@@ -21,26 +21,34 @@ public sealed class PollingRateTests
     [InlineData(PollingRate.HighestResolution, 50)]
     public void Interval_KnownRate_IsUsedByOptions(PollingRate rate, int milliseconds)
     {
-        Assert.Equal(TimeSpan.FromMilliseconds(milliseconds), rate.Interval);
-        Assert.Equal(rate.Interval, new Mc3000ClientOptions { PollingRate = rate }.PollInterval);
+        var options = new Mc3000ClientOptions { PollingRate = rate };
+
+        rate.Interval.Should().Be(TimeSpan.FromMilliseconds(milliseconds));
+        options.PollInterval.Should().Be(rate.Interval);
     }
 
     [Fact]
     public void Interval_AllRates_AreAtLeast50Milliseconds()
     {
-        Assert.All(Enum.GetValues<PollingRate>(), rate => Assert.True(rate.Interval >= TimeSpan.FromMilliseconds(50)));
+        var intervals = Enum.GetValues<PollingRate>().Select(rate => rate.Interval);
+
+        intervals.Should().AllSatisfy(interval => interval.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(50)));
     }
 
     [Fact]
     public void Interval_UnknownRate_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => UnknownRate.Interval);
+        var act = () => UnknownRate.Interval;
+
+        act.Should().ThrowExactly<ArgumentOutOfRangeException>();
     }
 
     [Fact]
     public void PollingRate_DefaultOptions_IsStandard()
     {
-        Assert.Equal(PollingRate.Standard, new Mc3000ClientOptions().PollingRate);
+        var options = new Mc3000ClientOptions();
+
+        options.PollingRate.Should().Be(PollingRate.Standard);
     }
 
     [Theory]
@@ -48,7 +56,9 @@ public sealed class PollingRateTests
     [InlineData((PollingRate)(-1))]
     public void PollingRate_UnknownRate_IsRefusedByOptions(PollingRate rate)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Mc3000ClientOptions { PollingRate = rate });
+        var act = () => new Mc3000ClientOptions { PollingRate = rate };
+
+        act.Should().ThrowExactly<ArgumentOutOfRangeException>();
     }
 
     [Theory]
@@ -66,12 +76,14 @@ public sealed class PollingRateTests
 
         var next = readings.MoveNextAsync().AsTask();
         time.Advance(rate.Interval - TimeSpan.FromMilliseconds(1));
-        Assert.False(next.IsCompleted);
+        var isEarly = next.IsCompleted;
         time.Advance(TimeSpan.FromMilliseconds(1));
+        var hasNext = await next.WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.True(await next.WaitAsync(TimeSpan.FromSeconds(10)));
-        Assert.Equal(first.Slot + 1, readings.Current.Slot);
-        Assert.Equal(rate.Interval, readings.Current.Timestamp - first.Timestamp);
+        isEarly.Should().BeFalse();
+        hasNext.Should().BeTrue();
+        readings.Current.Slot.Should().Be(first.Slot + 1);
+        (readings.Current.Timestamp - first.Timestamp).Should().Be(rate.Interval);
     }
 
     #endregion

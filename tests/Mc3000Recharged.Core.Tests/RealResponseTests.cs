@@ -14,9 +14,9 @@ public sealed class RealResponseTests
     {
         var info = PacketParser.ParseSystem(RealResponses.System);
 
-        Assert.True(info.IsMc3000);
-        Assert.Equal(new Version(1, 27), info.Firmware);
-        Assert.True(info.SupportsWriting);
+        info.IsMc3000.Should().BeTrue();
+        info.Firmware.Should().Be(new Version(1, 27));
+        info.SupportsWriting.Should().BeTrue();
     }
 
     [Theory]
@@ -27,23 +27,24 @@ public sealed class RealResponseTests
     public void ParseSettings_RealResponse_DecodesValidSettings(int slot)
     {
         var report = PacketParser.ParseSettings(RealResponses.Settings[slot]);
+        var problems = SettingsValidator.Validate(report.Settings);
 
-        Assert.Equal(slot, report.Slot);
-        Assert.False(report.IsBusy);
-        Assert.Equal(BatteryType.LiIon, report.Settings.BatteryType);
-        Assert.Equal(1000, report.Settings.ChargeCurrentMa);
-        Assert.Equal(4200, report.Settings.ChargeCutoffMv);
-        Assert.Equal(100, report.Settings.ChargeEndCurrentMa);
-        Assert.Equal(500, report.Settings.DischargeCurrentMa);
-        Assert.Equal(3300, report.Settings.DischargeCutoffMv);
-        Assert.Equal(500, report.Settings.DischargeEndCurrentMa);
-        Assert.Equal(1, report.Settings.Cycles);
-        Assert.Equal(45, report.Settings.CutTemperatureC);
-        Assert.Equal(180, report.Settings.CutTimeMinutes);
-        Assert.Equal(30, report.Settings.TrickleCurrentMa);
-        Assert.Equal(SlotSettings.CapacityUnlimited, report.Settings.CapacityMah);
-        Assert.Equal(SlotSettings.RestartOff, report.Settings.RestartVoltageMv);
-        Assert.Empty(SettingsValidator.Validate(report.Settings));
+        report.Slot.Should().Be(slot);
+        report.IsBusy.Should().BeFalse();
+        report.Settings.BatteryType.Should().Be(BatteryType.LiIon);
+        report.Settings.ChargeCurrentMa.Should().Be(1000);
+        report.Settings.ChargeCutoffMv.Should().Be(4200);
+        report.Settings.ChargeEndCurrentMa.Should().Be(100);
+        report.Settings.DischargeCurrentMa.Should().Be(500);
+        report.Settings.DischargeCutoffMv.Should().Be(3300);
+        report.Settings.DischargeEndCurrentMa.Should().Be(500);
+        report.Settings.Cycles.Should().Be(1);
+        report.Settings.CutTemperatureC.Should().Be(45);
+        report.Settings.CutTimeMinutes.Should().Be(180);
+        report.Settings.TrickleCurrentMa.Should().Be(30);
+        report.Settings.CapacityMah.Should().Be(SlotSettings.CapacityUnlimited);
+        report.Settings.RestartVoltageMv.Should().Be(SlotSettings.RestartOff);
+        problems.Should().BeEmpty();
     }
 
     [Theory]
@@ -55,11 +56,11 @@ public sealed class RealResponseTests
     {
         var data = PacketParser.ParseLive(RealResponses.Live[slot]);
 
-        Assert.Equal(slot, data.Slot);
-        Assert.Equal(SlotStatus.Standby, data.Status);
-        Assert.Equal(0, data.VoltageMv);
-        Assert.Equal(0, data.CurrentMa);
-        Assert.Equal(tenthsOfDegrees / 10m, data.BatteryTemperatureC);
+        data.Slot.Should().Be(slot);
+        data.Status.Should().Be(SlotStatus.Standby);
+        data.VoltageMv.Should().Be(0);
+        data.CurrentMa.Should().Be(0);
+        data.BatteryTemperatureC.Should().Be(tenthsOfDegrees / 10m);
     }
 
     #endregion

@@ -14,20 +14,20 @@ public sealed class PacketParserTests
     {
         var data = PacketParser.ParseLive(CreateLive());
 
-        Assert.Equal(2, data.Slot);
-        Assert.Equal(BatteryType.Eneloop, data.BatteryType);
-        Assert.Equal(ChargeMode.Cycle, data.Mode);
-        Assert.Equal(5, data.Cycle);
-        Assert.Equal(SlotStatus.Discharge, data.Status);
-        Assert.Equal(TimeSpan.FromSeconds(0x0E10), data.Elapsed);
-        Assert.Equal(0x04D2, data.VoltageMv);
-        Assert.Equal(0x01F4, data.CurrentMa);
-        Assert.Equal(1234.7m, data.CapacityMah);
-        Assert.Equal(25.3m, data.BatteryTemperatureC);
-        Assert.Equal(42, data.InternalResistanceMilliohm);
-        Assert.Equal(30.1m, data.ChargerTemperatureC);
-        Assert.Equal(1500, data.EnergyMwh);
-        Assert.Equal(617, data.PowerMw);
+        data.Slot.Should().Be(2);
+        data.BatteryType.Should().Be(BatteryType.Eneloop);
+        data.Mode.Should().Be(ChargeMode.Cycle);
+        data.Cycle.Should().Be(5);
+        data.Status.Should().Be(SlotStatus.Discharge);
+        data.Elapsed.Should().Be(TimeSpan.FromSeconds(0x0E10));
+        data.VoltageMv.Should().Be(0x04D2);
+        data.CurrentMa.Should().Be(0x01F4);
+        data.CapacityMah.Should().Be(1234.7m);
+        data.BatteryTemperatureC.Should().Be(25.3m);
+        data.InternalResistanceMilliohm.Should().Be(42);
+        data.ChargerTemperatureC.Should().Be(30.1m);
+        data.EnergyMwh.Should().Be(1500);
+        data.PowerMw.Should().Be(617);
     }
 
     [Fact]
@@ -36,7 +36,9 @@ public sealed class PacketParserTests
         var frame = CreateLive();
         frame[9] ^= 1;
 
-        Assert.Throws<ProtocolException>(() => PacketParser.ParseLive(frame));
+        var act = () => PacketParser.ParseLive(frame);
+
+        act.Should().ThrowExactly<ProtocolException>();
     }
 
     [Fact]
@@ -46,7 +48,9 @@ public sealed class PacketParserTests
         frame[1] = 4;
         frame[63] = frame.AsSpan(0, 63).SumModulo256();
 
-        Assert.Throws<ProtocolException>(() => PacketParser.ParseLive(frame));
+        var act = () => PacketParser.ParseLive(frame);
+
+        act.Should().ThrowExactly<ProtocolException>();
     }
 
     [Theory]
@@ -58,10 +62,12 @@ public sealed class PacketParserTests
     [InlineData(127, true, false)]
     [InlineData(128, false, true)]
     [InlineData(139, false, true)]
-    public void SlotStatus_AnyCode_IsClassified(byte status, bool working, bool error)
+    public void SlotStatus_AnyCode_IsClassified(byte code, bool working, bool error)
     {
-        Assert.Equal(working, ((SlotStatus)status).IsWorking);
-        Assert.Equal(error, ((SlotStatus)status).IsError);
+        var status = (SlotStatus)code;
+
+        status.IsWorking.Should().Be(working);
+        status.IsError.Should().Be(error);
     }
 
     [Fact]
@@ -69,10 +75,10 @@ public sealed class PacketParserTests
     {
         var report = PacketParser.ParseSettings(CreateSettings());
 
-        Assert.Equal(1, report.Slot);
-        Assert.True(report.IsBusy);
-        Assert.Equal(1, report.TemperatureUnit);
-        Assert.Equal(
+        report.Slot.Should().Be(1);
+        report.IsBusy.Should().BeTrue();
+        report.TemperatureUnit.Should().Be(1);
+        report.Settings.Should().Be(
             new SlotSettings
             {
                 BatteryType = BatteryType.Eneloop,
@@ -94,8 +100,7 @@ public sealed class PacketParserTests
                 CutTemperatureC = 50,
                 CutTimeMinutes = 0x0123,
                 RestartVoltageMv = 0x0546,
-            },
-            report.Settings);
+            });
     }
 
     [Fact]
@@ -107,9 +112,10 @@ public sealed class PacketParserTests
         frame[63] = frame.AsSpan(0, 63).SumModulo256();
 
         var settings = PacketParser.ParseSettings(frame).Settings;
+        var problems = SettingsValidator.Validate(settings);
 
-        Assert.Equal(9, (byte)settings.BatteryType);
-        Assert.Equal(["Battery type 9 is unknown."], SettingsValidator.Validate(settings));
+        ((byte)settings.BatteryType).Should().Be(9);
+        problems.Should().Equal("Battery type 9 is unknown.");
     }
 
     [Theory]
@@ -122,7 +128,9 @@ public sealed class PacketParserTests
         var frame = CreateSettings();
         frame[damagedByte] ^= 1;
 
-        Assert.Throws<ProtocolException>(() => PacketParser.ParseSettings(frame));
+        var act = () => PacketParser.ParseSettings(frame);
+
+        act.Should().ThrowExactly<ProtocolException>();
     }
 
     [Fact]
@@ -130,16 +138,39 @@ public sealed class PacketParserTests
     {
         var info = PacketParser.ParseSystem(CreateSystem());
 
-        Assert.True(info.IsMc3000);
-        Assert.Equal("100083", info.DeviceType);
-        Assert.Equal(new Version(1, 25), info.Firmware);
-        Assert.Equal(3, info.Hardware);
-        Assert.Equal([1, 2, 3, 4], info.SlotPrograms);
-        Assert.Equal(7, info.UserInterfaceMode);
-        Assert.Equal(1, info.TemperatureUnit);
-        Assert.False(info.HidesLiFe);
-        Assert.True(info.HidesNiZn);
-        Assert.Equal(11, info.MinimumInput);
+        info.IsMc3000.Should().BeTrue();
+        info.DeviceType.Should().Be("100083");
+        info.Firmware.Should().Be(new Version(1, 25));
+        info.Hardware.Should().Be(3);
+        info.SlotPrograms.Should().Equal(1, 2, 3, 4);
+        info.UserInterfaceMode.Should().Be(7);
+        info.TemperatureUnit.Should().Be(1);
+        info.Beep.Should().Be(2);
+        info.HidesLiFe.Should().BeFalse();
+        info.HidesLiHv.Should().BeFalse();
+        info.HidesEneloop.Should().BeFalse();
+        info.HidesNiZn.Should().BeTrue();
+        info.Display.Should().Be(5);
+        info.MinimumInput.Should().Be(11);
+    }
+
+    [Theory]
+    [InlineData(10, true, false, false, false)]
+    [InlineData(11, false, true, false, false)]
+    [InlineData(12, false, false, true, false)]
+    [InlineData(13, false, false, false, true)]
+    public void ParseSystem_OneBatteryTypeHidden_SetsOnlyItsProperty(int position, bool liFe, bool liHv, bool eneloop, bool niZn)
+    {
+        var frame = CreateSystem();
+        frame.AsSpan(10, 4).Clear();
+        frame[position] = 1;
+
+        var info = PacketParser.ParseSystem(frame);
+
+        info.HidesLiFe.Should().Be(liFe);
+        info.HidesLiHv.Should().Be(liHv);
+        info.HidesEneloop.Should().Be(eneloop);
+        info.HidesNiZn.Should().Be(niZn);
     }
 
     [Fact]
@@ -148,7 +179,9 @@ public sealed class PacketParserTests
         var frame = CreateSystem();
         frame[28]++;
 
-        Assert.Throws<ProtocolException>(() => PacketParser.ParseSystem(frame));
+        var act = () => PacketParser.ParseSystem(frame);
+
+        act.Should().ThrowExactly<ProtocolException>();
     }
 
     [Theory]
@@ -158,16 +191,23 @@ public sealed class PacketParserTests
     [InlineData(2, 0, true)]
     public void SupportsWriting_DifferentFirmware_RequiresVersion112(byte major, byte minor, bool supported)
     {
-        Assert.Equal(supported, PacketParser.ParseSystem(CreateSystem(major, minor)).SupportsWriting);
+        var info = PacketParser.ParseSystem(CreateSystem(major, minor));
+
+        info.SupportsWriting.Should().Be(supported);
     }
 
     [Fact]
     public void ParseMethods_AnswerToOtherRequest_ThrowProtocolException()
     {
-        Assert.Throws<ProtocolException>(() => PacketParser.ParseSettings(CreateLive()));
-        Assert.Throws<ProtocolException>(() => PacketParser.ParseLive(CreateSystem()));
-        Assert.Throws<ProtocolException>(() => PacketParser.ParseSystem(CreateLive()));
-        Assert.Throws<ProtocolException>(() => PacketParser.ParseLive(CreateLive().AsSpan(0, 63)));
+        var parseLiveAsSettings = () => PacketParser.ParseSettings(CreateLive());
+        var parseSystemAsLive = () => PacketParser.ParseLive(CreateSystem());
+        var parseLiveAsSystem = () => PacketParser.ParseSystem(CreateLive());
+        var parseShortenedLive = () => PacketParser.ParseLive(CreateLive().AsSpan(0, 63));
+
+        parseLiveAsSettings.Should().ThrowExactly<ProtocolException>();
+        parseSystemAsLive.Should().ThrowExactly<ProtocolException>();
+        parseLiveAsSystem.Should().ThrowExactly<ProtocolException>();
+        parseShortenedLive.Should().ThrowExactly<ProtocolException>();
     }
 
     #endregion
@@ -198,7 +238,7 @@ public sealed class PacketParserTests
     private static byte[] CreateSystem(byte major = 1, byte minor = 25)
     {
         var frame = new byte[64];
-        Convert.FromHexString("5A0000010203040701010000000105" + "0B" + "313030303833").CopyTo(frame, 0);
+        Convert.FromHexString("5A0000010203040701020000000105" + "0B" + "313030303833").CopyTo(frame, 0);
         frame[27] = major;
         frame[28] = minor;
         frame[29] = 3;

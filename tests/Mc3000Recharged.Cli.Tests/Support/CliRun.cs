@@ -48,11 +48,18 @@ internal sealed record CliRun(int ExitCode, string Out, string Error)
         Action? stop = null)
     {
         using var cancellation = new CancellationTokenSource();
-        await using var output = new WatchedWriter(isExpected);
+        var cancellationToken = cancellation.Token;
+        var expected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        // Started on another thread, because monitoring never waits if the output is slower than the polling.
-        var running = Task.Run(() => RunAsync(arguments, connector, createConsole, output, cancellation.Token));
-        await Task.WhenAny(running, output.Expected, Task.Delay(Timeout));
+        // Started on another thread, because monitoring never waits if the output is slower than the polling. The writer
+        // belongs to the run, which may still use it if this method gives up waiting.
+        var running = Task.Run(async () =>
+        {
+            await using var output = new WatchedWriter(isExpected, expected);
+
+            return await RunAsync(arguments, connector, createConsole, output, cancellationToken);
+        });
+        await Task.WhenAny(running, expected.Task, Task.Delay(Timeout));
 
         if (stop is null)
         {
@@ -64,7 +71,7 @@ internal sealed record CliRun(int ExitCode, string Out, string Error)
         }
 
         var run = await running.WaitAsync(Timeout);
-        Assert.True(output.Expected.IsCompleted, $"The expected output is missing.\n{run.Out}\n{run.Error}");
+        expected.Task.IsCompleted.Should().BeTrue("the output should be as expected, but it was:\n{0}\n{1}", run.Out, run.Error);
 
         return run;
     }
