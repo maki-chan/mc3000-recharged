@@ -25,8 +25,9 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
 | `build/Create-Package.ps1` | Builds, tries out and packs the command line program for one system |
+| `build/Inspect-Code.ps1` | Checks the code with the inspections of Rider, using InspectCode from `dotnet-tools.json` |
 | `licenses` | License texts of the packages that are part of the released program |
-| `.github/workflows` | `ci.yml` builds and tests every push, `release.yml` turns a version tag into a release draft |
+| `.github/workflows` | `ci.yml` builds, tests and inspects every push, `release.yml` turns a version tag into a release draft |
 
 The desktop app will use Avalonia. It does not exist yet.
 
@@ -43,6 +44,7 @@ Inside `Core`:
 dotnet build
 dotnet format --verify-no-changes
 dotnet test
+pwsh build/Inspect-Code.ps1
 dotnet run --project src/Mc3000Recharged.Cli -- monitor --simulate --speed 60
 ```
 
@@ -50,10 +52,11 @@ dotnet run --project src/Mc3000Recharged.Cli -- monitor --simulate --speed 60
 - Run a single test class with `dotnet test --filter FullyQualifiedName~PacketParserTests`.
 - `pwsh build/Create-Package.ps1 -Runtime win-x64` creates the release package in `artifacts/packages`. The runtime must match the system it runs on.
 - The first three commands must succeed before you call a change finished. Report failures as they are.
+- Run `pwsh build/Inspect-Code.ps1` before every commit. It finds warnings that the build does not know, and fails if there are any. InspectCode has its own license from JetBrains, so ask the person you work for before you download it for the first time.
 
 ## Code style that no tool checks
 
-The build, `dotnet format` and the tests find most violations. Do not switch off a rule, suppress a warning or weaken a test to get a clean build. Pay attention to the rules that nothing enforces:
+The build, `dotnet format`, the tests and the inspections find most violations. Do not switch off a rule, suppress a warning or weaken a test to get a clean build. Pay attention to the rules that nothing enforces:
 
 - Put a blank line before `if`, `for`, `foreach`, `while`, `do`, `switch`, `try`, `lock`, `return`, `break`, `continue`, `throw` and before comments, but not directly after an opening brace or a `case` label.
 - Do not write comments at the end of a line. Comments explain why, not what, and are in English.

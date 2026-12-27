@@ -34,6 +34,14 @@ dotnet format --verify-no-changes
 dotnet test
 ```
 
+GitHub also checks the code with the inspections of Rider and fails if there are warnings. You can run the same check yourself, which is optional and needs PowerShell 7:
+
+```
+pwsh build/Inspect-Code.ps1
+```
+
+It uses InspectCode from JetBrains, which is not part of this project. The first run downloads about 200 MB from NuGet, and by using it you accept the [license of JetBrains](https://www.jetbrains.com/legal/docs/resharper/resharper_clt_license/).
+
 The tests check the names of the tests, and the names and order of the regions. Some other rules cannot be checked automatically, so please read them once. Rider shows some of them as suggestions.
 
 ### Notation

@@ -48,3 +48,8 @@ jobs:
 
       - name: Test
         run: dotnet test --no-build
+
+      - name: Inspect code
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: ./build/Inspect-Code.ps1
