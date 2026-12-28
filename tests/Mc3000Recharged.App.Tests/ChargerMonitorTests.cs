@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Mc3000Recharged.App.Connection;
+using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Tests.Support;
 using Mc3000Recharged.Core.Client;
 using Mc3000Recharged.Core.Enums;
@@ -35,9 +36,104 @@ public sealed class ChargerMonitorTests
         chargerTime.Should().BePositive().And.BeLessThan(realTime + TimeSpan.FromSeconds(1));
     }
 
+    [Fact]
+    public Task RunAsync_ChargerPluggedInLater_Connects()
+    {
+        var connector = new TestConnector { IsPluggedIn = false };
+
+        return RunAsync(connector, async monitor =>
+        {
+            await TestApp.WaitUntilAsync(() => connector.Attempts > 1);
+            var before = monitor.State;
+            connector.IsPluggedIn = true;
+            await TestApp.WaitUntilAsync(() => monitor.State == ConnectionState.Connected);
+
+            before.Should().Be(ConnectionState.NotConnected);
+            monitor.Firmware.Should().NotBeNull();
+        });
+    }
+
+    [Fact]
+    public Task RunAsync_UnpluggedAndPluggedInAgain_GoesOnReading()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async monitor =>
+        {
+            var readings = 0;
+            monitor.ReadingReceived += (_, _) => readings++;
+            await TestApp.WaitUntilAsync(() => readings > 0);
+
+            connector.Unplug();
+            await TestApp.WaitUntilAsync(() => monitor.State == ConnectionState.Lost);
+            var attempts = connector.Attempts;
+            await TestApp.WaitUntilAsync(() => connector.Attempts > attempts + 1);
+            var whileUnplugged = monitor.State;
+            var before = readings;
+            connector.IsPluggedIn = true;
+            await TestApp.WaitUntilAsync(() => readings > before);
+
+            whileUnplugged.Should().Be(ConnectionState.Lost);
+            monitor.State.Should().Be(ConnectionState.Connected);
+        });
+    }
+
+    [Fact]
+    public Task RunAsync_ChargerStopsAnswering_ReportsLostConnection()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async monitor =>
+        {
+            var missing = 0;
+            monitor.ReadingReceived += (_, reading) => missing += reading.Data is null ? 1 : 0;
+            await TestApp.WaitUntilAsync(() => monitor.State == ConnectionState.Connected);
+
+            connector.IsPluggedIn = false;
+            connector.Charger.DropNextResponses(int.MaxValue);
+            await TestApp.WaitUntilAsync(() => monitor.State == ConnectionState.Lost);
+
+            missing.Should().Be(8);
+        });
+    }
+
+    [Fact]
+    public async Task RunAsync_CancelledWithoutCharger_Ends()
+    {
+        using var stop = new CancellationTokenSource();
+        var monitor = new ChargerMonitor(new TestConnector { IsPluggedIn = false }, PollingRate.Standard);
+
+        var running = monitor.RunAsync(stop.Token);
+        await stop.CancelAsync();
+        await running.WaitAsync(TestApp.Timeout);
+
+        monitor.State.Should().Be(ConnectionState.NotConnected);
+    }
+
     #endregion
 
     #region Private Methods
+
+    /// <summary>Runs on the thread of the user interface, like in the app.</summary>
+    private static Task RunAsync(TestConnector connector, Func<ChargerMonitor, Task> test)
+    {
+        return TestApp.RunAsync(async () =>
+        {
+            using var stop = new CancellationTokenSource();
+            var monitor = new ChargerMonitor(connector, PollingRate.HighestResolution) { RetryInterval = TimeSpan.FromMilliseconds(20) };
+            var running = monitor.RunAsync(stop.Token);
+
+            try
+            {
+                await test(monitor);
+            }
+            finally
+            {
+                await stop.CancelAsync();
+                await running;
+            }
+        });
+    }
 
     /// <summary>Returns the time between the first and the last reading, and how long it really took.</summary>
     private static async Task<(TimeSpan ChargerTime, TimeSpan RealTime)> MeasureAsync(IChargerConnector connector)

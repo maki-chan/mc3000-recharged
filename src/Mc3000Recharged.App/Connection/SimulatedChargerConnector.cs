@@ -10,6 +10,8 @@ internal sealed class SimulatedChargerConnector(double speed) : IChargerConnecto
 {
     #region Properties
 
+    public bool IsSimulated => true;
+
     public double Speed => speed;
 
     #endregion

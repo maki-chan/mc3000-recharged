@@ -8,11 +8,21 @@ public sealed class AppOptionsTests
     #region Public Methods
 
     [Fact]
-    public void CreateConnector_WithoutArguments_DoesNotConnect()
+    public void CreateConnector_WithoutArguments_UsesRealCharger()
     {
         var connector = AppOptions.Parse([]).CreateConnector();
 
-        connector.Should().BeNull();
+        connector.Should().BeOfType<UsbChargerConnector>();
+        connector.IsSimulated.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CreateConnector_Simulate_UsesSimulatedCharger()
+    {
+        var connector = AppOptions.Parse(["--simulate"]).CreateConnector();
+
+        connector.Should().BeOfType<SimulatedChargerConnector>();
+        connector.IsSimulated.Should().BeTrue();
     }
 
     [Theory]

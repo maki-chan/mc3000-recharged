@@ -40,16 +40,31 @@ public sealed class MainWindowTests
     }
 
     [Fact]
-    public Task Window_WithoutCharger_ExplainsHowToStartSimulator()
+    public Task Window_WithoutCharger_ExplainsHowToConnect()
     {
-        return RunAsync(null, (_, window) =>
+        return RunAsync(new TestConnector { IsPluggedIn = false }, (_, window) =>
         {
             var texts = FindTexts(window);
 
             texts.Should().Contain(["No charger connected", "Not connected"]);
+            texts.Should().Contain(text => text != null && text.StartsWith("Connect the MC3000 by USB"));
             texts.Should().NotContain("Slot 1");
 
             return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task Window_RealCharger_IsNotCalledSimulated()
+    {
+        // The simulator only stands in for the real charger here.
+        return RunAsync(new TestConnector { IsSimulated = false }, async (_, window) =>
+        {
+            await WaitForValuesAsync(window);
+
+            var texts = FindTexts(window);
+
+            texts.Should().Contain("MC3000 connected by USB").And.NotContain("Simulated MC3000");
         });
     }
 
@@ -72,7 +87,7 @@ public sealed class MainWindowTests
     [Fact]
     public Task Window_ThemeChanged_SwitchesColors()
     {
-        return RunAsync(null, (session, window) =>
+        return RunAsync(new TestConnector { IsPluggedIn = false }, (session, window) =>
         {
             session.Settings.Change(settings => settings with { Theme = AppTheme.Dark });
             var dark = window.ActualThemeVariant;
@@ -92,7 +107,7 @@ public sealed class MainWindowTests
     [Fact]
     public Task Window_PageSelected_ShowsPage()
     {
-        return RunAsync(null, (session, window) =>
+        return RunAsync(new TestConnector { IsPluggedIn = false }, (session, window) =>
         {
             session.MainViewModel.Pages[1].IsSelected = true;
             Dispatcher.UIThread.RunJobs();
@@ -111,7 +126,7 @@ public sealed class MainWindowTests
     [Fact]
     public Task Window_Pages_HaveTextAndOwnIcon()
     {
-        return RunAsync(null, (_, window) =>
+        return RunAsync(new TestConnector { IsPluggedIn = false }, (_, window) =>
         {
             var pages = window.GetVisualDescendants().OfType<RadioButton>().Where(x => x.GroupName == "Pages").ToArray();
             var icons = pages.SelectMany(page => page.GetVisualDescendants().OfType<Icon>()).Select(icon => icon.Data).ToArray();
@@ -126,7 +141,7 @@ public sealed class MainWindowTests
     [Fact]
     public Task SettingsDialog_OptionClicked_SavesAndEscapeCloses()
     {
-        return RunAsync(null, (session, window) =>
+        return RunAsync(new TestConnector { IsPluggedIn = false }, (session, window) =>
         {
             session.MainViewModel.OpenSettingsCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
@@ -150,7 +165,7 @@ public sealed class MainWindowTests
     [Fact]
     public Task SettingsDialog_CategorySelected_ShowsOnlyItsSettings()
     {
-        return RunAsync(null, (session, window) =>
+        return RunAsync(new TestConnector { IsPluggedIn = false }, (session, window) =>
         {
             session.MainViewModel.OpenSettingsCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
@@ -214,10 +229,13 @@ public sealed class MainWindowTests
         {
             await WaitForValuesAsync(window);
 
-            connector.Charger.Disconnect();
+            var temperature = session.MainViewModel.ChargerTemperatureText;
+            connector.Unplug();
             await TestApp.WaitUntilAsync(() => session.Monitor.State == ConnectionState.Lost);
 
             FindTexts(window).Should().Contain(["Connection lost", "Slot 1", "Charging"]);
+            temperature.Should().NotBeNull();
+            session.MainViewModel.ChargerTemperatureText.Should().BeNull();
             session.MainViewModel.Monitor.IsConnected.Should().BeFalse();
             session.MainViewModel.Monitor.HasCharger.Should().BeTrue();
         });
@@ -227,7 +245,7 @@ public sealed class MainWindowTests
 
     #region Private Methods
 
-    private static Task RunAsync(IChargerConnector? connector, Func<AppSession, MainWindow, Task> test)
+    private static Task RunAsync(IChargerConnector connector, Func<AppSession, MainWindow, Task> test)
     {
         return TestApp.RunAsync(async () =>
         {

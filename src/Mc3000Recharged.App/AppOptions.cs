@@ -21,8 +21,7 @@ internal sealed record AppOptions(bool Simulate, double Speed)
         return new AppOptions(arguments.Contains(SimulateOption), ParseSpeed(arguments.SkipWhile(x => x != SpeedOption).Skip(1).FirstOrDefault()));
     }
 
-    /// <summary>Returns null without the simulator, because the app cannot connect by USB yet.</summary>
-    internal IChargerConnector? CreateConnector() => Simulate ? new SimulatedChargerConnector(Speed) : null;
+    internal IChargerConnector CreateConnector() => Simulate ? new SimulatedChargerConnector(Speed) : new UsbChargerConnector();
 
     #endregion
 

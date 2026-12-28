@@ -8,16 +8,17 @@ A modern monitoring and settings application for the SkyRC MC3000 battery charge
 
 ## Status
 
-Early development. The desktop application can only show the values of the simulated charger yet.
+Early development. The desktop application shows the live values of a charger, but cannot change anything yet.
 
-**Reading by USB has been tested with one real charger (firmware 1.27), but only with empty slots. Running programs,
-writing settings, and starting or stopping slots have never been tested with a real charger.**
+**Reading by USB has been tested with one real charger (firmware 1.27) and three idle NiMH batteries, whose voltages
+matched the display of the charger. Running programs, writing settings, and starting or stopping slots have never been
+tested with a real charger.**
 
 | Project | Purpose |
 | --- | --- |
 | `src/Mc3000Recharged.Core` | Protocol, USB connection, client, and simulated charger |
 | `src/Mc3000Recharged.Cli` | Command line program that only reads |
-| `src/Mc3000Recharged.App` | Desktop application, so far only for the simulated charger |
+| `src/Mc3000Recharged.App` | Desktop application that only reads |
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library, which only use the simulated charger |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program, also without a real charger |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the desktop application, also without a real charger |
@@ -37,12 +38,16 @@ The build tools of Avalonia send usage data. To prevent this, set the environmen
 ## Desktop application
 
 ```
+dotnet run --project src/Mc3000Recharged.App
 dotnet run --project src/Mc3000Recharged.App -- --simulate --speed 60
 ```
 
-`--speed` makes the simulated charger run faster, and the time axis of the curves with it. Without `--simulate`, the application starts but does not connect,
-because it cannot use a real charger yet. Language, appearance, polling rate, and time range are stored on this
-computer and kept after a restart.
+The first command connects to a real charger by USB and only reads from it. Close the official software first. If there
+is no charger, or if the connection is lost, the application keeps trying to connect. The last values stay visible until
+then, but are dimmed. The battery type is the one that is set for the slot, because the charger does not detect it.
+
+The second command uses the simulated charger. `--speed` makes it run faster, and the time axis of the curves with it.
+Language, appearance, polling rate, and time range are stored on this computer and kept after a restart.
 
 ## Command line
 

@@ -22,7 +22,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | --- | --- |
 | `src/Mc3000Recharged.Core` | Protocol, limits, USB connection, client and simulated charger. No dependency on a user interface |
 | `src/Mc3000Recharged.Cli` | Command line program, which connects read-only |
-| `src/Mc3000Recharged.App` | Desktop app with Avalonia. So far, it only shows the values of the simulated charger |
+| `src/Mc3000Recharged.App` | Desktop app with Avalonia, which connects read-only and shows the live values |
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the app, which run its windows without a screen |
@@ -44,7 +44,7 @@ Inside `Core`:
 Inside `App`:
 
 - `AppSession` creates and connects all parts. There is no package for dependency injection or MVVM.
-- `Connection` reads the charger in the background. `ChargerMonitor` is the only class that polls the charger.
+- `Connection` connects to the charger and reads it in the background. `ChargerMonitor` is the only class that polls the charger. It keeps trying to connect while there is no charger or after the connection was lost.
 - `Settings` stores the settings of the app in a JSON file in the user's folder for application data.
 - `Localization` and `Resources` hold the texts, `Charts` the history and the small curves.
 - `ViewModels` hold the state of the `Views`. `Styles` hold colors, icons and the look of the controls.
@@ -61,7 +61,7 @@ dotnet run --project src/Mc3000Recharged.Cli -- monitor --simulate --speed 60
 dotnet run --project src/Mc3000Recharged.App -- --simulate --speed 60
 ```
 
-- Without `--simulate`, the command line program connects to a real charger. The app does not connect at all then, because it cannot use a real charger yet.
+- Without `--simulate`, the command line program and the app connect to a real charger. The app does so by itself as soon as it finds one, so always start it with `--simulate` unless a real charger is wanted.
 - Set the environment variable `AVALONIA_TELEMETRY_OPTOUT=1` before you build. Otherwise, the build tools of Avalonia send usage data.
 - Run a single test class with `dotnet test --filter FullyQualifiedName~PacketParserTests`.
 - `pwsh build/Create-Package.ps1 -Runtime win-x64` creates the release package in `artifacts/packages`. The runtime must match the system it runs on.

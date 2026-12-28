@@ -45,6 +45,7 @@ internal enum TextKey
     StatusReversePolarity,
     StatusUnknown,
     ConnectionNone,
+    ConnectionUsb,
     ConnectionSimulated,
     ConnectionLost,
     NoAnswer,

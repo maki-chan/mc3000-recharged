@@ -129,6 +129,9 @@
   <data name="ConnectionNone" xml:space="preserve">
     <value>Nicht verbunden</value>
   </data>
+  <data name="ConnectionUsb" xml:space="preserve">
+    <value>MC3000 per USB verbunden</value>
+  </data>
   <data name="ConnectionSimulated" xml:space="preserve">
     <value>Simulierter MC3000</value>
   </data>
@@ -142,7 +145,7 @@
     <value>Kein Ladegerät verbunden</value>
   </data>
   <data name="NoChargerHint" xml:space="preserve">
-    <value>Diese Version kennt nur das simulierte Ladegerät. Starte die App dafür mit --simulate.</value>
+    <value>Schließe den MC3000 per USB an und schalte ihn ein. Beende andere Programme, die ihn verwenden. Die App verbindet sich dann von selbst. Zum Ausprobieren ohne Ladegerät starte sie mit --simulate.</value>
   </data>
   <data name="Firmware" xml:space="preserve">
     <value>Firmware {0}</value>

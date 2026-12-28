@@ -7,6 +7,9 @@ internal interface IChargerConnector
 {
     #region Properties
 
+    /// <summary>Has no default, so that a simulated charger is never shown as a real one by mistake.</summary>
+    bool IsSimulated { get; }
+
     /// <summary>How many seconds pass at the charger per real second. Only a simulated charger may differ from 1.</summary>
     double Speed => 1;
 

@@ -129,6 +129,9 @@
   <data name="ConnectionNone" xml:space="preserve">
     <value>Not connected</value>
   </data>
+  <data name="ConnectionUsb" xml:space="preserve">
+    <value>MC3000 connected by USB</value>
+  </data>
   <data name="ConnectionSimulated" xml:space="preserve">
     <value>Simulated MC3000</value>
   </data>
@@ -142,7 +145,7 @@
     <value>No charger connected</value>
   </data>
   <data name="NoChargerHint" xml:space="preserve">
-    <value>This version only knows the simulated charger. Start the app with --simulate to use it.</value>
+    <value>Connect the MC3000 by USB and switch it on. Close other programs that use it. The app then connects by itself. To try it without a charger, start it with --simulate.</value>
   </data>
   <data name="Firmware" xml:space="preserve">
     <value>Firmware {0}</value>

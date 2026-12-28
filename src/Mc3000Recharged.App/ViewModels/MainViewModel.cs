@@ -41,15 +41,18 @@ internal sealed class MainViewModel : ObservableObject
 
     public string ConnectionText => _localizer[_monitor.State switch
     {
-        ConnectionState.Connected => TextKey.ConnectionSimulated,
+        ConnectionState.Connected => _monitor.IsSimulated ? TextKey.ConnectionSimulated : TextKey.ConnectionUsb,
         ConnectionState.Lost => TextKey.ConnectionLost,
         _ => TextKey.ConnectionNone,
     }];
 
     public string? FirmwareText => _monitor.Firmware is { } firmware ? _localizer.Format(TextKey.Firmware, firmware) : null;
 
-    /// <summary>Every slot reports the temperature of the charger. The highest one is shown, to be on the safe side.</summary>
-    public string? ChargerTemperatureText => Monitor.Slots.Max(slot => slot.ChargerTemperatureC) is { } temperature
+    /// <summary>
+    /// Every slot reports the temperature of the charger. The highest one is shown, to be on the safe side. Null without a
+    /// connection, because an old temperature would look like the current one.
+    /// </summary>
+    public string? ChargerTemperatureText => Monitor.IsConnected && Monitor.Slots.Max(slot => slot.ChargerTemperatureC) is { } temperature
         ? _localizer.Format(TextKey.ChargerTemperature, temperature.ToString("F0", _localizer.Culture))
         : null;
 
@@ -57,6 +60,12 @@ internal sealed class MainViewModel : ObservableObject
     {
         get
         {
+            // Without a connection, no slot answers. The text of the connection already says so.
+            if (!Monitor.IsConnected)
+            {
+                return null;
+            }
+
             var slot = Monitor.Slots.Select((slot, index) => slot.HasError ? index + 1 : 0).FirstOrDefault(number => number > 0);
 
             return slot > 0 ? _localizer.Format(TextKey.NoAnswer, slot) : null;

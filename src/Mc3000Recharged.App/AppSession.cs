@@ -22,7 +22,7 @@ internal sealed class AppSession
 
     #region Constructors
 
-    internal AppSession(SettingsStore store, IChargerConnector? connector)
+    internal AppSession(SettingsStore store, IChargerConnector connector)
     {
         Settings = new SettingsService(store);
         Localizer = new Localizer(Settings.Current.Language);
