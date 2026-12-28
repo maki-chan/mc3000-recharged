@@ -177,7 +177,6 @@ Known from an analysis of firmware 1.27, but not checked with a real charger yet
 Still unknown:
 
 - Whether the charger accepts the command to stop during the first seconds after a start, when it hardly answers
-- Whether the charger answers the commands to start and stop. According to firmware 1.27, it does not.
 
 ## License
 
