@@ -229,8 +229,9 @@ Tests with NiMH batteries have also shown:
   Li-ion batteries. Check the settings before you start.
 - When the temperature unit is changed in the menu of the charger, it resets the settings of all slots. The application reads
   them again, drops all changes that were not written yet, and does not start a slot with a battery before its settings were
-  shown again. **Never change the unit while a slot is running, and check the settings afterwards.** The live temperatures in
-  the application can be wrong for up to a second after the change.
+  shown again. **Never change the unit while a slot is running, and check the settings afterwards.** The live values do not
+  contain their unit. If the temperatures jump, the application therefore reads the unit again before it shows them. This has
+  only been tested with the simulated charger.
 
 Known from an analysis of firmware 1.27, but not checked with a real charger yet:
 

@@ -224,13 +224,16 @@ public sealed class SlotSettingsTests
             field.Text = "120";
             await WriteAsync(session);
             var stored = await ReadAsync(session, 0);
-            await TestApp.WaitUntilAsync(() => session.MainViewModel.ChargerTemperatureText?.Contains("°F") ?? false);
+
+            // Each slot shows the new unit with its next reading.
+            await TestApp.WaitUntilAsync(() => session.MainViewModel.Monitor.Slots.All(slot => slot.TemperatureUnit == TemperatureUnit.Fahrenheit));
 
             textAfterChange.Should().Be("113");
             error.Should().Be("Allowed: 68 to 158 °F");
             sidebar.IsStartOffered.Should().BeTrue();
             stored.Single().Should().Match<SlotSettings>(x => x.CutTemperature == 120 && x.TemperatureUnit == TemperatureUnit.Fahrenheit);
             session.MainViewModel.Monitor.Slots.Should().OnlyContain(slot => slot.Temperature.EndsWith("°F", StringComparison.Ordinal));
+            session.MainViewModel.ChargerTemperatureText.Should().Contain("°F");
             FindTexts(window).Should().NotContain(text => text != null && text.Contains("°C"));
         });
     }

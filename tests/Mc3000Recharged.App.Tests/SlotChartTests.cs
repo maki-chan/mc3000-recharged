@@ -332,28 +332,43 @@ public sealed class SlotChartTests
     }
 
     [Fact]
-    public Task Chart_FahrenheitChosenAtCharger_ShowsItWhileOpen()
+    public Task Chart_UnitChangedAtCharger_ShowsItWhileOpenWithoutWrongValues()
     {
         var connector = new TestConnector();
 
         return RunAsync(connector, async (session, window) =>
         {
+            session.Settings.Change(settings => settings with { PollingRate = PollingRate.HighestResolution });
             Open(session, 0);
+            var slots = session.MainViewModel.Monitor.Slots;
             var chart = FindChart(window);
             window.CaptureRenderedFrame();
-            var before = chart.Frame?.TemperatureUnit;
+            var units = new List<TemperatureUnit?> { chart.Frame?.TemperatureUnit };
+            var ends = new List<double?>();
+            var cardTexts = new List<string>();
+            session.Monitor.ReadingReceived += (_, reading) => cardTexts.Add(slots[reading.Slot].Temperature);
 
-            connector.Charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
-            await TestApp.WaitUntilAsync(() =>
+            foreach (var unit in new[] { TemperatureUnit.Fahrenheit, TemperatureUnit.Celsius })
             {
-                window.CaptureRenderedFrame();
+                connector.Charger.TemperatureUnit = unit;
+                await TestApp.WaitUntilAsync(() =>
+                {
+                    window.CaptureRenderedFrame();
 
-                return chart.Frame?.TemperatureUnit == TemperatureUnit.Fahrenheit;
-            });
+                    return chart.Frame?.TemperatureUnit == unit;
+                });
+                units.Add(chart.Frame?.TemperatureUnit);
+                ends.Add(chart.Frame?.Ranges[Quantity.Temperature].Highest);
+            }
 
-            before.Should().Be(TemperatureUnit.Celsius);
-            chart.Frame?.Ranges[Quantity.Temperature].Highest.Should().Be(120);
-            FindTexts(window).Should().Contain("°F").And.NotContain("°C");
+            var temperatures = slots.Select(slot => slot.Readings[Quantity.Temperature].Summarize(0, slot.Readings.Count - 1)).ToArray();
+
+            units.Should().Equal(TemperatureUnit.Celsius, TemperatureUnit.Fahrenheit, TemperatureUnit.Celsius);
+            ends.Should().Equal(120, 60);
+
+            // In the wrong unit, 23 °C would be 73 °C or -5 °C.
+            temperatures.Should().OnlyContain(block => block.Lowest > 20 && block.Highest < 40);
+            cardTexts.Should().OnlyContain(text => text.EndsWith("°F") ? text.StartsWith('7') : text.StartsWith('2'));
         });
     }
 

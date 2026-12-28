@@ -18,6 +18,12 @@ public sealed class Mc3000Client : IAsyncDisposable
     /// <summary>Number of slots. Their indexes start at 0.</summary>
     public const int SlotCount = Frame.SlotCount;
 
+    /// <summary>
+    /// A larger difference between two readings of a slot can also mean that the charger has another unit now. A temperature that is
+    /// read in the wrong unit is wrong by at least 13 °C, because the charger never reports less than -10 °C.
+    /// </summary>
+    private const decimal PlausibleDifferenceC = 5;
+
     #endregion
 
     #region Fields
@@ -27,6 +33,10 @@ public sealed class Mc3000Client : IAsyncDisposable
 
     private readonly IChargerTransport _transport;
     private readonly SemaphoreSlim _lock = new(1, 1);
+
+    /// <summary>The latest reading of each slot. Null if there is none yet.</summary>
+    private readonly LiveData?[] _lastLive = new LiveData?[Frame.SlotCount];
+
     private SystemInfo? _deviceInfo;
     private TemperatureUnit _temperatureUnit;
 
@@ -87,8 +97,8 @@ public sealed class Mc3000Client : IAsyncDisposable
     }
 
     /// <summary>
-    /// Reads the current measurements of a slot. If someone changes the temperature unit at the charger, the temperatures can be wrong
-    /// for up to a second, because the charger does not send the unit together with them.
+    /// Reads the current measurements of a slot. The charger does not send the unit of the temperatures together with them. If they jump
+    /// as if someone had changed it at the charger, the unit is read again before they are returned.
     /// </summary>
     public Task<LiveData> ReadLiveAsync(int slot, CancellationToken cancellationToken = default)
     {
@@ -294,7 +304,31 @@ public sealed class Mc3000Client : IAsyncDisposable
             await ReadSystemCoreAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return await ReadLiveCoreAsync(slot, cancellationToken).ConfigureAwait(false);
+        while (true)
+        {
+            var unit = _temperatureUnit;
+            var data = await ReadLiveCoreAsync(slot, cancellationToken).ConfigureAwait(false);
+
+            if (!IsPlausible(data))
+            {
+                await ReadSystemCoreAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            // Otherwise, nobody knows which of the two units this answer has.
+            if (_temperatureUnit == unit)
+            {
+                _lastLive[slot] = data;
+
+                return data;
+            }
+        }
+    }
+
+    private bool IsPlausible(LiveData data)
+    {
+        return _lastLive[data.Slot] is { } last
+            && Math.Abs(data.BatteryTemperatureC - last.BatteryTemperatureC) <= PlausibleDifferenceC
+            && Math.Abs(data.ChargerTemperatureC - last.ChargerTemperatureC) <= PlausibleDifferenceC;
     }
 
     /// <summary>
