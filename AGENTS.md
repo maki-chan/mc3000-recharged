@@ -28,7 +28,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `tests/Mc3000Recharged.App.Tests` | Tests of the app, which run its windows without a screen |
 | `build/Create-Package.ps1` | Builds, tries out and packs the command line program for one system |
 | `build/Check-Coverage.ps1` | Runs all tests and checks how much of the code they reach |
-| `build/Show-MutationReport.ps1` | Lists the changes that no test noticed, from the report of Stryker |
+| `build/Show-MutationReport.ps1` | Lists the changes that no test noticed, from the report of Stryker, and checks the score |
 | `build/Inspect-Code.ps1` | Checks the code with the inspections of Rider, using InspectCode from `dotnet-tools.json` |
 | `docs/coding-style.md` | Rules for code and tests |
 | `licenses` | License texts of the packages, fonts and icons that are part of the released programs |
@@ -71,6 +71,7 @@ dotnet run --project src/Mc3000Recharged.App -- --simulate --speed 60
 ## Coverage and mutation testing
 
 - The tests must reach at least 95 % of the lines and 90 % of the branches of `Core`, otherwise the workflow fails. `Cli` and `App` have lower limits that only cause a warning. All limits are in `build/Check-Coverage.ps1`.
+- The weekly run of Stryker causes a warning if the tests notice less than 95 % of the changes, and fails below 90 %. Both limits are the `thresholds` in `stryker-config.json`. `break` stays at 0, because Stryker would otherwise stop the run before the summary is written.
 - Never lower a limit, leave out a class or change `stryker-config.json` to get a better result, unless the person you work for has approved it. Only the two classes that need a real charger are left out of the limit of `Core`.
 - Do not run Stryker on the computer of the person you work for unless they have asked for it, because it keeps the computer busy for minutes. The workflow `mutation.yml` can be started by hand on GitHub.
 - Do not aim for a perfect score. Add a test for a change that no test noticed only if it protects real behavior, and never change the product code for the score.

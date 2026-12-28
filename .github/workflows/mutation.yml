@@ -40,7 +40,7 @@ jobs:
       - name: Install Stryker
         run: dotnet tool install dotnet-stryker --version "$STRYKER_VERSION" --tool-path "$RUNNER_TEMP/stryker"
 
-      # A low score does not fail the run, see "break" in stryker-config.json.
+      # Never fails because of a low score, so that the next step can list what no test noticed. That step checks the score.
       - name: Run Stryker
         working-directory: tests/Mc3000Recharged.Core.Tests
         env:
@@ -48,13 +48,16 @@ jobs:
           DOTNET_ROLL_FORWARD: Major
         run: '"$RUNNER_TEMP/stryker/dotnet-stryker" --skip-version-check --output "$GITHUB_WORKSPACE/artifacts/mutation"'
 
-      - name: Summarize
+      # Fails if the score is far too low, so that GitHub can report it by email.
+      - name: Check score
         shell: pwsh
         run: ./build/Show-MutationReport.ps1
 
+      # Also if the score is too low, because the report shows what is missing. There is none if Stryker has failed.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: mutation-report
           path: artifacts/mutation/reports/mutation-report.html
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30

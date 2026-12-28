@@ -60,7 +60,7 @@ pwsh build/Check-Coverage.ps1
 
 ### Mutation testing
 
-Reaching a line does not mean that a test would notice a mistake in it. Once a week, [Stryker](https://stryker-mutator.io) therefore changes the code of the library in many small ways, for example `>` to `>=`, and checks whether a test fails. The result never fails a check. The maintainer can also start the workflow "Mutation testing" by hand. Its summary lists every change that no test noticed.
+Reaching a line does not mean that a test would notice a mistake in it. Once a week, [Stryker](https://stryker-mutator.io) therefore changes the code of the library in many small ways, for example `>` to `>=`, and checks whether a test fails. If the tests notice less than 95 % of the changes, there is a warning. Below 90 %, the run fails. This never affects pull requests. The maintainer can also start the workflow "Mutation testing" by hand. Its summary lists every change that no test noticed.
 
 Not all of them need a new test. Some changes make no difference, and others only affect details that are not worth a test. The simulated charger, the USB classes and changed texts are left out, see `stryker-config.json` in the tests of the library.
 
