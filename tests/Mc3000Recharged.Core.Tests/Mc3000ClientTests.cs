@@ -491,6 +491,19 @@ public sealed class Mc3000ClientTests
         readings.Should().OnlyContain(data => data.BatteryTemperatureC == 23 && data.ChargerTemperatureC == 23);
     }
 
+    [Fact]
+    public async Task ReadLiveAsync_UnitChangedAndSettingsRead_UsesNewUnitAtOnce()
+    {
+        var charger = new SimulatedCharger();
+        await using var client = await Mc3000Client.ConnectAsync(charger, new Mc3000ClientOptions { TimeProvider = new FakeTimeProvider() });
+        charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
+        await client.ReadSettingsAsync(0);
+
+        var data = await client.ReadLiveAsync(0);
+
+        (data.TemperatureUnit, data.BatteryTemperatureC).Should().Be((TemperatureUnit.Fahrenheit, 23));
+    }
+
     [Theory]
     [InlineData(TemperatureUnit.Celsius, 0, 0)]
     [InlineData(TemperatureUnit.Celsius, -4.6, -46)]
