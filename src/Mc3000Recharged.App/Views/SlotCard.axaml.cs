@@ -35,12 +35,12 @@ internal sealed partial class SlotCard : UserControl
 
     #region Private Methods
 
-    /// <summary>The whole card works like its check box, which is much smaller.</summary>
+    /// <summary>The whole card works like its check box, which is much smaller. The check box counts as a button, too.</summary>
     private void OnCardTapped(object? sender, TappedEventArgs e)
     {
-        var isCheckBox = (e.Source as Visual)?.FindAncestorOfType<CheckBox>(includeSelf: true) is not null;
+        var isButton = (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null;
 
-        if (!isCheckBox && DataContext is SlotViewModel slot)
+        if (!isButton && DataContext is SlotViewModel slot)
         {
             slot.IsSelected = !slot.IsSelected;
         }

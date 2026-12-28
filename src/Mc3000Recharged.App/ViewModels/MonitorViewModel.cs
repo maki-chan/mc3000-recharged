@@ -77,7 +77,7 @@ internal sealed class MonitorViewModel : ObservableObject
 
         settings.Changed += (_, _) => Refresh();
         localizer.LanguageChanged += (_, _) => Refresh();
-        monitor.StateChanged += (_, _) => RaiseAllChanged();
+        monitor.StateChanged += (_, _) => OnStateChanged();
 
         foreach (var slot in Slots)
         {
@@ -101,6 +101,16 @@ internal sealed class MonitorViewModel : ObservableObject
     #endregion
 
     #region Private Methods
+
+    private void OnStateChanged()
+    {
+        foreach (var slot in Slots)
+        {
+            slot.Interrupt();
+        }
+
+        RaiseAllChanged();
+    }
 
     private void Refresh()
     {

@@ -171,6 +171,29 @@
         <TextBlock Grid.Row="4" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.RunTime}" />
         <TextBlock Grid.Row="4" Grid.Column="1" Classes="strong" Text="{Binding RunTime}" />
       </Grid>
+      <Border Name="AbortNotice"
+              Margin="-4,4,-4,0"
+              Padding="8,2,0,2"
+              Background="{DynamicResource ErrorNoticeBrush}"
+              CornerRadius="8"
+              IsVisible="{Binding AbortText, Converter={x:Static ObjectConverters.IsNotNull}}"
+              TextElement.Foreground="{DynamicResource OnErrorNoticeBrush}"
+              ToolTip.Tip="{Binding AbortReason}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right"
+                  Height="22"
+                  Padding="7,0"
+                  VerticalAlignment="Top"
+                  Classes="icon"
+                  Command="{Binding HideAbortCommand}"
+                  Foreground="{DynamicResource OnErrorNoticeBrush}"
+                  AutomationProperties.Name="{DynamicResource Text.HideNotice}"
+                  ToolTip.Tip="{DynamicResource Text.HideNotice}">
+            <c:Icon Data="{StaticResource XIcon}" Size="14" />
+          </Button>
+          <TextBlock VerticalAlignment="Center" Classes="small" Text="{Binding AbortText}" TextWrapping="Wrap" />
+        </DockPanel>
+      </Border>
     </StackPanel>
   </Border>
 

@@ -150,6 +150,15 @@
   <data name="LastMeasuredReason" xml:space="preserve">
     <value>Das Ladegerät meldet die aktuelle Spannung dieses Slots nicht. Sein Display zeigt sie an.</value>
   </data>
+  <data name="Aborted" xml:space="preserve">
+    <value>Abgebrochen um {0:t}: {1}</value>
+  </data>
+  <data name="AbortedReason" xml:space="preserve">
+    <value>Das Ladegerät hat das Programm am {0:g} abgebrochen. Der Hinweis bleibt, bis der Slot wieder läuft oder du ihn ausblendest.</value>
+  </data>
+  <data name="HideNotice" xml:space="preserve">
+    <value>Hinweis ausblenden</value>
+  </data>
   <data name="WriteTestTitle" xml:space="preserve">
     <value>Testmodus: Die App kann dieses Ladegerät einstellen, starten und stoppen.</value>
   </data>
@@ -278,6 +287,9 @@
   </data>
   <data name="SlotErrorMessage" xml:space="preserve">
     <value>Es steht noch ein Fehler an: {0}. Das Ladegerät würde nur den Fehler löschen und nichts starten. Behebe die Ursache. Warte dann, bis der Fehler verschwindet, oder lösche ihn am Ladegerät.</value>
+  </data>
+  <data name="BatteryBreakMessage" xml:space="preserve">
+    <value>Die Verbindung zum Akku war unterbrochen: {0}. Nimm den Akku heraus, bis „Kein Akku“ erscheint, und lege ihn wieder ein. Erst danach kannst du starten.</value>
   </data>
   <data name="NotStoppedTitle" xml:space="preserve">
     <value>Es wurde nichts gestoppt.</value>

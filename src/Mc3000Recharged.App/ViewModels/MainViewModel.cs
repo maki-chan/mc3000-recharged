@@ -163,9 +163,13 @@ internal sealed class MainViewModel : ObservableObject
             return "";
         }
 
+        if (rejection.Reason == StartRejectionReason.SlotError)
+        {
+            return Monitor.ProgramControl.DescribeErrors(rejection.Slots);
+        }
+
         var text = rejection.Reason switch
         {
-            StartRejectionReason.SlotError => TextKey.SlotErrorMessage,
             StartRejectionReason.NoBattery => TextKey.NoBattery,
             StartRejectionReason.AlreadyRunning => TextKey.AlreadyRunning,
             StartRejectionReason.SettingsChanged => TextKey.StartChangedMessage,

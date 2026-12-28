@@ -23,6 +23,7 @@ internal sealed class SlotViewModel : ObservableObject
 
     private readonly VoltageHistory _history = new();
     private readonly VoltageTracker _voltage = new();
+    private readonly AbortTracker _abort = new();
     private readonly Localizer _localizer;
     private readonly int _slot;
     private LiveData? _data;
@@ -81,6 +82,16 @@ internal sealed class SlotViewModel : ObservableObject
         ? string.Create(CultureInfo.InvariantCulture, $"{(int)elapsed.TotalHours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}")
         : NoValue;
 
+    /// <summary>When and why the last program was aborted. Null if the slot runs again or if the user has hidden it.</summary>
+    public string? AbortText => _abort.Last is { } abort
+        ? _localizer.Format(TextKey.Aborted, abort.Time.LocalDateTime, _localizer.Format(abort.Error.Text, (byte)abort.Error))
+        : null;
+
+    /// <summary>Also contains the date, because the program may have run overnight.</summary>
+    public string? AbortReason => _abort.Last is { } abort ? _localizer.Format(TextKey.AbortedReason, abort.Time.LocalDateTime) : null;
+
+    public Command HideAbortCommand { get; }
+
     /// <summary>True if the sidebar shows the settings of this slot.</summary>
     public bool IsSelected
     {
@@ -108,6 +119,9 @@ internal sealed class SlotViewModel : ObservableObject
 
     /// <summary>True if the slot reports an error in its latest answer.</summary>
     internal bool IsFaulty => !HasError && _data is { Status.IsError: true };
+
+    /// <summary>True if the slot reports in its latest answer that the connection to its battery was interrupted.</summary>
+    internal bool HasBatteryBreak => !HasError && _data is { Status: SlotStatus.BatteryBreak };
 
     /// <summary>The battery type and the mode that the slot is set to. Null before the first reading.</summary>
     internal (BatteryType Type, ChargeMode Mode)? Program => _data is { } data ? (data.BatteryType, data.Mode) : null;
@@ -142,6 +156,7 @@ internal sealed class SlotViewModel : ObservableObject
         _slot = slot;
         _localizer = localizer;
         TimeRange = timeRange;
+        HideAbortCommand = new Command(HideAbort);
     }
 
     #endregion
@@ -154,11 +169,14 @@ internal sealed class SlotViewModel : ObservableObject
 
         if (reading.Data is not { } data)
         {
+            _abort.Interrupt();
+
             return;
         }
 
         _data = data;
         _voltage.Add(reading.Timestamp, data);
+        _abort.Add(reading.Timestamp, data);
 
         // The curve only shows voltages that are current.
         if (_voltage.State == VoltageState.Live && _history.Add(reading.Timestamp, data.VoltageMv))
@@ -169,11 +187,20 @@ internal sealed class SlotViewModel : ObservableObject
         RaiseAllChanged();
     }
 
+    /// <summary>Called if the charger was connected or the connection was lost.</summary>
+    internal void Interrupt() => _abort.Interrupt();
+
     internal void Refresh() => RaiseAllChanged();
 
     #endregion
 
     #region Private Methods
+
+    private void HideAbort()
+    {
+        _abort.Dismiss();
+        RaiseAllChanged();
+    }
 
     private string Format(decimal? value, string format) => value?.ToString(format, _localizer.Culture) ?? NoValue;
 

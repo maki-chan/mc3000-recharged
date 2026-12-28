@@ -66,7 +66,7 @@ internal sealed class ProgramControlViewModel : ObservableObject
     public string? StartExplanation => AccessExplanation
         ?? (IsUnclear ? _localizer[TextKey.WaitingHint] : null)
         ?? (NothingToStartText is { } text ? _localizer[text] : null)
-        ?? (FaultySlots is { Count: > 0 } faulty ? _localizer.Format(TextKey.SlotErrorMessage, _localizer.NameSlots(faulty)) : null);
+        ?? (FaultySlots is { Count: > 0 } faulty ? DescribeErrors(faulty) : null);
 
     public Command StartAllCommand { get; }
 
@@ -184,6 +184,19 @@ internal sealed class ProgramControlViewModel : ObservableObject
     }
 
     internal bool IsExpected(int slot, SlotSettings settings) => _expected.GetValueOrDefault(slot) == settings;
+
+    /// <summary>
+    /// Says what to do about the errors of these slots. An interrupted connection to a battery is different: the error can stay until
+    /// the charger has noticed that the battery was taken out.
+    /// </summary>
+    internal string DescribeErrors(IReadOnlyList<int> slots)
+    {
+        var groups = slots
+            .GroupBy(slot => _slots[slot].HasBatteryBreak ? TextKey.BatteryBreakMessage : TextKey.SlotErrorMessage)
+            .Select(group => _localizer.Format(group.Key, _localizer.NameSlots([.. group])));
+
+        return string.Join(" ", groups);
+    }
 
     #endregion
 

@@ -150,6 +150,15 @@
   <data name="LastMeasuredReason" xml:space="preserve">
     <value>The charger does not report the current voltage of this slot. Its display shows it.</value>
   </data>
+  <data name="Aborted" xml:space="preserve">
+    <value>Aborted at {0:t}: {1}</value>
+  </data>
+  <data name="AbortedReason" xml:space="preserve">
+    <value>The charger aborted the program on {0:g}. This notice stays until the slot runs again or you hide it.</value>
+  </data>
+  <data name="HideNotice" xml:space="preserve">
+    <value>Hide notice</value>
+  </data>
   <data name="WriteTestTitle" xml:space="preserve">
     <value>Test mode: the app can write to, start and stop this charger.</value>
   </data>
@@ -278,6 +287,9 @@
   </data>
   <data name="SlotErrorMessage" xml:space="preserve">
     <value>There is still an error: {0}. The charger would only clear it and start nothing. Fix the cause. Then wait until the error is gone, or clear it on the charger.</value>
+  </data>
+  <data name="BatteryBreakMessage" xml:space="preserve">
+    <value>The connection to the battery was interrupted: {0}. Take the battery out until “No battery” is shown, and insert it again. You can only start afterwards.</value>
   </data>
   <data name="NotStoppedTitle" xml:space="preserve">
     <value>Nothing was stopped.</value>

@@ -50,6 +50,11 @@ then, but are dimmed. The battery type is the one that is set for the slot, beca
 The second command uses the simulated charger. `--speed` makes it run faster, and the time axis of the curves with it.
 Language, appearance, polling rate, and time range are stored on this computer and kept after a restart.
 
+If the charger aborts a program, it often reports the error only for a moment. The application therefore shows the last
+error of each slot, and its time, until the slot runs again or you hide the notice. It is not kept after a restart. An
+error shorter than a second can be missed at the standard polling rate. If the battery of a running slot is gone, the
+application shows a connection break anyway.
+
 ### Test mode for writing, starting and stopping
 
 ```

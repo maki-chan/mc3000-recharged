@@ -764,6 +764,34 @@ public sealed class SlotSettingsTests
         });
     }
 
+    [Theory]
+    [InlineData(nameof(AppLanguage.English), "Slot 2. Take the battery out until “No battery” is shown", "There is still an error: Slot 4.")]
+    [InlineData(nameof(AppLanguage.German), "Slot 2. Nimm den Akku heraus, bis „Kein Akku“ erscheint", "Es steht noch ein Fehler an: Slot 4.")]
+    public Task StartAll_ConnectionToBatteryInterrupted_ExplainsWhatToDo(string language, string expected, string expectedForOthers)
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            session.Settings.Change(settings => settings with { Language = Enum.Parse<AppLanguage>(language) });
+            await StopAsync(session);
+
+            connector.Charger.SetError(1, SlotStatus.BatteryBreak);
+            await TestApp.WaitUntilAsync(() => monitor.Slots[1].IsFaulty);
+            var explanation = monitor.ProgramControl.StartExplanation;
+            connector.Charger.SetError(3, SlotStatus.CheckVoltage);
+            await TestApp.WaitUntilAsync(() => monitor.Slots[3].IsFaulty);
+            var explanationForBoth = monitor.ProgramControl.StartExplanation;
+            connector.Charger.ClearError(1);
+            connector.Charger.ClearError(3);
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.CanStart);
+
+            explanation.Should().Contain(expected).And.NotContain(expectedForOthers);
+            explanationForBoth.Should().Contain(expected).And.Contain(expectedForOthers);
+        });
+    }
+
     [Fact]
     public Task StartAll_ErrorNotKnownToTheAppYet_IsReportedUntilItIsCleared()
     {
@@ -903,6 +931,72 @@ public sealed class SlotSettingsTests
 
             cards.Select(card => card.Bounds.Top).Distinct().Should().HaveCount(rowCount);
             texts.Should().Contain("Eneloop").And.Contain(language == "German" ? "letzter Messwert" : "last reading");
+        });
+    }
+
+    [Theory]
+    [InlineData(nameof(AppLanguage.English), 1100, "Overload or short")]
+    [InlineData(nameof(AppLanguage.English), 1220, "Overload or short")]
+    [InlineData(nameof(AppLanguage.German), 1100, "Überlast, Kurzschluss")]
+    [InlineData(nameof(AppLanguage.German), 1220, "Überlast, Kurzschluss")]
+    public Task Cards_AbortedWithOldVoltage_ShowAllTextsWithoutOverlap(string language, int width, string error)
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            session.Settings.Change(settings => settings with { Language = Enum.Parse<AppLanguage>(language) });
+            window.Width = width;
+            window.Height = window.MinHeight;
+            Enumerable.Range(0, 4).ToList().ForEach(
+                slot => connector.Charger.Insert(slot, CreateBattery(), SimulatedCharger.CreateSettings(BatteryType.Eneloop)));
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.CanStart);
+            monitor.ProgramControl.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.RunTime != "0:00:00"));
+
+            Enumerable.Range(0, 4).ToList().ForEach(slot => connector.Charger.SetError(slot, SlotStatus.OverloadOrShortCircuit));
+            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.IsFaulty));
+            Enumerable.Range(0, 4).ToList().ForEach(connector.Charger.ClearError);
+            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.IsVoltageOld));
+            await SelectAsync(session, 0);
+            Dispatcher.UIThread.RunJobs();
+            var cards = window.GetVisualDescendants().OfType<SlotCard>().ToArray();
+            var scrollViewer = window.GetVisualDescendants().OfType<ScrollViewer>().Single(viewer => viewer.IsVisualAncestorOf(cards[0]));
+            var texts = FindReadableTexts(cards[3]);
+
+            texts.Should().Contain(["Eneloop", language == "German" ? "letzter Messwert" : "last reading"]);
+            texts.Should().Contain(text => text.EndsWith(error));
+            scrollViewer.Extent.Height.Should().BeLessThanOrEqualTo(scrollViewer.Viewport.Height);
+        });
+    }
+
+    [Fact]
+    public Task AbortNotice_ConnectionLostAfterwards_StaysUntilItIsHidden()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var slot = session.MainViewModel.Monitor.Slots[1];
+            var card = window.GetVisualDescendants().OfType<SlotCard>().ElementAt(1);
+            var notice = card.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "AbortNotice");
+
+            // The simulated charger does not report an error then, as if it was missed.
+            connector.Charger.Insert(1, null);
+            await TestApp.WaitUntilAsync(() => slot.AbortText is not null);
+            connector.Unplug();
+            await TestApp.WaitUntilAsync(() => session.Monitor.State == ConnectionState.Lost);
+            Dispatcher.UIThread.RunJobs();
+            var text = slot.AbortText;
+            var wasVisible = notice.IsVisible;
+            var button = notice.GetVisualDescendants().OfType<Button>().Single();
+            Click(window, button, button.Bounds.Center - button.Bounds.Position);
+
+            text.Should().StartWith("Aborted at ").And.EndWith(": Connection break");
+            wasVisible.Should().BeTrue();
+            notice.IsVisible.Should().BeFalse();
+            slot.IsSelected.Should().BeFalse();
         });
     }
 
