@@ -25,6 +25,9 @@ internal abstract class ObservableObject : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
+    /// <summary>Tells the user interface to read one property again.</summary>
+    private protected void RaiseChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
     /// <summary>Tells the user interface to read all properties again.</summary>
     private protected void RaiseAllChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
 

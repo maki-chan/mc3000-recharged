@@ -31,11 +31,13 @@ public sealed class SlotSettingsTests
             var before = monitor.SlotSettings.IsOpen;
 
             Click(window, card, new Point(card.Bounds.Width / 2, card.Bounds.Height / 2));
+            await TestApp.WaitUntilAsync(() => monitor.SlotSettings.IsOpen);
             await WaitUntilReadyAsync(session);
             var afterCard = monitor.Slots[0].IsSelected;
             var texts = FindTexts(window);
             var checkBox = card.GetVisualDescendants().OfType<CheckBox>().Single();
             Click(window, checkBox, new Point(10, checkBox.Bounds.Height / 2));
+            await TestApp.WaitUntilAsync(() => !monitor.SlotSettings.IsOpen);
 
             before.Should().BeFalse();
             afterCard.Should().BeTrue();
@@ -68,7 +70,8 @@ public sealed class SlotSettingsTests
                     changed.Add($"Step {step}: {monitor.SlotSettings.Title}");
                 }
 
-                wrong.AddRange(window.GetVisualDescendants()
+                // Without a selection, the sidebar keeps its last content until it is out of sight.
+                wrong.AddRange(!monitor.SlotSettings.IsOpen ? [] : window.GetVisualDescendants()
                     .OfType<ComboBox>()
                     .Where(box => box.DataContext is ChoiceField field && box.SelectedItem != field.SelectedOption)
                     .Select(box => $"Step {step}: {monitor.SlotSettings.Title}, {((ChoiceField?)box.DataContext)?.Label}"));
@@ -396,6 +399,7 @@ public sealed class SlotSettingsTests
             await SelectAsync(session, 0, 2);
 
             couldWrite.Should().BeTrue();
+            Find(monitor.SlotSettings, "Charge current").Text.Should().NotBe("0.8");
             wasOpen.Should().BeFalse();
             selected.Should().Be(0);
             monitor.SlotSettings.CanWrite.Should().BeFalse();
