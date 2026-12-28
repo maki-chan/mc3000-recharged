@@ -145,7 +145,7 @@
     <value>The app keeps trying to reconnect. Until then, the monitor shows the last values.</value>
   </data>
   <data name="LastMeasured" xml:space="preserve">
-    <value>Voltage: last measurement</value>
+    <value>last reading</value>
   </data>
   <data name="LastMeasuredReason" xml:space="preserve">
     <value>The charger does not report the current voltage of this slot. Its display shows it.</value>

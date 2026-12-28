@@ -60,24 +60,38 @@
         </Style>
       </Style>
     </Style>
-    <Style Selector="StackPanel#VoltagePanel">
-      <Setter Property="DockPanel.Dock" Value="Top" />
+    <!-- In a narrow card, the battery type, the voltage, the text about an old voltage and the curve are below each other. -->
+    <Style Selector="TextBlock#OldVoltageText">
+      <Setter Property="Grid.Row" Value="2" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Height" Value="16" />
     </Style>
     <Style Selector="ch|Sparkline">
+      <Setter Property="Grid.Row" Value="3" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
       <Setter Property="Height" Value="48" />
       <Setter Property="Margin" Value="-4,4,-4,6" />
+      <!-- Leaves room for the text above, without changing the height of the card. -->
+      <Style Selector="^.old">
+        <Setter Property="Height" Value="32" />
+      </Style>
     </Style>
     <!-- With two cards side by side, the curve moves next to the voltage. So all four cards fit on a small screen. -->
     <ContainerQuery Name="Overview" Query="max-width:880">
-      <Style Selector="StackPanel#VoltagePanel">
-        <Setter Property="DockPanel.Dock" Value="Left" />
+      <Style Selector="TextBlock#OldVoltageText">
+        <Setter Property="Grid.Row" Value="0" />
+        <Setter Property="Grid.Column" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Margin" Value="0,4,0,3" />
       </Style>
       <Style Selector="ch|Sparkline">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="1" />
         <Setter Property="Margin" Value="16,-16,-4,6" />
       </Style>
-      <!-- Leaves room for the text above, without changing the height of the card. -->
       <Style Selector="ch|Sparkline.old">
-        <Setter Property="Height" Value="32" />
         <Setter Property="Margin" Value="16,0,-4,6" />
       </Style>
     </ContainerQuery>
@@ -121,16 +135,21 @@
           <TextBlock Classes="strong small" VerticalAlignment="Center" Text="{Binding Status}" />
         </StackPanel>
       </DockPanel>
-      <DockPanel Margin="0,4,0,3">
-        <TextBlock DockPanel.Dock="Right"
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+        <TextBlock Margin="0,4,0,3" Classes="muted small" Text="{Binding Battery}" />
+        <!-- The styles above set the positions of the text and the curve, because they depend on the width of the card. -->
+        <TextBlock Name="OldVoltageText"
                    Classes="muted small"
                    IsVisible="{Binding IsVoltageOld}"
                    Text="{DynamicResource Text.LastMeasured}"
                    ToolTip.Tip="{DynamicResource Text.LastMeasuredReason}" />
-        <TextBlock Classes="muted small" Text="{Binding Battery}" />
-      </DockPanel>
-      <DockPanel>
-        <StackPanel Name="VoltagePanel" VerticalAlignment="Top" Classes.muted="{Binding IsVoltageMuted}" Orientation="Horizontal" Spacing="4">
+        <StackPanel Name="VoltagePanel"
+                    Grid.Row="1"
+                    Grid.Column="0"
+                    VerticalAlignment="Top"
+                    Classes.muted="{Binding IsVoltageMuted}"
+                    Orientation="Horizontal"
+                    Spacing="4">
           <TextBlock Classes="strong" FontSize="32" LetterSpacing="-0.64" Text="{Binding Voltage}" />
           <TextBlock Margin="0,0,0,5" VerticalAlignment="Bottom" Classes="muted" FontSize="17" FontWeight="Medium" Text="V" />
         </StackPanel>
@@ -139,7 +158,7 @@
                       Curve="{Binding Curve}"
                       Ring="{DynamicResource CardBrush}"
                       Stroke="{Binding #Root.Accent}" />
-      </DockPanel>
+      </Grid>
       <Grid Name="Values" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
         <TextBlock Classes="muted" Text="{DynamicResource Text.Current}" />
         <TextBlock Grid.Row="0" Grid.Column="1" Classes="strong" Text="{Binding Current}" />

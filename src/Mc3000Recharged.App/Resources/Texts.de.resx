@@ -145,7 +145,7 @@
     <value>Die App versucht weiter, sich zu verbinden. Bis dahin zeigt der Monitor die letzten Werte.</value>
   </data>
   <data name="LastMeasured" xml:space="preserve">
-    <value>Spannung: letzter Messwert</value>
+    <value>letzter Messwert</value>
   </data>
   <data name="LastMeasuredReason" xml:space="preserve">
     <value>Das Ladegerät meldet die aktuelle Spannung dieses Slots nicht. Sein Display zeigt sie an.</value>

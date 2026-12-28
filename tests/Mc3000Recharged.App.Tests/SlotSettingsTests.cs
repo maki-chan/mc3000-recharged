@@ -870,6 +870,42 @@ public sealed class SlotSettingsTests
         });
     }
 
+    [Theory]
+    [InlineData(nameof(AppLanguage.English), 1100, 2)]
+    [InlineData(nameof(AppLanguage.English), 1220, 1)]
+    [InlineData(nameof(AppLanguage.German), 1100, 2)]
+    [InlineData(nameof(AppLanguage.German), 1220, 1)]
+    public Task Cards_OldVoltage_ShowAllTextsWithoutOverlap(string language, int width, int rowCount)
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            session.Settings.Change(settings => settings with { Language = Enum.Parse<AppLanguage>(language) });
+
+            // With the sidebar, these are the smallest cards in two rows and nearly the smallest ones side by side.
+            window.Width = width;
+            window.Height = window.MinHeight;
+
+            // Eneloop is the longest name of a battery type.
+            Enumerable.Range(0, 4).ToList().ForEach(
+                slot => connector.Charger.Insert(slot, CreateBattery(), SimulatedCharger.CreateSettings(BatteryType.Eneloop)));
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.CanStart);
+            monitor.ProgramControl.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.RunTime != "0:00:00"));
+            await StopAsync(session);
+            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.IsVoltageOld));
+            await SelectAsync(session, 0);
+            Dispatcher.UIThread.RunJobs();
+            var cards = window.GetVisualDescendants().OfType<SlotCard>().ToArray();
+            var texts = FindReadableTexts(cards[3]);
+
+            cards.Select(card => card.Bounds.Top).Distinct().Should().HaveCount(rowCount);
+            texts.Should().Contain("Eneloop").And.Contain(language == "German" ? "letzter Messwert" : "last reading");
+        });
+    }
+
     [Fact]
     public Task Sidebar_ChargerDoesNotAnswer_OffersToTryAgain()
     {
@@ -949,6 +985,24 @@ public sealed class SlotSettingsTests
         session.MainViewModel.Monitor.SlotSettings.WriteCommand.Execute(null);
 
         return WaitUntilReadyAsync(session);
+    }
+
+    /// <summary>Returns the visible texts of a card after checking that they are complete, inside the card, and not on top of each other.</summary>
+    private static string[] FindReadableTexts(SlotCard card)
+    {
+        var texts = card.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToArray();
+
+        // The result is never null, because the texts belong to the card.
+        var areas = texts.Select(text => new Rect(text.Bounds.Size).TransformToAABB(text.TransformToVisual(card)!.Value)).ToArray();
+        var overlaps = areas.SelectMany((area, index) => areas.Skip(index + 1).Where(other => area.Intersects(other)));
+
+        overlaps.Should().BeEmpty();
+        areas.Should().OnlyContain(area => new Rect(card.Bounds.Size).Contains(area));
+
+        // A text without enough room is still drawn completely, so it can cover others outside of its bounds.
+        texts.Where(text => text.TextLayout.Width > text.Bounds.Width + 0.5).Select(text => text.Text).Should().BeEmpty();
+
+        return [.. texts.Select(text => text.Text ?? "")];
     }
 
     private static SimulatedBattery CreateBattery() => new(BatteryType.Eneloop, 2000, 0.5);

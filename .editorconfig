@@ -181,6 +181,11 @@ resharper_csharp_braces_for_lock = required
 # Every use of the null-forgiving operator needs a comment that explains it
 resharper_nullable_warning_suppression_is_used_highlighting = suggestion
 
+[src/Mc3000Recharged.App/Views/SlotCard.axaml]
+
+# Styles set the row and the column, which the inspection does not see.
+resharper_xaml_missing_grid_index_highlighting = none
+
 [src/Mc3000Recharged.Core/**.cs]
 
 # A library must not return to the thread of the user interface after each await, see ConfigureAwait.
