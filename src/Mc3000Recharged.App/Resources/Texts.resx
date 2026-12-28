@@ -99,8 +99,8 @@
   <data name="StatusBatteryBreak" xml:space="preserve">
     <value>Battery break</value>
   </data>
-  <data name="StatusCheckBattery" xml:space="preserve">
-    <value>Check battery</value>
+  <data name="StatusCheckVoltage" xml:space="preserve">
+    <value>Check voltage</value>
   </data>
   <data name="StatusCapacityLimit" xml:space="preserve">
     <value>Capacity limit</value>

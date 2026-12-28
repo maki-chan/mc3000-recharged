@@ -92,6 +92,19 @@ public sealed class SlotViewModelTests
         slot.Kind.Should().Be(StatusKind.Idle);
     }
 
+    [Theory]
+    [InlineData(nameof(AppLanguage.English), "Check voltage")]
+    [InlineData(nameof(AppLanguage.German), "Spannung prüfen")]
+    public void Status_Code133_ShowsTheSameAsTheRealCharger(string language, string text)
+    {
+        var slot = new SlotViewModel(0, new Localizer(Enum.Parse<AppLanguage>(language)), TimeRange.ThreeHours);
+
+        slot.Update(CreateReading(Data with { Status = (SlotStatus)133 }));
+
+        slot.Status.Should().Be(text);
+        slot.Kind.Should().Be(StatusKind.Error);
+    }
+
     [Fact]
     public void Text_EveryKnownStatus_HasOwnText()
     {

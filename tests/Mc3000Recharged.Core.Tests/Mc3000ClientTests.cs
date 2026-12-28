@@ -176,7 +176,7 @@ public sealed class Mc3000ClientTests
     public async Task UpdateSettingsAsync_SlotWithError_WritesSettings()
     {
         var charger = new SimulatedCharger();
-        charger.SetError(0, SlotStatus.CheckBattery);
+        charger.SetError(0, SlotStatus.CheckVoltage);
         await using var client = await Mc3000Client.ConnectAsync(charger);
 
         await client.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 });

@@ -33,7 +33,7 @@ internal static class SlotStatusExtensions
             SlotStatus.Adc1Error => TextKey.StatusAdc1Error,
             SlotStatus.Adc2Error => TextKey.StatusAdc2Error,
             SlotStatus.BatteryBreak => TextKey.StatusBatteryBreak,
-            SlotStatus.CheckBattery => TextKey.StatusCheckBattery,
+            SlotStatus.CheckVoltage => TextKey.StatusCheckVoltage,
             SlotStatus.CapacityLimit => TextKey.StatusCapacityLimit,
             SlotStatus.TimeLimit => TextKey.StatusTimeLimit,
             SlotStatus.ChargerTooHot => TextKey.StatusChargerTooHot,

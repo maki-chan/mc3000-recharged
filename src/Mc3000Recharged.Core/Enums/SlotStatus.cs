@@ -13,7 +13,12 @@ public enum SlotStatus : byte
     Adc1Error = 130,
     Adc2Error = 131,
     BatteryBreak = 132,
-    CheckBattery = 133,
+
+    /// <summary>
+    /// The voltage does not fit the battery type of the slot. Confirmed with firmware 1.27, whose display says "Check Voltage".
+    /// </summary>
+    CheckVoltage = 133,
+
     CapacityLimit = 134,
     TimeLimit = 135,
     ChargerTooHot = 136,

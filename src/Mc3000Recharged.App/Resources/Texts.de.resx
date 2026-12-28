@@ -99,8 +99,8 @@
   <data name="StatusBatteryBreak" xml:space="preserve">
     <value>Akku getrennt</value>
   </data>
-  <data name="StatusCheckBattery" xml:space="preserve">
-    <value>Akku prüfen</value>
+  <data name="StatusCheckVoltage" xml:space="preserve">
+    <value>Spannung prüfen</value>
   </data>
   <data name="StatusCapacityLimit" xml:space="preserve">
     <value>Kapazitätsgrenze</value>

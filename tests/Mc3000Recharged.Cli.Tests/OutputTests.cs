@@ -58,15 +58,17 @@ public sealed class OutputTests
         lines[4].Should().StartWith("4");
     }
 
-    [Fact]
-    public async Task Slots_SlotWithError_NamesErrorInText()
+    [Theory]
+    [InlineData(133, "Error: CheckVoltage")]
+    [InlineData(139, "Error: ReversePolarity")]
+    public async Task Slots_SlotWithError_NamesErrorInText(byte code, string text)
     {
         var connector = new FakeConnector();
-        connector.Charger.SetError(1, SlotStatus.ReversePolarity);
+        connector.Charger.SetError(1, (SlotStatus)code);
 
         var run = await CliRun.RedirectedAsync("slots", connector);
 
-        run.Out.Should().Contain("Error: ReversePolarity");
+        run.Out.Should().Contain(text);
     }
 
     [Fact]

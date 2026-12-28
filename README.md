@@ -117,6 +117,8 @@ Known from an analysis of firmware 1.27, but not checked with a real charger yet
 - Live data: charger temperature (bytes 18 and 19) and power (bytes 22 and 23)
 - Settings response: trickle time and rest after discharging (bytes 30 and 31), which were always 0 in the test
 - The mode codes of NiZn and RAM batteries
+- The names of the error codes. Only 133 has been compared with the display of a real charger, which said "Check Voltage"
+  after starting with NiMH batteries in slots that were set to Li-ion.
 - A capacity limit or restart voltage of 0 means off. The charger reports both values, but their effect is untested.
 
 Still unknown:

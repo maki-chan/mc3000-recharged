@@ -35,7 +35,7 @@ internal enum TextKey
     StatusAdc1Error,
     StatusAdc2Error,
     StatusBatteryBreak,
-    StatusCheckBattery,
+    StatusCheckVoltage,
     StatusCapacityLimit,
     StatusTimeLimit,
     StatusChargerTooHot,
