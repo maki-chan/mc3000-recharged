@@ -1,4 +1,5 @@
 using Mc3000Recharged.Core.Client;
+using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Exceptions;
 using Mc3000Recharged.Core.Protocol;
 using Mc3000Recharged.Core.Simulation;
@@ -33,9 +34,24 @@ public sealed class ChargerTransportTests
         var start = client.Awaiting(x => x.StartAllAsync(TestData.NothingExpected));
         var stop = client.Awaiting(x => x.StopAllAsync());
 
-        // These commands have no answer, so only sending can reveal that they never reached the charger.
+        // Both read the slots first, which already fails.
         await start.Should().ThrowExactlyAsync<ChargerDisconnectedException>();
         await stop.Should().ThrowExactlyAsync<ChargerDisconnectedException>();
+    }
+
+    [Fact]
+    public async Task StopAllAsync_DisconnectedDirectlyAfterStart_SaysThatNothingWasSent()
+    {
+        var charger = new SimulatedCharger();
+        charger.Insert(0, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+        await client.StartAllAsync(TestData.NothingExpected);
+        charger.Disconnect();
+
+        var act = client.Awaiting(x => x.StopAllAsync());
+
+        // Nothing is read before stopping then, so only sending can reveal that the request never reached the charger.
+        await act.Should().ThrowExactlyAsync<ChargerDisconnectedException>();
     }
 
     [Fact]

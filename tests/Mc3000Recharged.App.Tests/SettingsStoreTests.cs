@@ -59,6 +59,36 @@ public sealed class SettingsStoreTests
     }
 
     [Fact]
+    public void Load_DamagedFileThatCannotBeCopied_ReturnsDefaults()
+    {
+        using var folder = new TemporaryFolder();
+        folder.WriteSettings("damaged");
+
+        // A folder with the name of the copy.
+        Directory.CreateDirectory(folder.SettingsFile + ".damaged");
+
+        var settings = new SettingsStore(folder.SettingsFile).Load();
+
+        settings.Should().Be(new AppSettings());
+        File.ReadAllText(folder.SettingsFile).Should().Be("damaged");
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("{ \"language\": null, \"theme\": null, \"pollingRate\": null, \"timeRange\": null }")]
+    public void Load_MissingValues_ReturnsDefaultsWithoutCopy(string content)
+    {
+        using var folder = new TemporaryFolder();
+        folder.WriteSettings(content);
+
+        var settings = new SettingsStore(folder.SettingsFile).Load();
+
+        settings.Should().Be(new AppSettings());
+        File.Exists(folder.SettingsFile + ".damaged").Should().BeFalse();
+    }
+
+    [Fact]
     public void Load_UnknownValues_OnlyResetsThese()
     {
         using var folder = new TemporaryFolder();
@@ -80,6 +110,28 @@ public sealed class SettingsStoreTests
 
         service.Current.Theme.Should().Be(AppTheme.Dark);
         service.HasSaveFailed.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Change_NewFileNotWritable_KeepsOldFileUntilSavingWorksAgain()
+    {
+        using var folder = new TemporaryFolder();
+        var service = new SettingsService(new SettingsStore(folder.SettingsFile));
+        service.Change(settings => settings with { Theme = AppTheme.Dark });
+        var saved = File.ReadAllText(folder.SettingsFile);
+
+        // A folder with the name of the new file, which only replaces the old one when it is complete.
+        var blocker = Directory.CreateDirectory(folder.SettingsFile + ".new");
+        service.Change(settings => settings with { Language = AppLanguage.German });
+        var hasFailed = service.HasSaveFailed;
+        var afterFailure = File.ReadAllText(folder.SettingsFile);
+        blocker.Delete();
+        service.Change(settings => settings with { TimeRange = TimeRange.OneHour });
+
+        hasFailed.Should().BeTrue();
+        afterFailure.Should().Be(saved);
+        service.HasSaveFailed.Should().BeFalse();
+        new SettingsStore(folder.SettingsFile).Load().Should().Be(service.Current);
     }
 
     #endregion

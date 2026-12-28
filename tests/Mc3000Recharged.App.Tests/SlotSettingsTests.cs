@@ -302,6 +302,108 @@ public sealed class SlotSettingsTests
     }
 
     [Fact]
+    public Task Write_BatteryTypeAndModeChosen_StoresThemWithTheirVoltages()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var sidebar = session.MainViewModel.Monitor.SlotSettings;
+            connector.Charger.Insert(0, null, SimulatedCharger.CreateSettings(BatteryType.LiIon));
+            connector.Charger.Insert(1, null, SimulatedCharger.CreateSettings(BatteryType.LiFe));
+            await TestApp.WaitUntilAsync(() => !session.MainViewModel.Monitor.Slots.Take(2).Any(slot => slot.IsRunning));
+            await SelectAsync(session, 0, 1);
+
+            Choose(window, "Battery type", "NiMH");
+            Choose(window, "Mode", "Discharge");
+            await WriteAsync(session);
+
+            var expected = SimulatedCharger.CreateSettings(BatteryType.NiMh) with { Mode = ChargeMode.Discharge };
+            var stored = await ReadAsync(session, 0, 1);
+            stored.Should().OnlyContain(settings => SettingsValidator.Validate(settings).Count == 0);
+            stored.Select(settings => (settings.BatteryType, settings.Mode, settings.ChargeCutoffMv, settings.DischargeCutoffMv, settings.RestartVoltageMv))
+                .Should().AllBeEquivalentTo(
+                    (expected.BatteryType, expected.Mode, expected.ChargeCutoffMv, expected.DischargeCutoffMv, expected.RestartVoltageMv));
+            sidebar.FooterKind.Should().Be(FooterKind.Success);
+        });
+    }
+
+    [Fact]
+    public Task Write_SlotStartedInTheMeantime_WritesNothing()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var sidebar = session.MainViewModel.Monitor.SlotSettings;
+            await StopAsync(session);
+            await SelectAsync(session, 0);
+            Find(sidebar, "Charge current").Text = "0.8";
+
+            // Sent directly, like someone who starts the slots at the charger. The app does not know it yet.
+            await connector.Charger.SendAsync(PacketBuilder.StartAll());
+            await WriteAsync(session);
+
+            connector.Charger.WriteCount.Should().Be(0);
+            sidebar.FooterTitle.Should().Be("Not written: Slot 1");
+            sidebar.FooterText.Should().Contain("refused before anything was sent");
+            sidebar.IsStartOffered.Should().BeFalse();
+        });
+    }
+
+    [Fact]
+    public Task Write_NoAnswer_WritesNothingAndKeepsChangesForAnotherAttempt()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var sidebar = session.MainViewModel.Monitor.SlotSettings;
+            await StopAsync(session);
+            await SelectAsync(session, 0);
+            Find(sidebar, "Charge current").Text = "0.8";
+
+            // Two, because the app may be reading a slot at the moment. Nothing is sent to be written before the first answers.
+            connector.Charger.DropNextResponses(2);
+            await WriteAsync(session);
+            var footer = (sidebar.FooterTitle, sidebar.FooterText);
+            var writeCount = connector.Charger.WriteCount;
+            await WriteAsync(session);
+
+            footer.Should().Be(("Not written: Slot 1", "The charger did not answer. Try again."));
+            writeCount.Should().Be(0);
+            (await ReadAsync(session, 0)).Single().ChargeCurrentMa.Should().Be(800);
+            sidebar.FooterKind.Should().Be(FooterKind.Success);
+        });
+    }
+
+    [Fact]
+    public Task Sidebar_Closed_ClearsSelectionAndForgetsChanges()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            await StopAsync(session);
+            await SelectAsync(session, 0, 2);
+            Find(monitor.SlotSettings, "Charge current").Text = "0.8";
+            var couldWrite = monitor.SlotSettings.CanWrite;
+
+            monitor.SlotSettings.CloseCommand.Execute(null);
+            var wasOpen = monitor.SlotSettings.IsOpen;
+            var selected = monitor.Slots.Count(slot => slot.IsSelected);
+            await SelectAsync(session, 0, 2);
+
+            couldWrite.Should().BeTrue();
+            wasOpen.Should().BeFalse();
+            selected.Should().Be(0);
+            monitor.SlotSettings.CanWrite.Should().BeFalse();
+            connector.Charger.WriteCount.Should().Be(0);
+        });
+    }
+
+    [Fact]
     public Task Sidebar_RealCharger_ShowsValuesButCannotWriteStartOrStop()
     {
         // The simulator only stands in for the real charger here.
@@ -497,6 +599,64 @@ public sealed class SlotSettingsTests
 
             // Nothing was running, so this shows that the last request was sent.
             connector.Charger.IsSetupMenuOpen.Should().BeTrue();
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task StartAllAndStopAll_ConnectionJustLost_OnlySaysThatItIsLost(bool isStart)
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+
+            if (isStart)
+            {
+                await StopAsync(session);
+            }
+
+            // The app does not know it yet, because the test does not wait.
+            connector.Unplug();
+            var isKnown = session.Monitor.State != ConnectionState.Connected;
+            (isStart ? control.StartAllCommand : control.StopAllCommand).Execute(null);
+            await TestApp.WaitUntilAsync(() => session.Monitor.State == ConnectionState.Lost);
+
+            isKnown.Should().BeFalse();
+            control.Rejection.Should().BeNull();
+            control.HasStartFailed.Should().BeFalse();
+            control.IsStopRejected.Should().BeFalse();
+            control.IsStartUnconfirmed.Should().BeFalse();
+            control.IsStopUnconfirmed.Should().BeFalse();
+            (control.CanStart, control.CanStop).Should().Be((false, false));
+        });
+    }
+
+    [Fact]
+    public Task StartAll_NoAnswerToTheChecks_StartsNothingAndCanBeTriedAgain()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            await StopAsync(session);
+
+            // Two, because the app may be reading a slot at the moment.
+            connector.Charger.DropNextResponses(2);
+            control.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.HasStartFailed);
+            var texts = FindTexts(window);
+            await TestApp.WaitUntilAsync(() => control.CanStart);
+            var wasRunning = control.IsRunning;
+            control.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.IsRunning);
+
+            texts.Should().Contain(["Nothing was started.", "The charger did not answer when its settings were checked. Try again."]);
+            wasRunning.Should().BeFalse();
+            control.HasStartFailed.Should().BeFalse();
         });
     }
 
@@ -1126,6 +1286,14 @@ public sealed class SlotSettingsTests
             .Concat(sidebar.ProtectionFields)
             .OfType<NumberField>()
             .Single(field => field.Label == label);
+    }
+
+    /// <summary>Selects an option in the combo box of a setting.</summary>
+    private static void Choose(MainWindow window, string label, string text)
+    {
+        var box = window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.DataContext is ChoiceField field && field.Label == label);
+        box.SelectedItem = box.Items.OfType<SettingOption>().Single(option => option.Text == text);
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static void Click(MainWindow window, Control control, Point position)
