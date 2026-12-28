@@ -21,6 +21,11 @@ internal static class LiveLayout
 
     internal const int InternalResistance = 16;
 
+    /// <summary>
+    /// The real charger sends this instead of a resistance while there is a battery in the slot, but no measurement yet.
+    /// </summary>
+    internal const int ResistanceNotMeasured = ushort.MaxValue;
+
     /// <summary>In tenths of a degree. Known from firmware 1.27, but not checked with a running slot yet.</summary>
     internal const int ChargerTemperature = 18;
 

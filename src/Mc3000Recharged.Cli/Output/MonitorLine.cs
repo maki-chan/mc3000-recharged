@@ -21,7 +21,7 @@ internal static class MonitorLine
 
         return $"{time}  Slot {data.Slot + 1}: {data.BatteryType,-7} {SlotStatusText.For(data.Status),-10} {data.Elapsed:hh\\:mm\\:ss} "
             + $"{voltage,6:0.000} V {current,6:0.000} A {data.CapacityMah,7:0.0} mAh "
-            + $"{data.BatteryTemperatureC,5:0.0} °C {data.InternalResistanceMilliohm,4} mΩ";
+            + $"{data.BatteryTemperatureC,5:0.0} °C {ResistanceText.For(data),4} mΩ";
     }
 
     #endregion

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Mc3000Recharged.Cli.Tests.Support;
 using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Exceptions;
@@ -69,6 +70,20 @@ public sealed class OutputTests
         var run = await CliRun.RedirectedAsync("slots", connector);
 
         run.Out.Should().Contain(text);
+    }
+
+    [Theory]
+    [InlineData("slots", @"^1 .+ -\s*$")]
+    [InlineData("monitor --duration 1", @"Slot 1: .+ °C +- mΩ")]
+    public async Task Output_ResistanceNotMeasured_ShowsDash(string arguments, string pattern)
+    {
+        var connector = new FakeConnector();
+        connector.Charger.Insert(0, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5, resistanceMilliohm: 65535));
+
+        var run = await CliRun.RedirectedAsync(arguments, connector);
+
+        run.Out.Split('\n').Should().Contain(line => Regex.IsMatch(line, pattern));
+        run.Out.Should().NotContain("65535");
     }
 
     [Fact]

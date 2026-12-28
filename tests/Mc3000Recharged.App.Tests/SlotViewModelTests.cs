@@ -53,7 +53,7 @@ public sealed class SlotViewModelTests
     {
         var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
 
-        slot.Update(CreateReading(Data with { InternalResistanceMilliohm = 0 }));
+        slot.Update(CreateReading(Data with { InternalResistanceMilliohm = null }));
 
         slot.HasResistance.Should().BeFalse();
         slot.Resistance.Should().Be("– mΩ");

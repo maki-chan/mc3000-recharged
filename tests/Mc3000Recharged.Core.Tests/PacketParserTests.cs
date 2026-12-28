@@ -30,6 +30,22 @@ public sealed class PacketParserTests
         data.PowerMw.Should().Be(617);
     }
 
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(1, 1)]
+    [InlineData(65534, 65534)]
+    [InlineData(65535, null)]
+    public void ParseLive_ResistanceNotMeasured_HasNoValue(int raw, int? expected)
+    {
+        var frame = CreateLive();
+        frame.WriteUInt16(16, raw);
+        frame[63] = frame.AsSpan(0, 63).SumModulo256();
+
+        var data = PacketParser.ParseLive(frame);
+
+        data.InternalResistanceMilliohm.Should().Be(expected);
+    }
+
     [Fact]
     public void ParseLive_WrongChecksum_ThrowsProtocolException()
     {

@@ -52,10 +52,10 @@ internal sealed class SlotViewModel : ObservableObject
 
     public string Temperature => $"{Format(_data?.BatteryTemperatureC, "F1")} °C";
 
-    /// <summary>The charger measures the resistance only sometimes. It is assumed that 0 means that there is no value.</summary>
-    public string Resistance => $"{Format(HasResistance ? _data?.InternalResistanceMilliohm : null, "N0")} mΩ";
+    /// <summary>The charger measures the resistance only sometimes.</summary>
+    public string Resistance => $"{Format(_data?.InternalResistanceMilliohm, "N0")} mΩ";
 
-    public bool HasResistance => _data is { InternalResistanceMilliohm: > 0 };
+    public bool HasResistance => _data?.InternalResistanceMilliohm is not null;
 
     public string RunTime => _data is { Elapsed: var elapsed }
         ? string.Create(CultureInfo.InvariantCulture, $"{(int)elapsed.TotalHours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}")

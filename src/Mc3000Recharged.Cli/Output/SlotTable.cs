@@ -44,7 +44,7 @@ internal static class SlotTable
                 new Text($"{data.CurrentMa / DisplayUnits.MilliPerUnit:0.000}"),
                 new Text($"{data.CapacityMah:0.0}"),
                 new Text($"{data.BatteryTemperatureC:0.0}"),
-                new Text($"{data.InternalResistanceMilliohm}"));
+                new Text(ResistanceText.For(data)));
         }
 
         return table;

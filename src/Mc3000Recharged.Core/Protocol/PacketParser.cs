@@ -35,7 +35,7 @@ internal static class PacketParser
             CurrentMa = frame.ReadUInt16(LiveLayout.Current),
             CapacityMah = frame.ReadUInt16(LiveLayout.Capacity) + (frame[LiveLayout.CapacityTenths] / TenthsPerUnit),
             BatteryTemperatureC = (frame.ReadUInt16(LiveLayout.BatteryTemperature) & LiveLayout.BatteryTemperatureMask) / TenthsPerUnit,
-            InternalResistanceMilliohm = frame.ReadUInt16(LiveLayout.InternalResistance),
+            InternalResistanceMilliohm = ParseResistance(frame.ReadUInt16(LiveLayout.InternalResistance)),
             ChargerTemperatureC = frame.ReadUInt16(LiveLayout.ChargerTemperature) / TenthsPerUnit,
             EnergyMwh = frame.ReadUInt16(LiveLayout.Energy),
             PowerMw = frame.ReadUInt16(LiveLayout.Power),
@@ -156,6 +156,9 @@ internal static class PacketParser
     #endregion
 
     #region Private Methods
+
+    /// <summary>No battery can have 0, which an empty slot reports, and sometimes also a slot that has just been started.</summary>
+    private static int? ParseResistance(int milliohm) => milliohm is 0 or LiveLayout.ResistanceNotMeasured ? null : milliohm;
 
     private static void EnsureResponse(ReadOnlySpan<byte> frame, ChargerCommand command)
     {

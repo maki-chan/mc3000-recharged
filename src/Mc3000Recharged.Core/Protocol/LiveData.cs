@@ -32,7 +32,8 @@ public sealed record LiveData
 
     public decimal BatteryTemperatureC { get; internal init; }
 
-    public int InternalResistanceMilliohm { get; internal init; }
+    /// <summary>Null if there is no measurement, for example because the slot is empty or a program has only just started.</summary>
+    public int? InternalResistanceMilliohm { get; internal init; }
 
     /// <summary>Internal temperature. Known from firmware 1.27, not compared with the display of a charger yet.</summary>
     public decimal ChargerTemperatureC { get; internal init; }
