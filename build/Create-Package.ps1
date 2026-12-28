@@ -13,7 +13,7 @@ pwsh build/Create-Package.ps1 -Runtime win-x64
 param(
     # Must match the system that runs this script, because the finished programs are started once.
     [Parameter(Mandatory)]
-    [ValidateSet('win-x64', 'linux-x64', 'osx-arm64')]
+    [ValidateSet('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-arm64')]
     [string] $Runtime,
 
     # The version that the programs have to report, for example 0.1.0. Any version is accepted if this is empty.

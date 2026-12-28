@@ -33,6 +33,11 @@ jobs:
             runtime: linux-x64
           - os: macos-latest
             runtime: osx-arm64
+          # Pull requests are not tested on these two, so problems only show up here.
+          - os: windows-11-arm
+            runtime: win-arm64
+          - os: ubuntu-24.04-arm
+            runtime: linux-arm64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

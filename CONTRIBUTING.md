@@ -96,7 +96,7 @@ The version comes from the latest Git tag and is set by [MinVer](https://github.
 
 Only the maintainer creates releases:
 
-1. If the packages or their contents have changed, start the workflow `Package` by hand on GitHub. It builds and starts the programs on Windows, Linux and macOS without creating a release.
+1. If the packages or their contents have changed, start the workflow `Package` by hand on GitHub. It builds and starts the programs on Windows, Linux and macOS without creating a release. For Windows and Linux with ARM processors, this is the only check before the tag, because pull requests are not tested there.
 2. Create a signed tag on a commit of `main` and push it. Versions with a suffix, such as `v0.2.0-beta.1`, become pre-releases.
 
    ```
@@ -104,7 +104,7 @@ Only the maintainer creates releases:
    git push origin v0.1.0
    ```
 
-3. GitHub checks the signature of the tag, runs the tests on Windows, Linux and macOS, builds the packages of the app and of the command line program on each of them and creates a draft of the release with the checksums in `SHA256SUMS`.
+3. GitHub checks the signature of the tag, runs the tests on Windows and Linux (x64 and ARM64) and on macOS, builds the packages of the app and of the command line program on each of them and creates a draft of the release with the checksums in `SHA256SUMS`.
 4. Download `SHA256SUMS` from the draft and sign it. The private key stays on your own device and must never be stored on GitHub.
 
    ```
