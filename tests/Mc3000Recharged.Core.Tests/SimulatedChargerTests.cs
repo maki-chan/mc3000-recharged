@@ -22,7 +22,7 @@ public sealed class SimulatedChargerTests
     {
         var charger = Create(new SimulatedBattery(BatteryType.LiIon, 2000, 0.2));
         await using var client = await ConnectAsync(charger);
-        await client.StartAllAsync();
+        await client.StartAllAsync(TestData.NothingExpected);
 
         charger.Advance(TimeSpan.FromMinutes(10));
         var early = await client.ReadLiveAsync(0);
@@ -48,7 +48,7 @@ public sealed class SimulatedChargerTests
             new SimulatedBattery(BatteryType.LiIon, 2000, 1),
             TestData.VectorSettings with { Mode = ChargeMode.Discharge, CutTimeMinutes = 0 });
         await using var client = await ConnectAsync(charger);
-        await client.StartAllAsync();
+        await client.StartAllAsync(TestData.NothingExpected);
 
         charger.Advance(TimeSpan.FromMinutes(30));
         var early = await client.ReadLiveAsync(0);
@@ -67,7 +67,7 @@ public sealed class SimulatedChargerTests
     {
         var charger = Create(new SimulatedBattery(BatteryType.NiMh, 2000, 0.8), SimulatedCharger.CreateSettings(BatteryType.NiMh));
         await using var client = await ConnectAsync(charger);
-        await client.StartAllAsync();
+        await client.StartAllAsync(TestData.NothingExpected);
 
         charger.Advance(TimeSpan.FromHours(2));
         var end = await client.ReadLiveAsync(0);
@@ -87,7 +87,7 @@ public sealed class SimulatedChargerTests
         };
         var charger = Create(new SimulatedBattery(BatteryType.LiIon, 1000, 0.5), settings);
         await using var client = await ConnectAsync(charger);
-        await client.StartAllAsync();
+        await client.StartAllAsync(TestData.NothingExpected);
         var seen = new List<(SlotStatus Status, int Cycle)>();
 
         for (var minute = 0; minute < 24 * 60; minute++)
@@ -124,7 +124,7 @@ public sealed class SimulatedChargerTests
         };
         var charger = Create(new SimulatedBattery(BatteryType.LiIon, 2000, charge), settings);
         await using var client = await ConnectAsync(charger);
-        await client.StartAllAsync();
+        await client.StartAllAsync(TestData.NothingExpected);
 
         charger.Advance(TimeSpan.FromHours(5));
         var end = await client.ReadLiveAsync(0);
@@ -138,7 +138,7 @@ public sealed class SimulatedChargerTests
     {
         var charger = Create(new SimulatedBattery(BatteryType.LiIon, 3000, 0.1), TestData.VectorSettings with { CutTimeMinutes = 30 });
         await using var client = await ConnectAsync(charger);
-        await client.StartAllAsync();
+        await client.StartAllAsync(TestData.NothingExpected);
 
         charger.Advance(TimeSpan.FromMinutes(30));
         var end = await client.ReadLiveAsync(0);
@@ -151,7 +151,7 @@ public sealed class SimulatedChargerTests
     {
         var charger = Create(new SimulatedBattery(BatteryType.LiIon, 3000, 0.1), speed: 60);
         await using var client = await ConnectAsync(charger);
-        await client.StartAllAsync();
+        await client.StartAllAsync(TestData.NothingExpected);
 
         _time.Advance(TimeSpan.FromSeconds(10));
         var data = await client.ReadLiveAsync(0);
@@ -167,13 +167,15 @@ public sealed class SimulatedChargerTests
     {
         var charger = Create(new SimulatedBattery(BatteryType.LiIon, 3000, 0.1));
         await using var client = await ConnectAsync(charger);
-        await client.StartAllAsync();
+        await client.StartAllAsync(TestData.NothingExpected);
 
         charger.SetError(0, error);
         var failed = await client.ReadLiveAsync(0);
-        await client.StartAllAsync();
+
+        // Sent directly, because the client refuses to start while there is an error.
+        await charger.SendAsync(PacketBuilder.StartAll());
         var cleared = await client.ReadLiveAsync(0);
-        await client.StartAllAsync();
+        await charger.SendAsync(PacketBuilder.StartAll());
         var restarted = await client.ReadLiveAsync(0);
 
         failed.Status.Should().Be(error);
@@ -205,7 +207,7 @@ public sealed class SimulatedChargerTests
     {
         var charger = Create(new SimulatedBattery(BatteryType.LiIon, 3000, 0.1));
         await using var client = await ConnectAsync(charger);
-        await client.StartAllAsync();
+        await client.StartAllAsync(TestData.NothingExpected);
 
         await charger.SendAsync(PacketBuilder.StopAll());
         var afterFirst = charger.IsSetupMenuOpen;
@@ -221,7 +223,7 @@ public sealed class SimulatedChargerTests
         var charger = Create(new SimulatedBattery(BatteryType.LiIon, 3000, 0.1));
         await using var client = await ConnectAsync(charger);
 
-        await client.StartAllAsync();
+        await client.StartAllAsync(TestData.NothingExpected);
         var started = await client.ReadLiveAsync(0);
         var empty = await client.ReadLiveAsync(1);
         await client.StopAllAsync();

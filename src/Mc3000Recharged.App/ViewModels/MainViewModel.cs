@@ -3,6 +3,7 @@ using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.App.Settings;
+using Mc3000Recharged.Core.Enums;
 
 namespace Mc3000Recharged.App.ViewModels;
 
@@ -71,6 +72,11 @@ internal sealed class MainViewModel : ObservableObject
                 return null;
             }
 
+            if (Monitor.ProgramControl is { IsWaiting: true, IsLate: false })
+            {
+                return _localizer[TextKey.WaitingForCharger];
+            }
+
             var slot = Monitor.Slots.Select((slot, index) => slot.HasError ? index + 1 : 0).FirstOrDefault(number => number > 0);
 
             return slot > 0 ? _localizer.Format(TextKey.NoAnswer, slot) : null;
@@ -104,20 +110,32 @@ internal sealed class MainViewModel : ObservableObject
             new Notice(
                 NoticeKind.Error,
                 () => localizer[TextKey.NotStartedTitle],
-                () => localizer.Format(TextKey.StartRejectedMessage, localizer.NameSlots(control.RejectedSlots)),
-                () => control.RejectedSlots.Count > 0)
+                DescribeRejection,
+                () => control.Rejection is not null)
             {
-                GetActionText = () => localizer[TextKey.ShowSettings],
+                // The other reasons have nothing to do with the settings.
+                GetActionText = () => control.Rejection?.Reason is StartRejectionReason.SettingsNotAllowed or StartRejectionReason.SettingsChanged
+                    ? localizer[TextKey.ShowSettings]
+                    : null,
                 ActionCommand = new Command(ShowRejectedSlots),
             },
             CreateNotice(NoticeKind.Warning, TextKey.NotStartedTitle, TextKey.StartFailedMessage, () => control.HasStartFailed),
+            CreateNotice(NoticeKind.Warning, TextKey.NotStoppedTitle, TextKey.NothingRunning, () => control.IsStopRejected),
+            CreateNotice(
+                NoticeKind.Error, TextKey.StopUnconfirmedTitle, TextKey.StopUnconfirmedMessage, () => control.IsStopUnconfirmed),
+            CreateNotice(
+                NoticeKind.Warning, TextKey.StartUnconfirmedTitle, TextKey.StartUnconfirmedMessage, () => control.IsStartUnconfirmed),
             CreateNotice(NoticeKind.Warning, TextKey.WriteTestTitle, TextKey.WriteTestMessage, () => monitor is { IsSimulated: false, CanWrite: true }),
         ];
 
         settings.Changed += (_, _) => Refresh();
         localizer.LanguageChanged += (_, _) => Refresh();
         monitor.StateChanged += (_, _) => Refresh();
-        control.PropertyChanged += (_, _) => RefreshNotices();
+        control.PropertyChanged += (_, _) =>
+        {
+            RefreshNotices();
+            RaiseAllChanged();
+        };
 
         // The slots were updated before, because their view model is older and gets the event first.
         monitor.ReadingReceived += (_, _) => RaiseAllChanged();
@@ -135,6 +153,26 @@ internal sealed class MainViewModel : ObservableObject
     private Notice CreateNotice(NoticeKind kind, TextKey title, TextKey message, Func<bool> isVisible)
     {
         return new Notice(kind, () => _localizer[title], () => _localizer[message], isVisible);
+    }
+
+    private string DescribeRejection()
+    {
+        // The bar also asks for its text while it is hidden.
+        if (Monitor.ProgramControl.Rejection is not { } rejection)
+        {
+            return "";
+        }
+
+        var text = rejection.Reason switch
+        {
+            StartRejectionReason.SlotError => TextKey.SlotErrorMessage,
+            StartRejectionReason.NoBattery => TextKey.NoBattery,
+            StartRejectionReason.AlreadyRunning => TextKey.AlreadyRunning,
+            StartRejectionReason.SettingsChanged => TextKey.StartChangedMessage,
+            _ => TextKey.StartRejectedMessage,
+        };
+
+        return _localizer.Format(text, _localizer.NameSlots(rejection.Slots));
     }
 
     private void ShowPage(AppPage page)
@@ -165,6 +203,9 @@ internal sealed class MainViewModel : ObservableObject
     private void ShowRejectedSlots()
     {
         Monitor.Select([.. Monitor.ProgramControl.RejectedSlots.Select(slot => Monitor.Slots[slot])]);
+
+        // If the slots were already selected, nothing would tell the sidebar that the user now looks at the new values.
+        Monitor.SlotSettings.RetryCommand.Execute(null);
         ShowPage(AppPage.Monitor);
     }
 

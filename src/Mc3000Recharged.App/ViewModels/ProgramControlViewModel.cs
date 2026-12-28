@@ -1,7 +1,11 @@
+using System.Diagnostics;
 using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Localization;
+using Mc3000Recharged.Core.Client;
+using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Exceptions;
+using Mc3000Recharged.Core.Protocol;
 
 namespace Mc3000Recharged.App.ViewModels;
 
@@ -10,10 +14,29 @@ internal sealed class ProgramControlViewModel : ObservableObject
 {
     #region Fields
 
+    private static readonly TimeSpan DefaultDoubleClickTime = TimeSpan.FromSeconds(1);
+
     private readonly ChargerMonitor _monitor;
     private readonly Localizer _localizer;
     private readonly IReadOnlyList<SlotViewModel> _slots;
-    private bool _isStarting;
+
+    /// <summary>
+    /// The settings that the user has last seen or written. They are kept if the connection is lost, because the charger may have
+    /// other ones afterwards.
+    /// </summary>
+    private readonly Dictionary<int, SlotSettings> _expected = [];
+
+    /// <summary>The slots that have answered since the app began to wait.</summary>
+    private readonly HashSet<int> _answeredSlots = [];
+
+    /// <summary>The last request while its effect is not known. Null if there is none.</summary>
+    private ProgramRequest? _request;
+
+    /// <summary>When the last request was sent or the charger was connected. Null while a request is being checked and sent.</summary>
+    private long? _waitingSince;
+
+    /// <summary>When the user clicked on the button to stop. Null before the first time.</summary>
+    private long? _stopClickedAt;
 
     #endregion
 
@@ -22,13 +45,89 @@ internal sealed class ProgramControlViewModel : ObservableObject
     /// <summary>True if at least one slot runs a program. Then, stopping is the more likely wish, otherwise starting.</summary>
     public bool IsRunning => _slots.Any(slot => slot.IsRunning);
 
-    /// <summary>Does not depend on anything else, so that stopping is always possible.</summary>
-    public bool CanStop => _monitor is { CanControl: true, State: ConnectionState.Connected };
+    /// <summary>
+    /// True until it is clear what the charger is doing: after connecting until every slot has answered, and after a request until
+    /// they also report its effect.
+    /// </summary>
+    public bool IsWaiting { get; private set; } = true;
 
-    public bool CanStart => CanStop && !_isStarting;
+    /// <summary>
+    /// False only if it is certain that no slot is running. In case of doubt, stopping must be possible, even if this may open the
+    /// setup menu of the charger.
+    /// </summary>
+    public bool CanStop => AccessExplanation is null && (IsUnclear || IsRunning);
 
-    /// <summary>Why the buttons cannot be used. Null if they can, or if they only wait for a moment.</summary>
-    public string? Explanation
+    public bool CanStart => AccessExplanation is null && !IsUnclear && NothingToStartText is null && FaultySlots.Count == 0;
+
+    /// <summary>Why the slots cannot be stopped. Null if they can.</summary>
+    public string? StopExplanation => CanStop ? null : AccessExplanation ?? _localizer[TextKey.NothingRunning];
+
+    /// <summary>Why the slots cannot be started. Null if they can.</summary>
+    public string? StartExplanation => AccessExplanation
+        ?? (IsUnclear ? _localizer[TextKey.WaitingHint] : null)
+        ?? (NothingToStartText is { } text ? _localizer[text] : null)
+        ?? (FaultySlots is { Count: > 0 } faulty ? _localizer.Format(TextKey.SlotErrorMessage, _localizer.NameSlots(faulty)) : null);
+
+    public Command StartAllCommand { get; }
+
+    public Command StopAllCommand { get; }
+
+    /// <summary>Why the last start did not happen. Null if it did, or if the reason may be gone.</summary>
+    internal StartRejectedException? Rejection { get; private set; }
+
+    /// <summary>The slots that have kept the last start from happening.</summary>
+    internal IReadOnlyList<int> RejectedSlots => Rejection?.Slots ?? [];
+
+    /// <summary>True if the last start did not happen because the charger did not answer.</summary>
+    internal bool HasStartFailed { get; private set; }
+
+    /// <summary>True if the last request to stop was not sent because no slot was running.</summary>
+    internal bool IsStopRejected { get; private set; }
+
+    /// <summary>True if the slots have taken longer to answer than they need after a start.</summary>
+    internal bool IsLate => _waitingSince is { } since && Stopwatch.GetElapsedTime(since) >= ConfirmationTime;
+
+    /// <summary>True if no slot is running although the request to start was sent.</summary>
+    internal bool IsStartUnconfirmed { get; private set; }
+
+    /// <summary>True if a slot is still running or does not answer although the request to stop was sent.</summary>
+    internal bool IsStopUnconfirmed { get; private set; }
+
+    /// <summary>How long the slots may take to report the effect of a request. Only tests set it.</summary>
+    internal TimeSpan ConfirmationTime { get; set; } = Mc3000Client.ConfirmationTime;
+
+    /// <summary>
+    /// A second click on the button to stop within this time is ignored, because it would open the setup menu of the charger. Only
+    /// tests set it.
+    /// </summary>
+    internal TimeSpan DoubleClickTime { get; set; } = DefaultDoubleClickTime;
+
+    /// <summary>Also true if the latest answer of a slot is missing or damaged.</summary>
+    private bool IsUnclear => IsWaiting || _slots.Any(slot => slot.HasError);
+
+    private bool HasEverySlotAnswered => _answeredSlots.Count == _slots.Count;
+
+    /// <summary>Only considers answers that are newer than the last request.</summary>
+    private bool IsAnyAnsweredSlotRunning => _answeredSlots.Any(slot => _slots[slot].IsRunning);
+
+    private IReadOnlyList<int> FaultySlots => [.. Enumerable.Range(0, _slots.Count).Where(slot => _slots[slot].IsFaulty)];
+
+    /// <summary>Why there is no slot that could start. Null if at least one slot has a battery and is not running.</summary>
+    private TextKey? NothingToStartText
+    {
+        get
+        {
+            if (!_slots.All(slot => slot.IsEmpty || slot.IsRunning))
+            {
+                return null;
+            }
+
+            return IsRunning ? TextKey.AlreadyRunning : TextKey.NoBattery;
+        }
+    }
+
+    /// <summary>Why the app can neither start nor stop. Null if it can.</summary>
+    private string? AccessExplanation
     {
         get
         {
@@ -40,16 +139,6 @@ internal sealed class ProgramControlViewModel : ObservableObject
             return _monitor.State == ConnectionState.Connected ? null : _localizer[TextKey.ConnectionNone];
         }
     }
-
-    public Command StartAllCommand { get; }
-
-    public Command StopAllCommand { get; }
-
-    /// <summary>The slots whose settings have kept the last start from happening.</summary>
-    internal IReadOnlyList<int> RejectedSlots { get; private set; } = [];
-
-    /// <summary>True if the last start did not happen because the charger did not answer.</summary>
-    internal bool HasStartFailed { get; private set; }
 
     #endregion
 
@@ -64,8 +153,8 @@ internal sealed class ProgramControlViewModel : ObservableObject
         StopAllCommand = new Command(StopAllAsync);
 
         localizer.LanguageChanged += (_, _) => RaiseAllChanged();
-        monitor.StateChanged += (_, _) => ForgetProblems();
-        monitor.ReadingReceived += (_, _) => RaiseAllChanged();
+        monitor.StateChanged += (_, _) => OnStateChanged();
+        monitor.ReadingReceived += (_, reading) => OnReadingReceived(reading);
     }
 
     #endregion
@@ -75,14 +164,135 @@ internal sealed class ProgramControlViewModel : ObservableObject
     /// <summary>Called when the reason why the slots could not be started may be gone.</summary>
     internal void ForgetProblems()
     {
-        RejectedSlots = [];
+        Rejection = null;
         HasStartFailed = false;
+        IsStopRejected = false;
+        IsStartUnconfirmed = false;
+        IsStopUnconfirmed = false;
         RaiseAllChanged();
     }
+
+    /// <summary>Called when the user has seen or written the settings of a slot. It only starts with exactly these.</summary>
+    internal void Expect(int slot, SlotSettings settings)
+    {
+        _expected[slot] = settings;
+
+        if (Rejection?.Reason == StartRejectionReason.SettingsChanged && RejectedSlots.Contains(slot))
+        {
+            ForgetProblems();
+        }
+    }
+
+    internal bool IsExpected(int slot, SlotSettings settings) => _expected.GetValueOrDefault(slot) == settings;
 
     #endregion
 
     #region Private Methods
+
+    /// <summary>Only the new reading is certainly newer than the last start or stop. Those of the other slots may be older.</summary>
+    private void OnReadingReceived(SlotReading reading)
+    {
+        if (reading.Data is not null)
+        {
+            _answeredSlots.Add(reading.Slot);
+        }
+
+        if (reading.Data is { Status.IsWorking: true })
+        {
+            IsStopRejected = false;
+            IsStartUnconfirmed = false;
+        }
+
+        CheckState();
+
+        if (!IsWaiting && _slots.All(slot => slot.IsStopped))
+        {
+            IsStopUnconfirmed = false;
+        }
+
+        // The values from before the start may be old, so this waits until every slot has answered again.
+        if (Rejection?.Reason is StartRejectionReason.NoBattery or StartRejectionReason.AlreadyRunning
+            && !IsWaiting
+            && NothingToStartText is null)
+        {
+            Rejection = null;
+        }
+
+        if (Rejection?.Reason == StartRejectionReason.SlotError
+            && RejectedSlots.Contains(reading.Slot)
+            && reading.Data is not null
+            && FaultySlots.Count == 0)
+        {
+            Rejection = null;
+        }
+
+        RaiseAllChanged();
+    }
+
+    private void OnStateChanged()
+    {
+        Wait(null);
+        ForgetProblems();
+    }
+
+    /// <summary>Waits until every slot has answered again, and until they report the effect of the request if there is one.</summary>
+    private void Wait(ProgramRequest? request)
+    {
+        _request = request;
+        _waitingSince = Stopwatch.GetTimestamp();
+        _answeredSlots.Clear();
+        IsWaiting = true;
+    }
+
+    /// <summary>
+    /// The charger does not answer requests to start and stop, so only the slots show whether they had an effect. Missing answers
+    /// are normal for a while. The request is never sent again automatically.
+    /// </summary>
+    private void CheckState()
+    {
+        if (!IsWaiting || _waitingSince is null)
+        {
+            return;
+        }
+
+        var isLate = IsLate;
+        var hasEffect = _request switch
+        {
+            ProgramRequest.Start => IsAnyAnsweredSlotRunning || FaultySlots.Count > 0,
+
+            // If the charger did not accept the request, a start that was sent before may still have an effect.
+            ProgramRequest.Stop => HasEverySlotAnswered && !IsAnyAnsweredSlotRunning && (isLate || !IsStopUnconfirmed),
+            _ => true,
+        };
+
+        if (isLate)
+        {
+            IsStartUnconfirmed = _request == ProgramRequest.Start && !hasEffect;
+            IsStopUnconfirmed = _request == ProgramRequest.Stop && !hasEffect;
+        }
+
+        // Without an answer of every slot, the state is not clear, no matter how long it takes.
+        if (HasEverySlotAnswered && (hasEffect || isLate))
+        {
+            _request = null;
+            IsWaiting = false;
+        }
+    }
+
+    /// <summary>Called before a request is checked and sent. The effect is only awaited afterwards.</summary>
+    private void Begin()
+    {
+        IsWaiting = true;
+        _waitingSince = null;
+        ForgetProblems();
+    }
+
+    /// <param name="request">Null if nothing was sent.</param>
+    private void End(ProgramRequest? request)
+    {
+        Wait(request);
+        RaiseAllChanged();
+    }
 
     private async Task StartAllAsync()
     {
@@ -91,20 +301,26 @@ internal sealed class ProgramControlViewModel : ObservableObject
             return;
         }
 
-        _isStarting = true;
-        ForgetProblems();
+        Begin();
+        ProgramRequest? request = null;
 
         try
         {
-            await _monitor.StartAllAsync();
+            await _monitor.StartAllAsync(_expected);
+            request = ProgramRequest.Start;
         }
         catch (StartRejectedException exception)
         {
-            RejectedSlots = exception.Slots;
+            Rejection = exception;
         }
         catch (ChargerDisconnectedException)
         {
             // The monitor notices this too, and the window then says that the connection is lost.
+        }
+        catch (StartNotConfirmedException)
+        {
+            // The slots may start nevertheless, so they are watched as if the request was accepted.
+            request = ProgramRequest.Start;
         }
         catch (ChargerException)
         {
@@ -112,27 +328,43 @@ internal sealed class ProgramControlViewModel : ObservableObject
         }
         finally
         {
-            _isStarting = false;
-            RaiseAllChanged();
+            End(request);
         }
     }
 
     private async Task StopAllAsync()
     {
-        if (!CanStop)
+        if (!CanStop || (_stopClickedAt is { } clickedAt && Stopwatch.GetElapsedTime(clickedAt) < DoubleClickTime))
         {
             return;
         }
 
-        ForgetProblems();
+        _stopClickedAt = Stopwatch.GetTimestamp();
+        Begin();
+        ProgramRequest? request = null;
 
         try
         {
             await _monitor.StopAllAsync();
+            request = ProgramRequest.Stop;
+        }
+        catch (StopRejectedException)
+        {
+            IsStopRejected = true;
         }
         catch (ChargerDisconnectedException)
         {
-            // The same as for starting. Nothing else can go wrong, because there is no answer to wait for.
+            // The same as for starting. Missing answers do not matter, because the request is sent anyway.
+        }
+        catch (ChargerException)
+        {
+            // The charger did not accept the request in time. The user decides whether to try again.
+            IsStopUnconfirmed = true;
+            request = ProgramRequest.Stop;
+        }
+        finally
+        {
+            End(request);
         }
     }
 

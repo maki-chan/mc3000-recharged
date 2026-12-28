@@ -1,5 +1,6 @@
 using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.Core.Enums;
+using Mc3000Recharged.Core.Protocol;
 
 namespace Mc3000Recharged.App.Tests;
 
@@ -48,7 +49,7 @@ public sealed class AppOptionsTests
 
         await client.StopAllAsync();
         var stopped = await client.ReadLiveAsync(0);
-        await client.StartAllAsync();
+        await client.StartAllAsync(new Dictionary<int, SlotSettings>());
         var started = await client.ReadLiveAsync(0);
 
         stopped.Status.IsWorking.Should().BeFalse();

@@ -6,6 +6,7 @@ using Mc3000Recharged.Core.Protocol;
 using Mc3000Recharged.Core.Protocol.Layouts;
 using Mc3000Recharged.Core.Simulation;
 using Mc3000Recharged.Core.Tests.Support;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Mc3000Recharged.Core.Tests;
 
@@ -103,26 +104,275 @@ public sealed class Mc3000ClientTests
         charger.Insert(1, null, TestData.VectorSettings with { ChargeCutoffMv = 4300 });
         charger.Insert(3, null, SimulatedCharger.CreateSettings(BatteryType.Ram));
 
-        var act = client.Awaiting(x => x.StartAllAsync());
+        var act = client.Awaiting(x => x.StartAllAsync(TestData.NothingExpected));
 
         var rejection = await act.Should().ThrowExactlyAsync<StartRejectedException>();
+        rejection.Which.Reason.Should().Be(StartRejectionReason.SettingsNotAllowed);
         rejection.Which.Slots.Should().Equal(1, 3);
         rejection.Which.Message.Should().Contain("Slot 2: Charge cutoff 4300 mV is outside 4000-4250 mV.").And.Contain("Slot 4: ");
         (await client.ReadLiveAsync(0)).Status.Should().Be(SlotStatus.Standby);
     }
 
     [Fact]
-    public async Task StartAllAsync_SettingsNotReadable_StartsNothing()
+    public async Task StartAllAsync_MissingAnswer_StartsNothing()
     {
         var charger = SimulatedCharger.CreateDemo();
         await using var client = await Mc3000Client.ConnectAsync(charger, Fast);
         await client.StopAllAsync();
         charger.DropNextResponses(1);
 
-        var act = client.Awaiting(x => x.StartAllAsync());
+        var act = client.Awaiting(x => x.StartAllAsync(TestData.NothingExpected));
 
         await act.Should().ThrowExactlyAsync<ChargerTimeoutException>();
         (await client.ReadLiveAsync(0)).Status.Should().Be(SlotStatus.Standby);
+    }
+
+    [Theory]
+    [InlineData((byte)ChargerCommand.ReadLive)]
+    [InlineData((byte)ChargerCommand.ReadSettings)]
+    public async Task StartAllAsync_DamagedAnswerOfLastSlot_StartsNothing(byte command)
+    {
+        var charger = new SimulatedCharger();
+        charger.Insert(0, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        var transport = new AnswerInterceptor(charger, response =>
+        {
+            if (response[ResponseLayout.Command] == command && response[ResponseLayout.Slot] == 3)
+            {
+                response[ResponseLayout.Checksum] ^= 1;
+            }
+        });
+        await using var client = await Mc3000Client.ConnectAsync(transport);
+
+        var act = client.Awaiting(x => x.StartAllAsync(TestData.NothingExpected));
+
+        await act.Should().ThrowExactlyAsync<ProtocolException>();
+        (await client.ReadLiveAsync(0)).Status.Should().Be(SlotStatus.Standby);
+    }
+
+    [Fact]
+    public async Task StartAllAsync_SlotWithError_SendsNothing()
+    {
+        var charger = new SimulatedCharger();
+        charger.Insert(0, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        charger.Insert(1, null, SimulatedCharger.CreateSettings(BatteryType.Ram));
+        charger.SetError(2, SlotStatus.CheckVoltage);
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+
+        var act = client.Awaiting(x => x.StartAllAsync(TestData.NothingExpected));
+
+        var rejection = await act.Should().ThrowExactlyAsync<StartRejectedException>();
+        rejection.Which.Reason.Should().Be(StartRejectionReason.SlotError);
+        rejection.Which.Slots.Should().Equal(2);
+        rejection.Which.Message.Should().Be("No slot was started: Slot 3 reports the error CheckVoltage.");
+        (await client.ReadLiveAsync(0)).Status.Should().Be(SlotStatus.Standby);
+
+        // The simulated charger would have cleared the error, just like the real one.
+        (await client.ReadLiveAsync(2)).Status.Should().Be(SlotStatus.CheckVoltage);
+    }
+
+    [Fact]
+    public async Task StartAllAsync_SettingsReplacedAtCharger_StartsNothing()
+    {
+        var charger = SimulatedCharger.CreateDemo();
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+        await client.StopAllAsync();
+        var expected = await ReadAllSettingsAsync(client);
+        charger.Insert(2, new SimulatedBattery(BatteryType.Eneloop, 1900, 0.3), SimulatedCharger.CreateSettings(BatteryType.LiIon));
+
+        var act = client.Awaiting(x => x.StartAllAsync(expected));
+
+        var rejection = await act.Should().ThrowExactlyAsync<StartRejectedException>();
+        rejection.Which.Reason.Should().Be(StartRejectionReason.SettingsChanged);
+        rejection.Which.Slots.Should().Equal(2);
+        rejection.Which.Message.Should().Be("No slot was started: Slot 3 has other settings than expected.");
+        (await client.ReadLiveAsync(0)).Status.Should().Be(SlotStatus.Standby);
+    }
+
+    [Fact]
+    public async Task StartAllAsync_AllSlotsEmpty_SendsNothing()
+    {
+        await using var client = await Mc3000Client.ConnectAsync(new SimulatedCharger());
+
+        var act = client.Awaiting(x => x.StartAllAsync(TestData.NothingExpected));
+
+        var rejection = await act.Should().ThrowExactlyAsync<StartRejectedException>();
+        rejection.Which.Reason.Should().Be(StartRejectionReason.NoBattery);
+        rejection.Which.Slots.Should().Equal(0, 1, 2, 3);
+    }
+
+    [Fact]
+    public async Task StartAllAsync_OtherSlotsRunningOrEmpty_OnlyStartsIfOneIsReady()
+    {
+        var charger = SimulatedCharger.CreateDemo();
+        charger.Insert(1, null);
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+        var act = client.Awaiting(x => x.StartAllAsync(TestData.NothingExpected));
+
+        var rejection = await act.Should().ThrowExactlyAsync<StartRejectedException>();
+        charger.Insert(1, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        await act.Should().NotThrowAsync();
+        var slots = await ReadInParallelAsync(client, 4);
+
+        rejection.Which.Reason.Should().Be(StartRejectionReason.AlreadyRunning);
+        rejection.Which.Slots.Should().Equal(0, 2, 3);
+        slots.Select(data => data.Status.IsWorking).Should().Equal(true, true, true, true);
+    }
+
+    [Fact]
+    public async Task StartAllAsync_NothingExpected_StartsAllSlots()
+    {
+        await using var client = await Mc3000Client.ConnectAsync(SimulatedCharger.CreateDemo());
+        await client.StopAllAsync();
+
+        await client.StartAllAsync(TestData.NothingExpected);
+        var slots = await ReadInParallelAsync(client, 4);
+
+        slots.Select(data => data.Status.IsWorking).Should().Equal(true, true, true, true);
+    }
+
+    [Fact]
+    public async Task StartAllAsync_ExpectedSettings_StartsAllSlots()
+    {
+        await using var client = await Mc3000Client.ConnectAsync(SimulatedCharger.CreateDemo());
+        await client.StopAllAsync();
+        var expected = await ReadAllSettingsAsync(client);
+
+        await client.StartAllAsync(expected);
+        var slots = await ReadInParallelAsync(client, 4);
+
+        slots.Select(data => data.Status.IsWorking).Should().Equal(true, true, true, true);
+    }
+
+    [Fact]
+    public async Task StartAllAsync_SettingsOfEmptySlotReplaced_StartsOtherSlots()
+    {
+        var charger = SimulatedCharger.CreateDemo();
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+        await client.StopAllAsync();
+        var expected = await ReadAllSettingsAsync(client);
+        charger.Insert(2, null, SimulatedCharger.CreateSettings(BatteryType.LiIon));
+
+        await client.StartAllAsync(expected);
+        var slots = await ReadInParallelAsync(client, 4);
+
+        slots.Select(data => data.Status.IsWorking).Should().Equal(true, true, false, true);
+    }
+
+    [Fact]
+    public async Task StopAllAsync_NothingRunning_SendsNothing()
+    {
+        var charger = new SimulatedCharger();
+        charger.Insert(0, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        charger.SetError(1, SlotStatus.CheckVoltage);
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+
+        var act = client.Awaiting(x => x.StopAllAsync());
+
+        await act.Should().ThrowExactlyAsync<StopRejectedException>();
+        charger.IsSetupMenuOpen.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(9, true)]
+    [InlineData(10, false)]
+    public async Task StopAllAsync_SlotsNotRunningAfterStart_IsOnlySentForAWhile(int seconds, bool isSent)
+    {
+        var time = new FakeTimeProvider();
+        var charger = new SimulatedCharger();
+        charger.Insert(0, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        charger.IgnoresStartAndStop = true;
+        await using var client = await Mc3000Client.ConnectAsync(charger, new Mc3000ClientOptions { TimeProvider = time });
+        await client.StartAllAsync(TestData.NothingExpected);
+        charger.IgnoresStartAndStop = false;
+        time.Advance(TimeSpan.FromSeconds(seconds));
+
+        var exception = await Record.ExceptionAsync(() => client.StopAllAsync());
+
+        // The setup menu shows that the charger has received the request.
+        charger.IsSetupMenuOpen.Should().Be(isSent);
+        (exception is StopRejectedException).Should().Be(!isSent);
+    }
+
+    [Fact]
+    public async Task StopAllAsync_AgainAfterStartAndStop_SendsNothing()
+    {
+        var charger = new SimulatedCharger();
+        charger.Insert(0, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+        await client.StartAllAsync(TestData.NothingExpected);
+        await client.StopAllAsync();
+
+        var act = client.Awaiting(x => x.StopAllAsync());
+
+        await act.Should().ThrowExactlyAsync<StopRejectedException>();
+        charger.IsSetupMenuOpen.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task StartAllAsync_NotAcceptedInTime_SaysThatItIsUncertain()
+    {
+        var charger = new SimulatedCharger { StartsAndStopsToRefuse = 1 };
+        charger.Insert(0, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+
+        var act = client.Awaiting(x => x.StartAllAsync(TestData.NothingExpected));
+
+        await act.Should().ThrowExactlyAsync<StartNotConfirmedException>();
+    }
+
+    [Fact]
+    public async Task StopAllAsync_NotAcceptedInTime_CanBeTriedAgain()
+    {
+        var charger = SimulatedCharger.CreateDemo();
+        charger.StartsAndStopsToRefuse = 1;
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+
+        var act = client.Awaiting(x => x.StopAllAsync());
+
+        await act.Should().ThrowExactlyAsync<ChargerTimeoutException>();
+        await act.Should().NotThrowAsync();
+        (await client.ReadLiveAsync(0)).Status.Should().Be(SlotStatus.Standby);
+    }
+
+    [Fact]
+    public async Task StopAllAsync_OnlyLastSlotRunning_StopsIt()
+    {
+        var charger = SimulatedCharger.CreateDemo();
+        charger.Insert(0, null);
+        charger.Insert(1, null);
+        charger.Insert(2, null);
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+        var before = await client.ReadLiveAsync(3);
+
+        await client.StopAllAsync();
+        var after = await client.ReadLiveAsync(3);
+
+        before.Status.IsWorking.Should().BeTrue();
+        after.Status.Should().Be(SlotStatus.Standby);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StopAllAsync_MissingOrDamagedAnswer_StopsAnyway(bool isMissing)
+    {
+        var charger = SimulatedCharger.CreateDemo();
+        await using var client = await Mc3000Client.ConnectAsync(charger, Fast);
+
+        if (isMissing)
+        {
+            charger.DropNextResponses(1);
+        }
+        else
+        {
+            charger.CorruptNextResponse();
+        }
+
+        await client.StopAllAsync();
+        var slots = await ReadInParallelAsync(client, 4);
+
+        slots.Should().OnlyContain(data => data.Status == SlotStatus.Standby);
+        charger.IsSetupMenuOpen.Should().BeFalse();
     }
 
     [Fact]
@@ -199,11 +449,12 @@ public sealed class Mc3000ClientTests
     [Fact]
     public async Task UpdateSettingsAsync_WriteSettingsAccess_WritesButCannotStartOrStop()
     {
-        var charger = new SimulatedCharger(new SimulatedChargerOptions { Access = TransportAccess.WriteSettings });
+        var charger = SimulatedCharger.CreateDemo(new SimulatedChargerOptions { Access = TransportAccess.WriteSettings });
+        charger.Insert(0, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
         await using var client = await Mc3000Client.ConnectAsync(charger);
 
         var stored = await client.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 });
-        var start = client.Awaiting(x => x.StartAllAsync());
+        var start = client.Awaiting(x => x.StartAllAsync(TestData.NothingExpected));
         var stop = client.Awaiting(x => x.StopAllAsync());
 
         stored.Cycles.Should().Be(2);
@@ -452,6 +703,18 @@ public sealed class Mc3000ClientTests
         (await act.Should().ThrowExactlyAsync<SettingsRejectedException>())
             .Which.Reasons.Should().Equal("Slot 1 is running a program.");
         charger.WriteCount.Should().Be(0);
+    }
+
+    private static async Task<Dictionary<int, SlotSettings>> ReadAllSettingsAsync(Mc3000Client client)
+    {
+        var settings = new Dictionary<int, SlotSettings>();
+
+        for (var slot = 0; slot < Mc3000Client.SlotCount; slot++)
+        {
+            settings.Add(slot, (await client.ReadSettingsAsync(slot)).Settings);
+        }
+
+        return settings;
     }
 
     /// <summary>Sends all requests at once, for the four slots in turn.</summary>

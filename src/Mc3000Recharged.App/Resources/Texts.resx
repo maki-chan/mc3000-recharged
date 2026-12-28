@@ -270,8 +270,44 @@
   <data name="StartRejectedMessage" xml:space="preserve">
     <value>The settings are not allowed, or the app cannot check them: {0}.</value>
   </data>
+  <data name="StartChangedMessage" xml:space="preserve">
+    <value>The charger has other settings than those shown or written last: {0}. Check them before you start.</value>
+  </data>
   <data name="StartFailedMessage" xml:space="preserve">
     <value>The charger did not answer when its settings were checked. Try again.</value>
+  </data>
+  <data name="SlotErrorMessage" xml:space="preserve">
+    <value>There is still an error: {0}. The charger would only clear it and start nothing. Fix the cause. Then wait until the error is gone, or clear it on the charger.</value>
+  </data>
+  <data name="NotStoppedTitle" xml:space="preserve">
+    <value>Nothing was stopped.</value>
+  </data>
+  <data name="NothingRunning" xml:space="preserve">
+    <value>No slot is running. The charger would open its setup menu instead.</value>
+  </data>
+  <data name="AlreadyRunning" xml:space="preserve">
+    <value>Every slot with a battery is already running.</value>
+  </data>
+  <data name="NoBattery" xml:space="preserve">
+    <value>There is no battery in the charger.</value>
+  </data>
+  <data name="WaitingForCharger" xml:space="preserve">
+    <value>Waiting for the charger …</value>
+  </data>
+  <data name="WaitingHint" xml:space="preserve">
+    <value>It is not clear yet what the charger is doing. You can start when every slot has answered.</value>
+  </data>
+  <data name="StartUnconfirmedTitle" xml:space="preserve">
+    <value>The start is not confirmed.</value>
+  </data>
+  <data name="StartUnconfirmedMessage" xml:space="preserve">
+    <value>The charger does not report a running slot. Check its display before you try again.</value>
+  </data>
+  <data name="StopUnconfirmedTitle" xml:space="preserve">
+    <value>The stop is not confirmed.</value>
+  </data>
+  <data name="StopUnconfirmedMessage" xml:space="preserve">
+    <value>A slot is still running or does not answer. Stop it with the buttons on the charger.</value>
   </data>
   <data name="ShowSettings" xml:space="preserve">
     <value>Show settings</value>
@@ -475,7 +511,7 @@
     <value>Read-only for now</value>
   </data>
   <data name="ReadOnlyMessage" xml:space="preserve">
-    <value>The app cannot write to a real charger yet, because this has not been tested. Change the settings on the charger itself.</value>
+    <value>The app only reads from this charger, because writing has hardly been tested. Change the settings on the charger itself.</value>
   </data>
   <data name="WriteAfterConnecting" xml:space="preserve">
     <value>You can write as soon as the charger is connected again.</value>

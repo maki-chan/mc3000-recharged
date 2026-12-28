@@ -2,6 +2,7 @@ using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Editing;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Exceptions;
+using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Exceptions;
@@ -35,6 +36,9 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     /// <summary>Counts the attempts to read the settings, so that only the latest one has an effect.</summary>
     private int _loadCount;
+
+    /// <summary>True until the settings are shown that the user has asked for.</summary>
+    private bool _isLoadRequested;
 
     private bool _isLoading;
     private bool _isWriting;
@@ -144,8 +148,8 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     public bool CanDiscard => IsReady && (_draft.ChangeCount > 0 || HasInvalidValues);
 
-    /// <summary>True after the settings were written, if the app may also start this charger.</summary>
-    public bool IsStartOffered => IsWriteConfirmed && _monitor.CanControl;
+    /// <summary>True after the settings were written, if the app may also start this charger and no other slot is running.</summary>
+    public bool IsStartOffered => IsWriteConfirmed && _monitor.CanControl && !ProgramControl.IsRunning;
 
     /// <summary>True if there are buttons to write and to discard.</summary>
     public bool IsWriteOffered => CanEdit && !IsStartOffered;
@@ -158,11 +162,11 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     public Command WriteCommand { get; }
 
-    /// <summary>True after the settings were written and read back, until something is running or changed.</summary>
-    private bool IsWriteConfirmed => _isWritten && _draft.ChangeCount == 0 && !HasInvalidValues && !HasStarted;
-
-    /// <summary>If the app cannot start the slots itself, the others may be running all the time and do not matter.</summary>
-    private bool HasStarted => _monitor.CanControl ? ProgramControl.IsRunning : RunningSlots.Count > 0;
+    /// <summary>
+    /// True after the settings were written and read back, until they are changed or the slots are running. Other slots may be
+    /// running all the time and do not matter.
+    /// </summary>
+    private bool IsWriteConfirmed => _isWritten && _draft.ChangeCount == 0 && !HasInvalidValues && RunningSlots.Count == 0;
 
     private IReadOnlyList<int> Selection => FindSlots(slot => _slots[slot].IsSelected);
 
@@ -189,7 +193,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         _programs = [.. slots.Select(slot => slot.Program)];
         ProgramControl = programControl;
         CloseCommand = new Command(Close);
-        RetryCommand = new Command(LoadAsync);
+        RetryCommand = new Command(() => LoadAsync(isRequested: true));
         DiscardCommand = new Command(Discard);
         WriteCommand = new Command(WriteAsync);
         BatteryFields = [CreateChoice(SlotSetting.BatteryType), CreateNumber(SlotSetting.CapacityLimit)];
@@ -236,7 +240,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     private IReadOnlyList<int> FindSlots(Func<int, bool> condition) => [.. Enumerable.Range(0, _slots.Count).Where(condition)];
 
     /// <summary>Does not wait for the answers.</summary>
-    private void Load() => RetryCommand.Execute(null);
+    private void Load(bool isRequested) => LoadAsync(isRequested).EndAppOnError();
 
     private NumberField CreateNumber(SlotSetting setting) => new(setting, _draft, _localizer, CanEdit, OnFieldChanged);
 
@@ -335,7 +339,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
             IsMoreOpen = false;
         }
 
-        Load();
+        Load(isRequested: true);
     }
 
     private void OnStateChanged()
@@ -345,7 +349,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
         if (_monitor.State == ConnectionState.Connected && Selection.Count > 0)
         {
-            Load();
+            Load(isRequested: false);
         }
 
         Refresh();
@@ -365,13 +369,13 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         // Someone may have chosen another program at the charger. After writing, the settings are read anyway.
         if (_slots[slot].IsSelected && IsReady)
         {
-            Load();
+            Load(isRequested: false);
         }
     }
 
     private void OnProgramControlChanged()
     {
-        if (HasStarted)
+        if (RunningSlots.Count > 0)
         {
             _isWritten = false;
         }
@@ -428,9 +432,13 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     }
 
     /// <summary>Reads the settings of the selected slots. Changes that were not written yet are kept.</summary>
-    private async Task LoadAsync()
+    /// <param name="isRequested">
+    /// False if the app reads them by itself. The user may not notice the new values then, so the slots do not start with them.
+    /// </param>
+    private async Task LoadAsync(bool isRequested)
     {
         var count = ++_loadCount;
+        _isLoadRequested |= isRequested;
         _isLoading = true;
         Refresh();
         var settings = new Dictionary<int, SlotSettings>();
@@ -460,9 +468,26 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         if (!hasFailed)
         {
             _draft.Load(settings);
+            UpdateExpectations(settings);
         }
 
         Refresh();
+    }
+
+    /// <summary>Remembers which settings the user knows now, and withdraws the confirmation if the slots have other ones.</summary>
+    private void UpdateExpectations(Dictionary<int, SlotSettings> settings)
+    {
+        if (_isLoadRequested)
+        {
+            _isLoadRequested = false;
+
+            foreach (var (slot, current) in settings)
+            {
+                ProgramControl.Expect(slot, current);
+            }
+        }
+
+        _isWritten = _isWritten && settings.All(slot => ProgramControl.IsExpected(slot.Key, slot.Value));
     }
 
     private async Task WriteAsync()
@@ -488,10 +513,17 @@ internal sealed class SlotSettingsViewModel : ObservableObject
             try
             {
                 await _monitor.WriteSettingsAsync(slot, expected, wanted);
+                ProgramControl.Expect(slot, wanted);
             }
             catch (ChargerException exception)
             {
                 failedSlots.Add(slot);
+
+                // If they were stored after all, the slot may start. Otherwise, the user has to look at the settings first.
+                if (exception is SettingsNotVerifiedException)
+                {
+                    ProgramControl.Expect(slot, wanted);
+                }
 
                 if (exception is SettingsNotVerifiedException { Wanted: { } sent, Stored: { } stored })
                 {
@@ -517,7 +549,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
             _deviations = deviations;
         }
 
-        await LoadAsync();
+        await LoadAsync(isRequested: false);
 
         if (reason is null)
         {

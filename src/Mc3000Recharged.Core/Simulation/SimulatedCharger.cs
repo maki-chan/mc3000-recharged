@@ -1,5 +1,6 @@
 using System.Text;
 using Mc3000Recharged.Core.Enums;
+using Mc3000Recharged.Core.Exceptions;
 using Mc3000Recharged.Core.Extensions;
 using Mc3000Recharged.Core.Protocol;
 using Mc3000Recharged.Core.Protocol.Layouts;
@@ -53,6 +54,15 @@ public sealed class SimulatedCharger : ChargerTransport
 
     /// <summary>If set, write requests are acknowledged but not stored.</summary>
     internal bool IgnoresWrites { get; set; }
+
+    /// <summary>If set, requests to start and stop have no effect.</summary>
+    internal bool IgnoresStartAndStop { get; set; }
+
+    /// <summary>How many of the next requests to start and stop are not accepted in time. They have no effect.</summary>
+    internal int StartsAndStopsToRefuse { get; set; }
+
+    /// <summary>How many requests go unanswered after each start and stop. The real charger hardly answers after a start.</summary>
+    internal int UnansweredAfterStartAndStop { get; set; }
 
     /// <summary>True after a request to stop although no slot was running. The real charger opens its setup menu then.</summary>
     internal bool IsSetupMenuOpen { get; private set; }
@@ -240,6 +250,14 @@ public sealed class SimulatedCharger : ChargerTransport
         lock (_sync)
         {
             CatchUp();
+
+            if (StartsAndStopsToRefuse > 0 && (ChargerCommand)frame.Span[RequestLayout.Command] is ChargerCommand.StartAll or ChargerCommand.StopAll)
+            {
+                StartsAndStopsToRefuse--;
+
+                throw new ChargerTimeoutException("The charger did not accept the request in time.");
+            }
+
             var response = Handle(frame.Span);
 
             if (response is null)
@@ -362,6 +380,8 @@ public sealed class SimulatedCharger : ChargerTransport
     {
         switch ((ChargerCommand)request[RequestLayout.Command])
         {
+            case ChargerCommand.StartAll or ChargerCommand.StopAll when IgnoresStartAndStop:
+                return null;
             case ChargerCommand.ReadLive when request[RequestLayout.Slot] < Frame.SlotCount:
                 return CreateLive(_slots[request[RequestLayout.Slot]]);
             case ChargerCommand.ReadSettings when request[RequestLayout.Slot] < Frame.SlotCount:
@@ -372,11 +392,13 @@ public sealed class SimulatedCharger : ChargerTransport
                 return Write(_slots[request[RequestLayout.Slot]], request);
             case ChargerCommand.StartAll:
                 StartOrClearErrors();
+                _responsesToDrop += UnansweredAfterStartAndStop;
 
                 return null;
             case ChargerCommand.StopAll:
                 IsSetupMenuOpen |= !_slots.Any(slot => slot.Status.IsWorking);
                 Array.ForEach(_slots, slot => slot.Stop());
+                _responsesToDrop += UnansweredAfterStartAndStop;
 
                 return null;
             default:

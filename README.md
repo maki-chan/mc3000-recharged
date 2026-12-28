@@ -109,6 +109,12 @@ both during a firmware update.
   library. Requests with values outside the limits never reach the USB connection.
 - Before all slots are started, the settings of all four slots are read and checked. If one of them is outside the
   limits or cannot be checked, as with NiZn and RAM batteries, nothing is started. This also applies to empty slots.
+- Nothing is started either if a slot with a battery has other settings than those that were last shown or written. The
+  application only knows this for slots whose settings it has shown or written since it was started.
+- Nothing is started if every slot is empty or already running. It is enough if one slot with a battery is not running.
+- Nothing is started while a slot reports an error, because the charger would only clear the error.
+- The command to stop is not sent if no slot is running, because the charger would open its setup menu. In case of doubt,
+  the command is sent anyway: if a slot does not answer, and during the first 10 seconds after a start.
 - If the charger reports a trickle time other than Off, End, or Rest, it is shown as unknown and not written back.
 - Settings are not written while a slot is running, with firmware older than 1.12, or for NiZn and RAM batteries.
 

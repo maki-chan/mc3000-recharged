@@ -324,7 +324,8 @@ public sealed class SlotSettingsTests
             FindTexts(sidebar).Should().Contain(["Slot 1", "1.00 A", "Read-only for now"]).And.NotContain("Write to slot 1");
             editors.Should().BeEmpty();
             buttons.Should().HaveCount(2).And.OnlyContain(button => !button.IsEffectivelyEnabled);
-            monitor.ProgramControl.Explanation.Should().Contain("cannot start or stop a real charger yet");
+            monitor.ProgramControl.StartExplanation.Should().Contain("cannot start or stop a real charger yet");
+            monitor.ProgramControl.StopExplanation.Should().Be(monitor.ProgramControl.StartExplanation);
             connector.Charger.WriteCount.Should().Be(0);
             monitor.Slots[0].IsRunning.Should().BeTrue();
         });
@@ -360,6 +361,196 @@ public sealed class SlotSettingsTests
             monitor.ProgramControl.CanStop.Should().BeFalse();
             monitor.Slots[0].IsRunning.Should().BeTrue();
             monitor.Slots[1].IsRunning.Should().BeFalse();
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task StartAllAndStopAll_NoAnswersForAWhile_OnlyStoppingStaysPossible(bool isStart)
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+
+            if (isStart)
+            {
+                await StopAsync(session);
+            }
+
+            connector.Charger.UnansweredAfterStartAndStop = 4;
+
+            (isStart ? control.StartAllCommand : control.StopAllCommand).Execute(null);
+            await TestApp.WaitUntilAsync(() => session.MainViewModel.Monitor.Slots.Any(slot => slot.HasError));
+            var canStart = control.CanStart;
+            var canStop = control.CanStop;
+            var explanation = control.StartExplanation;
+            var warning = session.MainViewModel.WarningText;
+            await TestApp.WaitUntilAsync(() => !control.IsWaiting);
+
+            canStart.Should().BeFalse();
+            canStop.Should().BeTrue();
+            explanation.Should().StartWith("It is not clear yet");
+            warning.Should().Be("Waiting for the charger …");
+            control.IsRunning.Should().Be(isStart);
+            control.HasStartFailed.Should().BeFalse();
+            control.IsStartUnconfirmed.Should().BeFalse();
+            control.IsStopUnconfirmed.Should().BeFalse();
+        });
+    }
+
+    [Fact]
+    public Task StopAll_DirectlyAfterStart_StopsAllSlots()
+    {
+        return RunAsync(new TestConnector(), async (session, _) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            control.DoubleClickTime = TimeSpan.Zero;
+            await StopAsync(session);
+
+            // The slots are still being checked when the user changes their mind.
+            control.StartAllCommand.Execute(null);
+            control.StopAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.CanStart);
+
+            control.IsRunning.Should().BeFalse();
+            control.CanStop.Should().BeFalse();
+            control.IsStopUnconfirmed.Should().BeFalse();
+        });
+    }
+
+    [Fact]
+    public Task StopAll_DoubleClickWithoutAnswers_SendsOnlyOneRequest()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            control.DoubleClickTime = TimeSpan.FromMinutes(1);
+            connector.Charger.UnansweredAfterStartAndStop = 4;
+
+            control.StopAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => session.MainViewModel.Monitor.Slots.Any(slot => slot.HasError));
+            control.StopAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.CanStart);
+
+            connector.Charger.IsSetupMenuOpen.Should().BeFalse();
+        });
+    }
+
+    [Fact]
+    public Task StopAll_NotAcceptedInTime_IsReportedAndCanBeTriedAgain()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            control.DoubleClickTime = TimeSpan.Zero;
+            connector.Charger.StartsAndStopsToRefuse = 1;
+
+            control.StopAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.IsStopUnconfirmed);
+            var texts = FindTexts(window);
+            var canStop = control.CanStop;
+            await StopAsync(session);
+
+            texts.Should().Contain("The stop is not confirmed.");
+            canStop.Should().BeTrue();
+            control.IsStopUnconfirmed.Should().BeFalse();
+        });
+    }
+
+    [Fact]
+    public Task StopAll_NotAcceptedDuringStart_StaysPossibleAlthoughNoSlotIsRunning()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            var control = monitor.ProgramControl;
+            control.DoubleClickTime = TimeSpan.Zero;
+            await StopAsync(session);
+
+            // Neither is accepted, and all slots keep reporting that they are not running.
+            connector.Charger.StartsAndStopsToRefuse = 2;
+            control.StartAllCommand.Execute(null);
+            control.StopAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.IsStopUnconfirmed);
+            var readingCount = 0;
+            session.Monitor.ReadingReceived += (_, _) => readingCount++;
+            await TestApp.WaitUntilAsync(() => readingCount >= 8);
+            var canStop = control.CanStop;
+            var canStart = control.CanStart;
+            control.StopAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.CanStart);
+
+            canStop.Should().BeTrue();
+            canStart.Should().BeFalse();
+            control.HasStartFailed.Should().BeFalse();
+            control.IsStopUnconfirmed.Should().BeFalse();
+
+            // Nothing was running, so this shows that the last request was sent.
+            connector.Charger.IsSetupMenuOpen.Should().BeTrue();
+        });
+    }
+
+    [Fact]
+    public Task StartAndStop_ConnectedAgain_OnlyStoppingIsPossibleUntilEverySlotHasAnswered()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            var states = new List<(bool CanStop, bool IsWaiting)>();
+            connector.Unplug();
+            await TestApp.WaitUntilAsync(() => session.Monitor.State == ConnectionState.Lost);
+            var whileLost = (control.CanStart, control.CanStop);
+            session.Monitor.ReadingReceived += (_, _) => states.Add((control.CanStop, control.IsWaiting));
+
+            connector.IsPluggedIn = true;
+            await TestApp.WaitUntilAsync(() => states.Count >= 4);
+
+            whileLost.Should().Be((false, false));
+            states.Take(4).Should().Equal((true, true), (true, true), (true, true), (true, false));
+        });
+    }
+
+    [Fact]
+    public Task StartAllAndStopAll_WithoutEffect_AreReportedUntilTheyWork()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            control.ConfirmationTime = TimeSpan.FromMilliseconds(500);
+            control.DoubleClickTime = TimeSpan.Zero;
+            connector.Charger.IgnoresStartAndStop = true;
+
+            control.StopAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.IsStopUnconfirmed);
+            var textsAfterStop = FindTexts(window);
+            connector.Charger.IgnoresStartAndStop = false;
+            await StopAsync(session);
+            var isStopUnconfirmed = control.IsStopUnconfirmed;
+            connector.Charger.IgnoresStartAndStop = true;
+            control.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.IsStartUnconfirmed);
+            var textsAfterStart = FindTexts(window);
+            connector.Charger.IgnoresStartAndStop = false;
+            control.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.IsRunning);
+
+            textsAfterStop.Should().Contain("The stop is not confirmed.");
+            isStopUnconfirmed.Should().BeFalse();
+            textsAfterStart.Should().Contain("The start is not confirmed.");
+            control.IsStartUnconfirmed.Should().BeFalse();
         });
     }
 
@@ -417,13 +608,234 @@ public sealed class SlotSettingsTests
             monitor.ProgramControl.StartAllCommand.Execute(null);
             await TestApp.WaitUntilAsync(() => monitor.ProgramControl.RejectedSlots.Count > 0);
             var texts = FindTexts(window);
-            session.MainViewModel.Notices.Single(notice => notice.ActionText is not null).ActionCommand?.Execute(null);
+            ShowRejectedSlots(session);
             await WaitUntilReadyAsync(session);
 
             texts.Should().Contain("Nothing was started.");
             monitor.Slots.Select(slot => slot.IsSelected).Should().Equal(false, true, false, false);
             monitor.SlotSettings.FooterTitle.Should().Be("Battery type not supported yet");
             monitor.Slots.Should().OnlyContain(slot => !slot.IsRunning);
+        });
+    }
+
+    [Fact]
+    public Task StartAll_SettingsReplacedAtChargerAfterWriting_StartsOnlyAfterTheyWereShown()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            await StopAsync(session);
+            await SelectAsync(session, 2);
+            Find(monitor.SlotSettings, "Charge current").Text = "0.8";
+            await WriteAsync(session);
+            var wasStartOffered = monitor.SlotSettings.IsStartOffered;
+
+            // The sidebar notices the other battery type and shows the new settings by itself.
+            connector.Charger.Insert(2, CreateBattery(), SimulatedCharger.CreateSettings(BatteryType.LiIon));
+            await TestApp.WaitUntilAsync(() => Find(monitor.SlotSettings, "Charge current").Text == "1.00");
+            var isStartOffered = monitor.SlotSettings.IsStartOffered;
+            monitor.ProgramControl.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.Rejection is not null);
+            var texts = FindTexts(window);
+            var running = monitor.Slots.Count(slot => slot.IsRunning);
+            ShowRejectedSlots(session);
+            await WaitUntilReadyAsync(session);
+            var rejection = monitor.ProgramControl.Rejection;
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.CanStart);
+            monitor.ProgramControl.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.IsRunning));
+
+            wasStartOffered.Should().BeTrue();
+            isStartOffered.Should().BeFalse();
+            texts.Should().Contain(
+                ["Nothing was started.", "The charger has other settings than those shown or written last: Slot 3. Check them before you start."]);
+            running.Should().Be(0);
+            rejection.Should().BeNull();
+        });
+    }
+
+    [Fact]
+    public Task StartAll_SettingsReplacedWithoutConnection_StartsNothing()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            await SelectAsync(session, 0);
+            connector.Unplug();
+            await TestApp.WaitUntilAsync(() => session.Monitor.State == ConnectionState.Lost);
+            connector.IsPluggedIn = true;
+            await TestApp.WaitUntilAsync(() => session.Monitor.State == ConnectionState.Connected);
+            connector.Charger.Insert(0, CreateBattery(), SimulatedCharger.CreateSettings(BatteryType.LiFe));
+            await StopAsync(session);
+
+            monitor.ProgramControl.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.Rejection is not null);
+
+            (monitor.ProgramControl.Rejection?.Reason).Should().Be(StartRejectionReason.SettingsChanged);
+            monitor.ProgramControl.RejectedSlots.Should().Equal(0);
+        });
+    }
+
+    [Fact]
+    public Task StartAll_SettingsNeverShown_StartsAllSlots()
+    {
+        return RunAsync(new TestConnector(), async (session, _) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            await StopAsync(session);
+
+            var canStart = monitor.ProgramControl.CanStart;
+            monitor.ProgramControl.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.IsRunning));
+
+            canStart.Should().BeTrue();
+            monitor.ProgramControl.Rejection.Should().BeNull();
+        });
+    }
+
+    [Fact]
+    public Task StartAll_NoSlotReady_IsNotOffered()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+
+            var whileRunning = (control.CanStart, control.StartExplanation);
+            connector.Charger.Insert(1, CreateBattery());
+            await TestApp.WaitUntilAsync(() => control.CanStart);
+            var whileOneIsReady = (control.CanStop, control.StartExplanation);
+            Enumerable.Range(0, 4).ToList().ForEach(slot => connector.Charger.Insert(slot, null));
+            await TestApp.WaitUntilAsync(() => !control.CanStart && !control.IsRunning);
+
+            whileRunning.Should().Be((false, "Every slot with a battery is already running."));
+            whileOneIsReady.Should().Be((true, null));
+            control.StartExplanation.Should().Be("There is no battery in the charger.");
+        });
+    }
+
+    [Fact]
+    public Task StartAll_BatteriesRemovedInTheMeantime_IsReportedUntilOneIsInserted()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            await StopAsync(session);
+
+            // Nothing is read in between, because the test does not wait.
+            Enumerable.Range(0, 4).ToList().ForEach(slot => connector.Charger.Insert(slot, null));
+            control.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.Rejection is not null && !control.IsWaiting);
+            var texts = FindTexts(window);
+            connector.Charger.Insert(1, CreateBattery());
+            await TestApp.WaitUntilAsync(() => control.CanStart);
+
+            texts.Should().Contain(["Nothing was started.", "There is no battery in the charger."]).And.NotContain("Show settings");
+            control.Rejection.Should().BeNull();
+        });
+    }
+
+    [Fact]
+    public Task StartAll_SlotWithError_IsNotOfferedUntilErrorIsCleared()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            await StopAsync(session);
+
+            connector.Charger.SetError(1, SlotStatus.CheckVoltage);
+            await TestApp.WaitUntilAsync(() => !control.CanStart);
+            var explanation = control.StartExplanation;
+            connector.Charger.ClearError(1);
+            await TestApp.WaitUntilAsync(() => control.CanStart);
+
+            explanation.Should().StartWith("There is still an error: Slot 2.");
+            control.StartExplanation.Should().BeNull();
+        });
+    }
+
+    [Fact]
+    public Task StartAll_ErrorNotKnownToTheAppYet_IsReportedUntilItIsCleared()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            await StopAsync(session);
+
+            // Nothing is read in between, because the test does not wait.
+            connector.Charger.SetError(1, SlotStatus.CheckVoltage);
+            monitor.ProgramControl.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.Rejection is not null);
+            var texts = FindTexts(window);
+            connector.Charger.ClearError(1);
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.Rejection is null);
+
+            texts.Should().Contain("Nothing was started.").And.NotContain("Show settings");
+            monitor.Slots.Should().OnlyContain(slot => !slot.IsRunning);
+        });
+    }
+
+    [Fact]
+    public Task StopAll_NothingRunning_IsNotOffered()
+    {
+        return RunAsync(new TestConnector(), async (session, _) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            var whileRunning = control.CanStop;
+
+            await StopAsync(session);
+
+            whileRunning.Should().BeTrue();
+            control.CanStop.Should().BeFalse();
+            control.StopExplanation.Should().StartWith("No slot is running.");
+        });
+    }
+
+    [Fact]
+    public Task StopAll_FinishedInTheMeantime_SendsNothingAndSaysSo()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+
+            // Nothing is read in between, because the test does not wait.
+            Enumerable.Range(0, 4).ToList().ForEach(slot => connector.Charger.Insert(slot, CreateBattery()));
+            control.StopAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.IsStopRejected);
+            var texts = FindTexts(window);
+
+            texts.Should().Contain("Nothing was stopped.");
+            connector.Charger.IsSetupMenuOpen.Should().BeFalse();
+        });
+    }
+
+    [Fact]
+    public Task StopAll_ClickedTwice_SendsOneRequestAndReportsNothing()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+
+            control.StopAllCommand.Execute(null);
+            await StopAsync(session);
+
+            control.IsStopRejected.Should().BeFalse();
+            connector.Charger.IsSetupMenuOpen.Should().BeFalse();
         });
     }
 
@@ -440,11 +852,14 @@ public sealed class SlotSettingsTests
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             await StopAsync(session);
-            connector.Charger.Insert(1, null, SimulatedCharger.CreateSettings(BatteryType.Ram));
+            await SelectAsync(session, 0, 1, 2, 3);
+
+            // This leads to the longest notice.
+            Enumerable.Range(0, 4).ToList().ForEach(
+                slot => connector.Charger.Insert(slot, CreateBattery(), SimulatedCharger.CreateSettings(BatteryType.LiHv)));
             session.MainViewModel.Monitor.ProgramControl.StartAllCommand.Execute(null);
             await TestApp.WaitUntilAsync(() => session.MainViewModel.Notices.Any(notice => notice.IsVisible));
 
-            await SelectAsync(session, 0, 1, 2, 3);
             Dispatcher.UIThread.RunJobs();
             var cards = window.GetVisualDescendants().OfType<SlotCard>().ToArray();
             var scrollViewer = window.GetVisualDescendants().OfType<ScrollViewer>().Single(viewer => viewer.IsVisualAncestorOf(cards[0]));
@@ -495,6 +910,7 @@ public sealed class SlotSettingsTests
             try
             {
                 await TestApp.WaitUntilAsync(() => session.MainViewModel.Monitor.Slots.All(slot => slot.HasResistance));
+                await TestApp.WaitUntilAsync(() => !session.MainViewModel.Monitor.ProgramControl.IsWaiting);
                 await test(session, window);
             }
             finally
@@ -524,7 +940,7 @@ public sealed class SlotSettingsTests
         var monitor = session.MainViewModel.Monitor;
         monitor.ProgramControl.StopAllCommand.Execute(null);
 
-        return TestApp.WaitUntilAsync(() => !monitor.ProgramControl.IsRunning);
+        return TestApp.WaitUntilAsync(() => monitor.ProgramControl is { IsRunning: false, IsWaiting: false });
     }
 
     private static Task WriteAsync(AppSession session)
@@ -532,6 +948,14 @@ public sealed class SlotSettingsTests
         session.MainViewModel.Monitor.SlotSettings.WriteCommand.Execute(null);
 
         return WaitUntilReadyAsync(session);
+    }
+
+    private static SimulatedBattery CreateBattery() => new(BatteryType.Eneloop, 2000, 0.5);
+
+    /// <summary>Clicks on the button in the notice that the slots were not started.</summary>
+    private static void ShowRejectedSlots(AppSession session)
+    {
+        session.MainViewModel.Notices.Single(notice => notice.ActionText is not null && notice.IsVisible).ActionCommand?.Execute(null);
     }
 
     private static async Task<SlotSettings[]> ReadAsync(AppSession session, params int[] slots)

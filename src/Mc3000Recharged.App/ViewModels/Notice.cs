@@ -27,8 +27,8 @@ internal sealed class Notice(NoticeKind kind, Func<string> title, Func<string> m
 
     public Command? ActionCommand { get; init; }
 
-    /// <summary>Returns the text of the button in the current language.</summary>
-    internal Func<string>? GetActionText { get; init; }
+    /// <summary>Returns the text of the button in the current language, or null if there is none at the moment.</summary>
+    internal Func<string?>? GetActionText { get; init; }
 
     #endregion
 

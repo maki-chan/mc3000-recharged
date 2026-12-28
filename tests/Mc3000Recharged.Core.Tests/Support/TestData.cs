@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Protocol;
 
@@ -30,6 +31,9 @@ internal static class TestData
         CutTimeMinutes = 180,
         RestartVoltageMv = 4150,
     };
+
+    /// <summary>For tests that start the slots with whatever settings they have.</summary>
+    internal static readonly IReadOnlyDictionary<int, SlotSettings> NothingExpected = ReadOnlyDictionary<int, SlotSettings>.Empty;
 
     #endregion
 }

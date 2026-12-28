@@ -70,6 +70,26 @@ public sealed class PacketParserTests
         areOn.Should().Equal(expected);
     }
 
+    [Theory]
+    [InlineData(SlotStatus.Standby, 0x00, true)]
+    [InlineData(SlotStatus.Standby, 0x01, false)]
+    [InlineData(SlotStatus.Standby, 0x10, false)]
+    [InlineData(SlotStatus.Charge, 0x00, false)]
+    [InlineData(SlotStatus.Finished, 0x00, false)]
+    [InlineData(SlotStatus.CheckVoltage, 0x00, false)]
+    public void ParseLive_LedOff_OnlyMeansEmptyInStandby(SlotStatus status, byte leds, bool expected)
+    {
+        var frame = CreateLive();
+        frame[1] = 0;
+        frame[5] = (byte)status;
+        frame[27] = leds;
+        frame[63] = frame.AsSpan(0, 63).SumModulo256();
+
+        var data = PacketParser.ParseLive(frame);
+
+        data.IsSlotEmpty.Should().Be(expected);
+    }
+
     [Fact]
     public void ParseLive_WrongChecksum_ThrowsProtocolException()
     {

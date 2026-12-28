@@ -49,5 +49,11 @@ public sealed record LiveData
     /// </summary>
     public bool IsLedOn { get; internal init; }
 
+    /// <summary>
+    /// True if there is no battery in the slot. The LEDs only show this in standby, so a slot with any other status never counts as
+    /// empty.
+    /// </summary>
+    public bool IsSlotEmpty => Status == SlotStatus.Standby && !IsLedOn;
+
     #endregion
 }

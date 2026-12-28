@@ -270,8 +270,44 @@
   <data name="StartRejectedMessage" xml:space="preserve">
     <value>Die Einstellungen sind nicht erlaubt oder die App kann sie nicht prüfen: {0}.</value>
   </data>
+  <data name="StartChangedMessage" xml:space="preserve">
+    <value>Das Ladegerät hat andere Einstellungen als zuletzt angezeigt oder geschrieben: {0}. Prüfe sie vor dem Start.</value>
+  </data>
   <data name="StartFailedMessage" xml:space="preserve">
     <value>Das Ladegerät hat bei der Prüfung seiner Einstellungen nicht geantwortet. Versuche es noch einmal.</value>
+  </data>
+  <data name="SlotErrorMessage" xml:space="preserve">
+    <value>Es steht noch ein Fehler an: {0}. Das Ladegerät würde nur den Fehler löschen und nichts starten. Behebe die Ursache. Warte dann, bis der Fehler verschwindet, oder lösche ihn am Ladegerät.</value>
+  </data>
+  <data name="NotStoppedTitle" xml:space="preserve">
+    <value>Es wurde nichts gestoppt.</value>
+  </data>
+  <data name="NothingRunning" xml:space="preserve">
+    <value>Kein Slot läuft. Das Ladegerät würde stattdessen sein Setup-Menü öffnen.</value>
+  </data>
+  <data name="AlreadyRunning" xml:space="preserve">
+    <value>Alle Slots mit Akku laufen bereits.</value>
+  </data>
+  <data name="NoBattery" xml:space="preserve">
+    <value>Es ist kein Akku eingelegt.</value>
+  </data>
+  <data name="WaitingForCharger" xml:space="preserve">
+    <value>Warte auf das Ladegerät …</value>
+  </data>
+  <data name="WaitingHint" xml:space="preserve">
+    <value>Es ist noch nicht klar, was das Ladegerät gerade macht. Du kannst starten, sobald jeder Slot geantwortet hat.</value>
+  </data>
+  <data name="StartUnconfirmedTitle" xml:space="preserve">
+    <value>Der Start ist nicht bestätigt.</value>
+  </data>
+  <data name="StartUnconfirmedMessage" xml:space="preserve">
+    <value>Das Ladegerät meldet keinen laufenden Slot. Prüfe sein Display, bevor du es noch einmal versuchst.</value>
+  </data>
+  <data name="StopUnconfirmedTitle" xml:space="preserve">
+    <value>Der Stopp ist nicht bestätigt.</value>
+  </data>
+  <data name="StopUnconfirmedMessage" xml:space="preserve">
+    <value>Ein Slot läuft noch oder antwortet nicht. Stoppe ihn mit den Tasten am Ladegerät.</value>
   </data>
   <data name="ShowSettings" xml:space="preserve">
     <value>Einstellungen anzeigen</value>
@@ -475,7 +511,7 @@
     <value>Vorerst nur lesen</value>
   </data>
   <data name="ReadOnlyMessage" xml:space="preserve">
-    <value>Die App kann noch nicht in ein echtes Ladegerät schreiben, weil das nicht getestet ist. Ändere die Einstellungen direkt am Ladegerät.</value>
+    <value>Die App liest dieses Ladegerät nur aus, weil das Schreiben kaum getestet ist. Ändere die Einstellungen direkt am Ladegerät.</value>
   </data>
   <data name="WriteAfterConnecting" xml:space="preserve">
     <value>Schreiben geht wieder, sobald das Ladegerät verbunden ist.</value>

@@ -99,18 +99,20 @@
                     Content="{Binding WriteText}"
                     IsEnabled="{Binding CanWrite}" />
           </Grid>
-          <Button Name="StartButton"
-                  HorizontalAlignment="Stretch"
-                  HorizontalContentAlignment="Center"
-                  Classes="start filled"
-                  Command="{Binding ProgramControl.StartAllCommand}"
-                  IsEnabled="{Binding ProgramControl.CanStart}"
-                  IsVisible="{Binding IsStartOffered}">
-            <StackPanel Orientation="Horizontal" Spacing="7">
-              <c:Icon VerticalAlignment="Center" Data="{StaticResource PlayIcon}" />
-              <TextBlock Text="{DynamicResource Text.StartAll}" />
-            </StackPanel>
-          </Button>
+          <Panel Background="Transparent" IsVisible="{Binding IsStartOffered}" ToolTip.Tip="{Binding ProgramControl.StartExplanation}">
+            <Button Name="StartButton"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Classes="start filled"
+                    Command="{Binding ProgramControl.StartAllCommand}"
+                    IsEnabled="{Binding ProgramControl.CanStart}"
+                    AutomationProperties.HelpText="{Binding ProgramControl.StartExplanation}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource PlayIcon}" />
+                <TextBlock Text="{DynamicResource Text.StartAll}" />
+              </StackPanel>
+            </Button>
+          </Panel>
         </StackPanel>
       </Border>
 

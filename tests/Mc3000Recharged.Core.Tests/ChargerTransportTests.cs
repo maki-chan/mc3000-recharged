@@ -30,7 +30,7 @@ public sealed class ChargerTransportTests
         await using var client = await Mc3000Client.ConnectAsync(charger);
         charger.Disconnect();
 
-        var start = client.Awaiting(x => x.StartAllAsync());
+        var start = client.Awaiting(x => x.StartAllAsync(TestData.NothingExpected));
         var stop = client.Awaiting(x => x.StopAllAsync());
 
         // These commands have no answer, so only sending can reveal that they never reached the charger.

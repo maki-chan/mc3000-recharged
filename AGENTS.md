@@ -11,7 +11,7 @@ Keep this file up to date. If a change adds a project, a command or a rule, or m
 Wrong charging values can damage batteries and cause fires. These rules have no exceptions:
 
 - Never send, add or prepare commands that write firmware (`0x88`). Firmware updates are out of scope.
-- Never bypass, weaken or remove the checks before sending: `CommandGuard`, `SettingsValidator`, `BatteryLimits` and the write sequence in `Mc3000Client`. Everything that is sent goes through `Mc3000Client`.
+- Never bypass, weaken or remove the checks before sending: `CommandGuard`, `SettingsValidator`, `BatteryLimits`, and the write sequence and the checks before starting and stopping in `Mc3000Client`. Everything that is sent goes through `Mc3000Client`.
 - Never raise a limit or allow a new value without a source for it and tests for both sides of the limit. If the source is missing, ask.
 - Use the simulated charger. Do not connect to a real charger unless the person you work for has asked for it. Even then, only read (`0x55`, `0x5A`, `0x5F`). Writing settings, starting and stopping each need their explicit approval first.
 - Do not claim that something works on a real charger if only the simulator was used.
@@ -46,6 +46,7 @@ Inside `App`:
 - `AppSession` creates and connects all parts. There is no package for dependency injection or MVVM.
 - `Connection` connects to the charger and reads it in the background. `ChargerMonitor` is the only class that uses the charger, also for writing, starting and stopping. It keeps trying to connect while there is no charger or after the connection was lost.
 - `IChargerConnector.Access` decides what a connection may change, and `CommandGuard` in the library enforces it. A real charger is read-only, unless the app was started with `--allow-writing`. Then, settings can be written, but starting and stopping stays refused. Never change that without the explicit approval of the person you work for.
+- The charger does not answer requests to start and stop. `ProgramControlViewModel` watches the slots for the effect, and does not allow starting until the state is clear. Stopping must stay possible in case of doubt. Never repeat these requests automatically, because a second stop opens the setup menu of the charger.
 - `Editing` holds the changes to the settings of the selected slots until they are written. Settings that differ between the slots are "mixed" and are only written if the user has set a new value.
 - `Settings` stores the settings of the app in a JSON file in the user's folder for application data.
 - `Localization` and `Resources` hold the texts, `Charts` the history and the small curves.

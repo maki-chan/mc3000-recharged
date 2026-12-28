@@ -26,6 +26,9 @@ public sealed class Mc3000Client : IAsyncDisposable
     private readonly SemaphoreSlim _lock = new(1, 1);
     private SystemInfo? _deviceInfo;
 
+    /// <summary>When the last command to start was sent. Null if a command to stop was sent afterwards.</summary>
+    private long? _startSentAt;
+
     #endregion
 
     #region Events
@@ -36,6 +39,12 @@ public sealed class Mc3000Client : IAsyncDisposable
     #endregion
 
     #region Properties
+
+    /// <summary>
+    /// How long the slots may take to report that they have started or stopped. A real charger hardly answered for 6 seconds when
+    /// a program was started, and then every slot needs time to answer.
+    /// </summary>
+    public static TimeSpan ConfirmationTime { get; } = TimeSpan.FromSeconds(10);
 
     public bool IsConnected => _transport.IsConnected;
 
@@ -104,26 +113,44 @@ public sealed class Mc3000Client : IAsyncDisposable
     }
 
     /// <summary>
-    /// Reads the settings of all slots and starts their programs if all of them are allowed. The charger does not check
-    /// the voltages itself, and its settings can also be changed without this library. No answer to this command is
-    /// documented, so use the live data to see whether the slots have started.
+    /// Checks all slots and starts their programs if there is no problem with any of them. The charger does not check the
+    /// voltages itself, and its settings can also be changed without this library: opening its program menu can replace
+    /// settings that were written by USB. The charger does not answer this command, and hardly any other request for about 6
+    /// seconds afterwards. Use the live data to see whether the slots have started. The command is never repeated.
     /// </summary>
+    /// <param name="expected">
+    /// The settings that the user has last seen or written, by zero-based slot index. A slot with a battery only starts with
+    /// exactly these settings. If a slot is missing here, its settings are only compared with the limits.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the checks. Nothing is started then.</param>
     /// <exception cref="StartRejectedException">
-    /// Nothing was started, because a slot has settings that <see cref="SettingsValidator"/> does not allow. This includes
-    /// battery types that cannot be written yet, because their settings cannot be checked reliably.
+    /// Nothing was started, because no slot with a battery is ready, or because a slot reports an error, has settings that
+    /// <see cref="SettingsValidator"/> does not allow, or has other settings than expected. Battery types that cannot be written
+    /// yet are never allowed, because their settings cannot be checked reliably.
     /// </exception>
-    public Task StartAllAsync(CancellationToken cancellationToken = default)
+    /// <exception cref="StartNotConfirmedException">The charger did not accept the command in time. The slots may start nevertheless.</exception>
+    public Task StartAllAsync(IReadOnlyDictionary<int, SlotSettings> expected, CancellationToken cancellationToken = default)
     {
-        return LockedAsync(() => StartAllCoreAsync(cancellationToken), cancellationToken);
+        ArgumentNullException.ThrowIfNull(expected);
+
+        // The caller may change its own collection while the slots are being checked.
+        var copy = new Dictionary<int, SlotSettings>(expected);
+
+        return LockedAsync(() => StartAllCoreAsync(copy, cancellationToken), cancellationToken);
     }
 
     /// <summary>
-    /// Stops the programs of all slots. No answer to this command is documented, so use the live data to see
-    /// whether the slots have stopped.
+    /// Stops the programs of all slots. If a slot does not answer, it may be running, so the command is sent anyway. The
+    /// charger does not answer this command, so use the live data to see whether the slots have stopped. The command is never
+    /// repeated, because a second one would open the setup menu if the first one has worked. During the
+    /// <see cref="ConfirmationTime"/> after a start, it is sent without checking the slots, because they may not report yet that
+    /// they are running. Being able to stop is more important than avoiding the setup menu.
     /// </summary>
+    /// <exception cref="StopRejectedException">Nothing was sent, because no slot is running.</exception>
+    /// <exception cref="ChargerTimeoutException">The charger did not accept the command in time. The slots may still be running.</exception>
     public Task StopAllAsync(CancellationToken cancellationToken = default)
     {
-        return LockedAsync(() => SendOnlyAsync(PacketBuilder.StopAll(), cancellationToken), cancellationToken);
+        return LockedAsync(() => StopAllCoreAsync(cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -192,6 +219,18 @@ public sealed class Mc3000Client : IAsyncDisposable
     private static Predicate<byte[]> IsAnswer(ChargerCommand command, int slot)
     {
         return response => response[ResponseLayout.Command] == (byte)command && response[ResponseLayout.Slot] == slot;
+    }
+
+    /// <exception cref="StartRejectedException">There is at least one problem.</exception>
+    private static void EnsureNoProblem(StartRejectionReason reason, IEnumerable<(int Slot, string Detail)> problems)
+    {
+        var found = problems.ToArray();
+
+        if (found.Length > 0)
+        {
+            throw new StartRejectedException(
+                reason, [.. found.Select(problem => problem.Slot)], [.. found.Select(problem => problem.Detail)]);
+        }
     }
 
     private async IAsyncEnumerable<SlotReading> MonitorAsync(
@@ -309,26 +348,104 @@ public sealed class Mc3000Client : IAsyncDisposable
             };
     }
 
-    private async Task<bool> StartAllCoreAsync(CancellationToken cancellationToken)
+    private async Task<bool> StartAllCoreAsync(Dictionary<int, SlotSettings> expected, CancellationToken cancellationToken)
     {
-        var slots = new List<int>();
-        var reasons = new List<string>();
+        var live = new List<LiveData>();
+        var settings = new List<SlotSettings>();
 
         for (var slot = 0; slot < Frame.SlotCount; slot++)
         {
-            var report = await ReadSettingsCoreAsync(slot, cancellationToken).ConfigureAwait(false);
-            var errors = SettingsValidator.Validate(report.Settings);
-
-            if (errors.Count > 0)
-            {
-                slots.Add(slot);
-                reasons.Add($"Slot {slot + 1}: {string.Join(" ", errors)}");
-            }
+            live.Add(await ReadLiveCoreAsync(slot, cancellationToken).ConfigureAwait(false));
         }
 
-        return slots.Count == 0
-            ? await SendOnlyAsync(PacketBuilder.StartAll(), cancellationToken).ConfigureAwait(false)
-            : throw new StartRejectedException(slots, reasons);
+        // The charger uses the first start command only to clear the error.
+        EnsureNoProblem(
+            StartRejectionReason.SlotError,
+            live.Where(data => data.Status.IsError).Select(data => (data.Slot, $"Slot {data.Slot + 1} reports the error {data.Status}.")));
+
+        // A slot that has finished counts as ready, because it has a battery and is not running.
+        if (live.All(data => data.IsSlotEmpty))
+        {
+            throw new StartRejectedException(StartRejectionReason.NoBattery, [.. live.Select(data => data.Slot)], ["All slots are empty."]);
+        }
+
+        if (live.All(data => data.IsSlotEmpty || data.Status.IsWorking))
+        {
+            throw new StartRejectedException(
+                StartRejectionReason.AlreadyRunning,
+                [.. live.Where(data => data.Status.IsWorking).Select(data => data.Slot)],
+                ["Every slot with a battery is already running."]);
+        }
+
+        // Read last, so that hardly any time is left to change them at the charger before the start.
+        for (var slot = 0; slot < Frame.SlotCount; slot++)
+        {
+            settings.Add((await ReadSettingsCoreAsync(slot, cancellationToken).ConfigureAwait(false)).Settings);
+        }
+
+        EnsureNoProblem(
+            StartRejectionReason.SettingsNotAllowed,
+            settings
+                .Select((current, slot) => (Slot: slot, Errors: SettingsValidator.Validate(current)))
+                .Where(result => result.Errors.Count > 0)
+                .Select(result => (result.Slot, $"Slot {result.Slot + 1}: {string.Join(" ", result.Errors)}")));
+        EnsureNoProblem(
+            StartRejectionReason.SettingsChanged,
+            live
+                .Where(data => !data.IsSlotEmpty)
+                .Where(data => expected.TryGetValue(data.Slot, out var wanted) && wanted != settings[data.Slot])
+                .Select(data => (data.Slot, $"Slot {data.Slot + 1} has other settings than expected.")));
+
+        // Set before sending, because the slots may also start if sending fails.
+        _startSentAt = Options.TimeProvider.GetTimestamp();
+
+        try
+        {
+            return await SendOnlyAsync(PacketBuilder.StartAll(), cancellationToken).ConfigureAwait(false);
+        }
+        catch (ChargerTimeoutException exception)
+        {
+            throw new StartNotConfirmedException(exception);
+        }
+    }
+
+    private async Task<bool> StopAllCoreAsync(CancellationToken cancellationToken)
+    {
+        var isStarting = _startSentAt is { } sentAt && Options.TimeProvider.GetElapsedTime(sentAt) < ConfirmationTime;
+
+        if (!isStarting && !await MayBeRunningAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new StopRejectedException();
+        }
+
+        await SendOnlyAsync(PacketBuilder.StopAll(), cancellationToken).ConfigureAwait(false);
+        _startSentAt = null;
+
+        return true;
+    }
+
+    /// <summary>Returns false only if every slot has answered that it is not running.</summary>
+    private async Task<bool> MayBeRunningAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            for (var slot = 0; slot < Frame.SlotCount; slot++)
+            {
+                var data = await ReadLiveCoreAsync(slot, cancellationToken).ConfigureAwait(false);
+
+                if (data.Status.IsWorking)
+                {
+                    return true;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is ChargerTimeoutException or ProtocolException)
+        {
+            // Stopping a program is more important than avoiding the setup menu.
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>Always returns true, only so that it can run as a locked action.</summary>

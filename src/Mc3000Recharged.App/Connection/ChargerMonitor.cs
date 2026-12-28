@@ -118,11 +118,17 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
         await GetClient(CanWrite).UpdateSettingsAsync(slot, current => current == expected ? wanted : throw new SettingsChangedException());
     }
 
-    /// <exception cref="StartRejectedException">A slot has settings that are not allowed.</exception>
+    /// <param name="expected">The settings that the user has last seen or written, by slot.</param>
+    /// <exception cref="StartRejectedException">There is a problem with a slot. Nothing was started.</exception>
+    /// <exception cref="StartNotConfirmedException">It is unknown whether the slots start.</exception>
     /// <exception cref="ChargerException">Nothing was started.</exception>
-    internal async Task StartAllAsync() => await GetClient(CanControl).StartAllAsync();
+    internal async Task StartAllAsync(IReadOnlyDictionary<int, SlotSettings> expected)
+    {
+        await GetClient(CanControl).StartAllAsync(expected);
+    }
 
-    /// <exception cref="ChargerException">The request could not be sent.</exception>
+    /// <exception cref="StopRejectedException">No slot is running. Nothing was sent.</exception>
+    /// <exception cref="ChargerException">It is unknown whether the charger has accepted the request.</exception>
     internal async Task StopAllAsync() => await GetClient(CanControl).StopAllAsync();
 
     #endregion

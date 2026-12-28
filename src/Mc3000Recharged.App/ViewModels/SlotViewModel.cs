@@ -100,6 +100,15 @@ internal sealed class SlotViewModel : ObservableObject
 
     internal bool IsRunning => _data?.Status.IsWorking ?? false;
 
+    /// <summary>True only if the latest answer says so. Without one, the slot may be running.</summary>
+    internal bool IsStopped => !HasError && _data is { Status.IsWorking: false };
+
+    /// <summary>True if there is no battery in the slot according to its latest answer.</summary>
+    internal bool IsEmpty => !HasError && _data is { IsSlotEmpty: true };
+
+    /// <summary>True if the slot reports an error in its latest answer.</summary>
+    internal bool IsFaulty => !HasError && _data is { Status.IsError: true };
+
     /// <summary>The battery type and the mode that the slot is set to. Null before the first reading.</summary>
     internal (BatteryType Type, ChargeMode Mode)? Program => _data is { } data ? (data.BatteryType, data.Mode) : null;
 
