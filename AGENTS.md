@@ -27,13 +27,13 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the app, which run its windows without a screen |
-| `build/Create-Package.ps1` | Builds, tries out and packs the command line program for one system |
+| `build/Create-Package.ps1` | Builds, tries out and packs the app (`mc3000`) and the command line program (`mc3000-cli`) for one system. `Info.plist` describes the app for macOS |
 | `build/Check-Coverage.ps1` | Runs all tests and checks how much of the code they reach |
 | `build/Show-MutationReport.ps1` | Lists the changes that no test noticed, from the report of Stryker, and checks the score |
 | `build/Inspect-Code.ps1` | Checks the code with the inspections of Rider, using InspectCode from `dotnet-tools.json` |
 | `docs/coding-style.md` | Rules for code and tests |
-| `licenses` | License texts of the packages, fonts and icons that are part of the released programs |
-| `.github/workflows` | `ci.yml` builds, tests and inspects every push, `mutation.yml` checks the tests of the library with Stryker once a week, `release.yml` turns a version tag into a release draft |
+| `licenses` | License texts of the packages, fonts and icons that are part of the released programs: `app` and `cli` for one of them, `shared` for both |
+| `.github/workflows` | `ci.yml` builds, tests and inspects every push, `mutation.yml` checks the tests of the library with Stryker once a week, `package.yml` builds the packages, also when started by hand, `release.yml` turns a version tag into a release draft |
 
 Inside `Core`:
 
@@ -68,7 +68,7 @@ dotnet run --project src/Mc3000Recharged.App -- --simulate --speed 60
 - Without `--simulate`, the command line program and the app connect to a real charger. The app does so by itself as soon as it finds one, so always start it with `--simulate` unless a real charger is wanted. Never use `--allow-writing` yourself without the explicit approval of the person you work for.
 - Set the environment variable `AVALONIA_TELEMETRY_OPTOUT=1` before you build. Otherwise, the build tools of Avalonia send usage data.
 - Run a single test class with `dotnet test --filter FullyQualifiedName~PacketParserTests`.
-- `pwsh build/Create-Package.ps1 -Runtime win-x64` creates the release package in `artifacts/packages`. The runtime must match the system it runs on.
+- `pwsh build/Create-Package.ps1 -Runtime win-x64` creates both release packages in `artifacts/packages`. The runtime must match the system it runs on. The app appears for a few seconds with the simulated charger.
 - The first three commands must succeed before you call a change finished. Report failures as they are.
 - Run `pwsh build/Inspect-Code.ps1` before every commit. It finds warnings that the build does not know, and fails if there are any. InspectCode has its own license from JetBrains, so ask the person you work for before you download it for the first time.
 
@@ -109,7 +109,7 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - The charger can only start or stop all slots at once. Say so wherever the user could expect something else.
 - Never let a control change a setting by itself. A `ComboBox`, for example, sets its selection again when its list changes. The fields ignore everything that is set while they refresh or while the settings can only be read.
 - Give important actions a visible label. A button with only an icon needs a tooltip and `AutomationProperties.Name`.
-- Icons come from [Lucide](https://lucide.dev). Copy only the paths of the icons that are used to `Styles/Icons.axaml`. Do not add an icon package. If Lucide has no matching icon, derive it from one of its icons in the same style, and add it to the list at the end of `licenses/Lucide.txt`. Fill a status icon with `IsFilled` if its shape is closed and can still be recognized.
+- Icons come from [Lucide](https://lucide.dev). Copy only the paths of the icons that are used to `Styles/Icons.axaml`. Do not add an icon package. If Lucide has no matching icon, derive it from one of its icons in the same style, and add it to the list at the end of `licenses/app/Lucide.txt`. Fill a status icon with `IsFilled` if its shape is closed and can still be recognized.
 - Every setting survives a restart. An unknown or damaged value falls back to its default and must not reset the others.
 - Show values that are no longer updated differently from current ones.
 - Move things only briefly when something changes, never all the time, and not at all if the system has switched off animations (`SystemMotion`). Numbers never wait for a movement.
@@ -122,11 +122,11 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Never create, move, delete or push a tag, and never publish a release, unless the person you work for has approved exactly that. A pushed version tag starts a release.
 - Never store signing keys or other secrets in the repository or on GitHub. The maintainer signs the checksums on their own device.
 - Pin every action in a workflow to a full commit hash, with its version in a comment behind it. Give each job only the permissions it needs.
-- Do not add macOS to `ci.yml` while the repository is private, because its minutes are expensive.
+- Do not add macOS to `ci.yml` while the repository is private, because its minutes are expensive. Start `package.yml` by hand only with approval, for the same reason.
 
 ## Dependencies and sources
 
-- Ask before you add a NuGet package. Its license must be compatible with MIT. If it becomes part of the released program, add its license text to `licenses`.
+- Ask before you add a NuGet package. Its license must be compatible with MIT. If it becomes part of the released program, add its license text to `app`, `cli` or `shared` in `licenses`.
 - Use only the parts of Avalonia under the MIT license. Do not add products of Avalonia that cost money or need an account.
 - Do not add files, code or firmware from SkyRC, and do not copy code from projects under the GPL.
 - Mark facts about the protocol as unconfirmed until they have been checked with a real charger. The list is in [README.md](README.md).

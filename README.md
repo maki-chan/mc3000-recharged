@@ -24,6 +24,37 @@ have been tried only a few times.**
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program, also without a real charger |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the desktop application, also without a real charger |
 
+## Download and start
+
+Each release has two packages for Windows (x64), Linux (x64), and macOS (Apple chips). They contain everything they need, so
+.NET does not have to be installed.
+
+| Package | Program |
+| --- | --- |
+| `mc3000-recharged-…` | `mc3000`, the desktop application. On macOS, it is called `MC3000 Recharged.app` |
+| `mc3000-cli-…` | `mc3000-cli`, the command line program. In version 0.1.0-beta.1, it was still called `mc3000` |
+
+Extract the package and start the program. **Starting has only been tried by hand on Windows, and a real charger has only
+been used there too.** On Linux and macOS, only an automatic test starts the programs, with the simulated charger.
+
+The programs are not signed with a paid certificate, so the system warns when you start them for the first time. Only
+continue if the checksum of the package is correct, see [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-releases).
+
+- **Windows:** Choose "More info" and then "Run anyway".
+- **macOS:** Try to open the app once. Then open the system settings, go to "Privacy & Security", and choose "Open Anyway".
+- **Linux:** Normal users may usually not access the charger by USB. This rule should allow it, but has not been tried yet.
+  Save it as `/etc/udev/rules.d/70-mc3000.rules`, run `sudo udevadm control --reload`, and connect the charger again:
+
+  ```
+  KERNEL=="hidraw*", ATTRS{idVendor}=="0000", ATTRS{idProduct}=="0001", TAG+="uaccess"
+  ```
+
+The desktop application shows its version in the settings, and `mc3000-cli --version` prints it.
+
+The commands in the following sections start the programs from the source code. With a downloaded package, write `mc3000`
+instead of `dotnet run --project src/Mc3000Recharged.App --`, and `mc3000-cli` instead of
+`dotnet run --project src/Mc3000Recharged.Cli --`. On macOS, use `open "MC3000 Recharged.app" --args` for the application.
+
 ## Build and test
 
 Requires the .NET 11 SDK (11.0.101 or newer).
@@ -60,6 +91,9 @@ application shows a connection break anyway.
 ```
 dotnet run --project src/Mc3000Recharged.App -- --allow-writing
 ```
+
+**Use the test mode at your own risk. Wrong settings can damage batteries and cause fires.** It is meant for testing, not for
+everyday use. Stay with the charger, and be ready to stop it with its own buttons.
 
 This allows the application to write settings to a real charger, and to start and stop its slots. Writing has been tried
 only a few times so far: The application wrote settings for NiMH batteries to all four slots, they were correct when

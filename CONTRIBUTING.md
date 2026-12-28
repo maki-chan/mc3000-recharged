@@ -74,7 +74,7 @@ All commits must be signed and show as "Verified" on GitHub. GPG, SSH and S/MIME
 
 ## Dependencies
 
-The license of a new package must be compatible with MIT. If the package becomes part of the released program, add its license text to the `licenses` folder, which is included in every release.
+The license of a new package must be compatible with MIT. If the package becomes part of the released program, add its license text to the `licenses` folder, which is included in every release. `app` and `cli` hold the texts for one program, `shared` those for both.
 
 ## Versions and releases
 
@@ -82,21 +82,22 @@ The version comes from the latest Git tag and is set by [MinVer](https://github.
 
 Only the maintainer creates releases:
 
-1. Create a signed tag on a commit of `main` and push it. Versions with a suffix, such as `v0.2.0-beta.1`, become pre-releases.
+1. If the packages or their contents have changed, start the workflow `Package` by hand on GitHub. It builds and starts the programs on Windows, Linux and macOS without creating a release.
+2. Create a signed tag on a commit of `main` and push it. Versions with a suffix, such as `v0.2.0-beta.1`, become pre-releases.
 
    ```
    git tag -s v0.1.0 -m "v0.1.0"
    git push origin v0.1.0
    ```
 
-2. GitHub checks the signature of the tag, runs the tests on Windows, Linux and macOS, builds a package on each of them and creates a draft of the release with the checksums in `SHA256SUMS`.
-3. Download `SHA256SUMS` from the draft and sign it. The private key stays on your own device and must never be stored on GitHub.
+3. GitHub checks the signature of the tag, runs the tests on Windows, Linux and macOS, builds the packages of the app and of the command line program on each of them and creates a draft of the release with the checksums in `SHA256SUMS`.
+4. Download `SHA256SUMS` from the draft and sign it. The private key stays on your own device and must never be stored on GitHub.
 
    ```
    gpg --armor --detach-sign SHA256SUMS
    ```
 
-4. Add `SHA256SUMS.asc` to the draft, check the notes and publish the release.
+5. Add `SHA256SUMS.asc` to the draft, write the notes and publish the release.
 
 To check a download, run `gpg --verify SHA256SUMS.asc SHA256SUMS` and compare the checksum of the package with the one in `SHA256SUMS`.
 

@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- Icons from Lucide (lucide.dev), see licenses/Lucide.txt. Only add those that are used. A resource contains all shapes
+  <!-- Icons from Lucide (lucide.dev), see licenses/app/Lucide.txt. Only add those that are used. A resource contains all shapes
        of its icon as one path, with circles and rectangles converted to arcs and lines. -->
   <StreamGeometry x:Key="ActivityIcon">M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2</StreamGeometry>
   <StreamGeometry x:Key="AppWindowIcon">M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M14 4v4 M18 4v4 M2 8h20</StreamGeometry>
