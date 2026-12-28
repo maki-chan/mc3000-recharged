@@ -1,0 +1,28 @@
+# Dependabot looks for updates once a week and collects them in one pull request for NuGet and one for the actions.
+#
+# It leaves out two versions:
+# - The .NET SDK in global.json is only the lowest one that works. GitHub always installs the latest one of .NET 11.
+# - Dependabot cannot read STRYKER_VERSION in mutation.yml, so it has to be changed by hand.
+version: 2
+
+updates:
+  # Also updates the tools in .config/dotnet-tools.json. Dependabot does not find that file in any other folder.
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Packages that belong together, such as those of Avalonia or xunit, must always change at the same time.
+      nuget:
+        patterns: ['*']
+        # Gets its own pull request, because the automated tests cannot check the connection to a real charger.
+        exclude-patterns: [HidSharp]
+
+  # Keeps the full commit hashes and updates the versions in the comments behind them.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

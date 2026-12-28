@@ -34,6 +34,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `docs/coding-style.md` | Rules for code and tests |
 | `licenses` | License texts of the packages, fonts and icons that are part of the released programs: `app` and `cli` for one of them, `shared` for both |
 | `.github/workflows` | `ci.yml` builds, tests and inspects every pull request, and `main` after each merge, `mutation.yml` checks the tests of the library with Stryker once a week, `package.yml` builds the packages, also when started by hand, `release.yml` turns a version tag into a release draft |
+| `.github/dependabot.yml` | Lets Dependabot open pull requests with updates of NuGet packages, tools and actions once a week |
 
 Inside `Core`:
 
@@ -128,6 +129,8 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 ## Dependencies and sources
 
 - Ask before you add a NuGet package. Its license must be compatible with MIT. If it becomes part of the released program, add its license text to `app`, `cli` or `shared` in `licenses`.
+- Keep the tools in `.config/dotnet-tools.json`, because Dependabot does not find the file in the root folder.
+- An update of HidSharp needs a test with a real charger. Only the person you work for does that.
 - Use only the parts of Avalonia under the MIT license. Do not add products of Avalonia that cost money or need an account.
 - Do not add files, code or firmware from SkyRC, and do not copy code from projects under the GPL.
 - Mark facts about the protocol as unconfirmed until they have been checked with a real charger. The list is in [README.md](README.md).
