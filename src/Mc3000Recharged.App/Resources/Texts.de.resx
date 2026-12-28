@@ -243,6 +243,9 @@
   <data name="SettingsNotSaved" xml:space="preserve">
     <value>Änderungen gelten sofort, konnten aber nicht gespeichert werden.</value>
   </data>
+  <data name="AppVersion" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Schließen</value>
   </data>

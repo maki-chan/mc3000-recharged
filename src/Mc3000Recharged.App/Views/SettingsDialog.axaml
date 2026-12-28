@@ -70,29 +70,32 @@
       </Border>
 
       <Border DockPanel.Dock="Left" Width="164" Padding="10,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
-        <StackPanel Spacing="4">
-          <RadioButton Name="GeneralCategory"
-                       Theme="{StaticResource NavigationTheme}"
-                       GroupName="SettingsCategories"
-                       AutomationProperties.Name="{DynamicResource Text.General}"
-                       IsChecked="True"
-                       Padding="10,0">
-            <StackPanel Orientation="Horizontal" Spacing="9">
-              <c:Icon VerticalAlignment="Center" Data="{StaticResource AppWindowIcon}" Size="16" />
-              <TextBlock Text="{DynamicResource Text.General}" />
-            </StackPanel>
-          </RadioButton>
-          <RadioButton Name="ConnectionCategory"
-                       Theme="{StaticResource NavigationTheme}"
-                       GroupName="SettingsCategories"
-                       AutomationProperties.Name="{DynamicResource Text.Connection}"
-                       Padding="10,0">
-            <StackPanel Orientation="Horizontal" Spacing="9">
-              <c:Icon VerticalAlignment="Center" Data="{StaticResource PlugIcon}" Size="16" />
-              <TextBlock Text="{DynamicResource Text.Connection}" />
-            </StackPanel>
-          </RadioButton>
-        </StackPanel>
+        <DockPanel>
+          <SelectableTextBlock DockPanel.Dock="Bottom" Margin="10,0,0,0" Classes="muted small" Text="{Binding VersionText}" TextWrapping="Wrap" />
+          <StackPanel Spacing="4">
+            <RadioButton Name="GeneralCategory"
+                         Theme="{StaticResource NavigationTheme}"
+                         GroupName="SettingsCategories"
+                         AutomationProperties.Name="{DynamicResource Text.General}"
+                         IsChecked="True"
+                         Padding="10,0">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource AppWindowIcon}" Size="16" />
+                <TextBlock Text="{DynamicResource Text.General}" />
+              </StackPanel>
+            </RadioButton>
+            <RadioButton Name="ConnectionCategory"
+                         Theme="{StaticResource NavigationTheme}"
+                         GroupName="SettingsCategories"
+                         AutomationProperties.Name="{DynamicResource Text.Connection}"
+                         Padding="10,0">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource PlugIcon}" Size="16" />
+                <TextBlock Text="{DynamicResource Text.Connection}" />
+              </StackPanel>
+            </RadioButton>
+          </StackPanel>
+        </DockPanel>
       </Border>
 
       <!-- High enough for every category, so that the dialog keeps its size. -->

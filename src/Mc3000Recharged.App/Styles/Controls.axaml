@@ -9,13 +9,13 @@
     <Setter Property="FontFeatures" Value="+tnum" />
   </Style>
 
-  <Style Selector="TextBlock.muted">
+  <Style Selector=":is(TextBlock).muted">
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
   <Style Selector="TextBlock.strong">
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
-  <Style Selector="TextBlock.small">
+  <Style Selector=":is(TextBlock).small">
     <Setter Property="FontSize" Value="13" />
   </Style>
 

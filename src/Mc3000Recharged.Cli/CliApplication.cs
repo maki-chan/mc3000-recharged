@@ -1,7 +1,7 @@
-using System.Reflection;
 using Mc3000Recharged.Cli.Commands;
 using Mc3000Recharged.Cli.Connection;
 using Mc3000Recharged.Cli.Output;
+using Mc3000Recharged.Core;
 using Mc3000Recharged.Core.Exceptions;
 using Spectre.Console.Cli;
 
@@ -17,16 +17,7 @@ internal static class CliApplication
     /// <summary>A capital letter, so that -v stays free for a possible --verbose.</summary>
     internal const string ShortVersionOption = "-V";
 
-    /// <summary>Separates the version from the commit it was built from.</summary>
-    private const char CommitSeparator = '+';
-
-    #endregion
-
-    #region Properties
-
-    /// <summary>The full version from the Git tag, for example 0.2.0-beta.1, but without the commit.</summary>
-    internal static string Version { get; } = typeof(CliApplication).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split(CommitSeparator)[0] ?? "unknown";
+    private const string ProgramName = "mc3000-cli";
 
     #endregion
 
@@ -43,7 +34,7 @@ internal static class CliApplication
         // Spectre has its own version option, but its short form is always -v. It stays off, because no version is set below.
         if (args[0] is VersionOption or ShortVersionOption)
         {
-            output.WriteRawLine(Version);
+            output.WriteRawLine(ProductVersion.Current);
 
             return ExitCode.Success;
         }
@@ -51,7 +42,7 @@ internal static class CliApplication
         var app = new CommandApp();
         app.Configure(config =>
         {
-            config.SetApplicationName("mc3000");
+            config.SetApplicationName(ProgramName);
             config.ConfigureConsole(output.Out);
             config.SetHelpProvider(new ReadOnlyHelpProvider(config.Settings));
 
@@ -96,7 +87,7 @@ internal static class CliApplication
     private static int ReportInvalidArguments(CliOutput output, string message)
     {
         output.WriteError(message);
-        output.WriteErrorHint("Run 'mc3000 --help' to see all commands and options.");
+        output.WriteErrorHint($"Run '{ProgramName} --help' to see all commands and options.");
 
         return ExitCode.InvalidArguments;
     }

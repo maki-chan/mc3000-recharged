@@ -12,6 +12,7 @@ using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.Tests.Support;
 using Mc3000Recharged.App.ViewModels;
 using Mc3000Recharged.App.Views;
+using Mc3000Recharged.Core;
 using Mc3000Recharged.Core.Enums;
 
 namespace Mc3000Recharged.App.Tests;
@@ -157,6 +158,27 @@ public sealed class MainWindowTests
             session.MainViewModel.Settings.PollingRates.Count(rate => rate.IsSelected).Should().Be(1);
             hint.Should().Be("Every 50 ms, 5 values per slot and second");
             session.MainViewModel.IsSettingsOpen.Should().BeFalse();
+
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public Task SettingsDialog_EachLanguage_ShowsVersion()
+    {
+        return RunAsync(new TestConnector { IsPluggedIn = false }, (session, window) =>
+        {
+            session.MainViewModel.OpenSettingsCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var dialog = window.GetVisualDescendants().OfType<SettingsDialog>().Single();
+
+            var english = FindTexts(dialog);
+            session.MainViewModel.Settings.SelectedLanguage = session.MainViewModel.Settings.Languages[1];
+            Dispatcher.UIThread.RunJobs();
+            var german = FindTexts(dialog);
+
+            english.Should().Contain($"Version {ProductVersion.Current}");
+            german.Should().Contain($"Version {ProductVersion.Current}");
 
             return Task.CompletedTask;
         });

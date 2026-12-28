@@ -2,6 +2,7 @@ using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.App.Settings;
+using Mc3000Recharged.Core;
 using Mc3000Recharged.Core.Client;
 using Mc3000Recharged.Core.Enums;
 
@@ -34,6 +35,8 @@ internal sealed class SettingsViewModel : ObservableObject
     public bool HasSaveFailed => _settings.HasSaveFailed;
 
     public string SaveText => _localizer[HasSaveFailed ? TextKey.SettingsNotSaved : TextKey.SettingsSaved];
+
+    public string VersionText => _localizer.Format(TextKey.AppVersion, ProductVersion.Current);
 
     public Command CloseCommand { get; }
 

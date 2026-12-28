@@ -83,6 +83,7 @@ internal enum TextKey
     NotRecommended,
     SettingsSaved,
     SettingsNotSaved,
+    AppVersion,
     Close,
     Done,
     NoSlotSelected,

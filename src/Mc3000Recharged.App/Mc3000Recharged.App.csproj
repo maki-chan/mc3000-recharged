@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <AssemblyName>mc3000</AssemblyName>
     <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
 
