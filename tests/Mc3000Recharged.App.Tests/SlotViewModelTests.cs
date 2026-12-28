@@ -61,6 +61,17 @@ public sealed class SlotViewModelTests
     }
 
     [Fact]
+    public void Update_Frost_ShowsTemperatureBelowZero()
+    {
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+
+        slot.Update(CreateReading(Data with { BatteryTemperatureC = -4.6m, ChargerTemperatureC = -10 }));
+
+        slot.Temperature.Should().Be("-4.6 °C");
+        slot.ChargerTemperatureC.Should().Be(-10);
+    }
+
+    [Fact]
     public void Update_NoResistance_ShowsDash()
     {
         var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);

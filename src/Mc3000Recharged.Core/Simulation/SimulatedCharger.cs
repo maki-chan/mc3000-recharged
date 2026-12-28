@@ -26,6 +26,9 @@ public sealed class SimulatedCharger : ChargerTransport
 
     private const int TenthsPerUnit = 10;
 
+    /// <summary>According to an analysis of firmware 1.27, the charger never reports less than this.</summary>
+    private const double LowestTemperatureC = -10;
+
     /// <summary>How much current warms the charger up by one degree.</summary>
     private const double MilliamperesPerDegree = 200;
 
@@ -53,6 +56,17 @@ public sealed class SimulatedCharger : ChargerTransport
     /// <see cref="ChooseUnitInMenu"/> to behave like the real charger.
     /// </summary>
     internal TemperatureUnit TemperatureUnit { get; set; }
+
+    /// <summary>The temperature around the charger. The slots get warmer than that when they are running.</summary>
+    internal double AmbientTemperatureC
+    {
+        get;
+        set
+        {
+            field = value;
+            Array.ForEach(_slots, slot => slot.AmbientTemperatureC = value);
+        }
+    } = SimulatedSlot.DefaultAmbientTemperatureC;
 
     /// <summary>Number of write requests received so far.</summary>
     internal int WriteCount { get; private set; }
@@ -331,8 +345,7 @@ public sealed class SimulatedCharger : ChargerTransport
 
     private byte[] CreateLive(SimulatedSlot slot)
     {
-        var batteryTemperature = slot.Battery?.TemperatureC ?? SimulatedBattery.AmbientTemperatureC;
-        var chargerTemperature = SimulatedBattery.AmbientTemperatureC + (slot.CurrentMa / MilliamperesPerDegree);
+        var chargerTemperature = AmbientTemperatureC + (slot.CurrentMa / MilliamperesPerDegree);
 
         var frame = new byte[Frame.Length];
         frame[ResponseLayout.Command] = (byte)ChargerCommand.ReadLive;
@@ -345,7 +358,7 @@ public sealed class SimulatedCharger : ChargerTransport
         Put(frame, LiveLayout.Voltage, slot.VoltageMv);
         Put(frame, LiveLayout.Current, slot.CurrentMa);
         Put(frame, LiveLayout.Capacity, Math.Floor(slot.CapacityMah));
-        PutTemperature(frame, LiveLayout.BatteryTemperature, batteryTemperature);
+        PutTemperature(frame, LiveLayout.BatteryTemperature, slot.TemperatureC);
         Put(frame, LiveLayout.InternalResistance, slot.Battery?.ResistanceMilliohm ?? 0);
         PutTemperature(frame, LiveLayout.ChargerTemperature, chargerTemperature);
         Put(frame, LiveLayout.Energy, slot.EnergyMwh);
@@ -406,7 +419,11 @@ public sealed class SimulatedCharger : ChargerTransport
 
     private void PutTemperature(byte[] frame, int offset, double celsius)
     {
-        Put(frame, offset, (double)TemperatureUnit.FromCelsius((decimal)celsius) * TenthsPerUnit);
+        // The charger measures in tenths of a °C. Without rounding, -4.6 would become -4.5, because a double only comes close to it.
+        var measured = (int)Math.Round(Math.Max(celsius, LowestTemperatureC) * TenthsPerUnit);
+        var temperature = TemperatureUnit.FromCelsius(measured / (decimal)TenthsPerUnit);
+        var amount = (int)(Math.Abs(temperature) * TenthsPerUnit);
+        frame.WriteUInt16(offset, temperature < 0 ? amount | LiveLayout.TemperatureSign : amount);
     }
 
     private SlotSettings ConvertToUnit(SlotSettings settings)

@@ -11,6 +11,7 @@ internal sealed class SimulatedSlot(int index, SlotSettings settings)
 {
     #region Constants
 
+    internal const double DefaultAmbientTemperatureC = 23;
     private const double LongestPartSeconds = 1;
 
     /// <summary>Ends a step even if no end current is set, because the current never falls to exactly 0.</summary>
@@ -42,6 +43,11 @@ internal sealed class SimulatedSlot(int index, SlotSettings settings)
     internal SlotSettings Settings { get; set; } = settings;
 
     internal SimulatedBattery? Battery { get; set; }
+
+    internal double AmbientTemperatureC { get; set; } = DefaultAmbientTemperatureC;
+
+    /// <summary>The temperature of the battery, or of the empty slot.</summary>
+    internal double TemperatureC => AmbientTemperatureC + (Battery?.WarmingC ?? 0);
 
     internal SlotStatus Status { get; private set; }
 
@@ -177,7 +183,7 @@ internal sealed class SimulatedSlot(int index, SlotSettings settings)
         {
             Fail(SlotStatus.TimeLimit);
         }
-        else if (battery.TemperatureC >= (double)Settings.TemperatureUnit.ToCelsius(Settings.CutTemperature))
+        else if (TemperatureC >= (double)Settings.TemperatureUnit.ToCelsius(Settings.CutTemperature))
         {
             Fail(SlotStatus.BatteryTooHot);
         }

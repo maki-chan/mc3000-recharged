@@ -37,8 +37,7 @@ internal static class PacketParser
             CurrentMa = frame.ReadUInt16(LiveLayout.Current),
             CapacityMah = frame.ReadUInt16(LiveLayout.Capacity) + (frame[LiveLayout.CapacityTenths] / TenthsPerUnit),
             TemperatureUnit = unit,
-            BatteryTemperatureC = ParseTemperature(
-                frame.ReadUInt16(LiveLayout.BatteryTemperature) & LiveLayout.BatteryTemperatureMask, unit),
+            BatteryTemperatureC = ParseTemperature(frame.ReadUInt16(LiveLayout.BatteryTemperature), unit),
             InternalResistanceMilliohm = ParseResistance(frame.ReadUInt16(LiveLayout.InternalResistance)),
             ChargerTemperatureC = ParseTemperature(frame.ReadUInt16(LiveLayout.ChargerTemperature), unit),
             EnergyMwh = frame.ReadUInt16(LiveLayout.Energy),
@@ -184,7 +183,13 @@ internal static class PacketParser
 
     #region Private Methods
 
-    private static decimal ParseTemperature(int tenths, TemperatureUnit unit) => unit.ToCelsius(tenths / TenthsPerUnit);
+    private static decimal ParseTemperature(int value, TemperatureUnit unit)
+    {
+        var amount = (value & ~LiveLayout.TemperatureSign) / TenthsPerUnit;
+        var isNegative = (value & LiveLayout.TemperatureSign) != 0;
+
+        return unit.ToCelsius(isNegative ? -amount : amount);
+    }
 
     /// <summary>No battery can have 0, which an empty slot reports, and sometimes also a slot that has just been started.</summary>
     private static int? ParseResistance(int milliohm) => milliohm is 0 or LiveLayout.ResistanceNotMeasured ? null : milliohm;

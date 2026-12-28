@@ -237,6 +237,8 @@ Known from an analysis of firmware 1.27, but not checked with a real charger yet
 - The names of the error codes, except 132 ("Connection Break") and 133. For the latter, the display said "Check Voltage" after
   starting with NiMH batteries in slots that were set to Li-ion.
 - A capacity limit or restart voltage of 0 means off. The charger reports both values, but their effect is untested.
+- Below 0 °C, the top bit of a temperature is its sign, for the battery and for the charger. The charger never reports less than
+  -10.0 °C.
 - If the charger is set to °F, all temperatures that it sends are in °F, and the cut-off temperature is too, both when it is
   read and written. Below 20 °C or 68 °F, the charger would not check the temperature of the battery at all.
 - The command to stop opens the setup menu if no slot is running, and the command to start only clears the errors if there

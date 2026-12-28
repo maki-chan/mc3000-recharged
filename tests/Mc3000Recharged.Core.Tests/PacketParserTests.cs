@@ -23,7 +23,7 @@ public sealed class PacketParserTests
         data.VoltageMv.Should().Be(0x04D2);
         data.CurrentMa.Should().Be(0x01F4);
         data.CapacityMah.Should().Be(1234.7m);
-        data.BatteryTemperatureC.Should().Be(25.3m);
+        data.BatteryTemperatureC.Should().Be(-25.3m);
         data.InternalResistanceMilliohm.Should().Be(42);
         data.ChargerTemperatureC.Should().Be(30.1m);
         data.EnergyMwh.Should().Be(1500);
@@ -104,6 +104,26 @@ public sealed class PacketParserTests
         var data = PacketParser.ParseLive(frame, TemperatureUnit.Fahrenheit);
 
         data.TemperatureUnit.Should().Be(TemperatureUnit.Fahrenheit);
+        data.BatteryTemperatureC.Should().Be(expectedTenths / 10m);
+        data.ChargerTemperatureC.Should().Be(expectedTenths / 10m);
+    }
+
+    [Theory]
+    [InlineData(0x0000, 0)]
+    [InlineData(0x0001, 1)]
+    [InlineData(0x8001, -1)]
+    [InlineData(0x802E, -46)]
+    [InlineData(0x8064, -100)]
+    [InlineData(0x044C, 1100)]
+    public void ParseLive_TopBitOfTemperature_IsItsSign(int value, int expectedTenths)
+    {
+        var frame = CreateLive();
+        frame.WriteUInt16(14, value);
+        frame.WriteUInt16(18, value);
+        frame[63] = frame.AsSpan(0, 63).SumModulo256();
+
+        var data = PacketParser.ParseLive(frame, TemperatureUnit.Celsius);
+
         data.BatteryTemperatureC.Should().Be(expectedTenths / 10m);
         data.ChargerTemperatureC.Should().Be(expectedTenths / 10m);
     }
@@ -320,7 +340,7 @@ public sealed class PacketParserTests
     {
         var frame = new byte[64];
 
-        // The battery temperature 0x80FD has its top bit set, which must be ignored.
+        // The battery temperature 0x80FD has its top bit set, so it is below 0.
         Convert.FromHexString("550206040502" + "0E10" + "04D2" + "01F4" + "04D2" + "80FD" + "002A" + "012D" + "05DC" + "0269" + "07")
             .CopyTo(frame, 0);
         frame[63] = frame.AsSpan(0, 63).SumModulo256();

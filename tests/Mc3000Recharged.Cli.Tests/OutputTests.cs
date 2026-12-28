@@ -64,6 +64,20 @@ public sealed class OutputTests
         run.Out.Should().MatchRegex(pattern);
     }
 
+    [Theory]
+    [InlineData("slots", @"(?m)^1\s.*\s-4\.6 °C\s")]
+    [InlineData("monitor --duration 1", @"Slot 1: .* -4\.6 °C ")]
+    public async Task Output_Frost_ShowsTemperatureBelowZero(string arguments, string pattern)
+    {
+        var connector = new FakeConnector();
+        connector.Charger.Insert(0, null);
+        connector.Charger.AmbientTemperatureC = -4.6;
+
+        var run = await CliRun.RedirectedAsync(arguments, connector);
+
+        run.Out.Should().MatchRegex(pattern);
+    }
+
     [Fact]
     public async Task Slots_AllSlots_ShowsOneRowPerSlot()
     {

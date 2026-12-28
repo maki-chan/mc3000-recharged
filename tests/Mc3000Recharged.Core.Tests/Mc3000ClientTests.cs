@@ -491,6 +491,25 @@ public sealed class Mc3000ClientTests
         readings.Should().OnlyContain(data => data.BatteryTemperatureC == 23 && data.ChargerTemperatureC == 23);
     }
 
+    [Theory]
+    [InlineData(TemperatureUnit.Celsius, 0, 0)]
+    [InlineData(TemperatureUnit.Celsius, -4.6, -46)]
+    [InlineData(TemperatureUnit.Celsius, -20, -100)]
+    [InlineData(TemperatureUnit.Fahrenheit, -4.6, -46)]
+    [InlineData(TemperatureUnit.Fahrenheit, -20, -100)]
+    public async Task ReadLiveAsync_Frost_ReturnsTemperaturesBelowZero(TemperatureUnit unit, double ambient, int expectedTenths)
+    {
+        var charger = new SimulatedCharger { TemperatureUnit = unit, AmbientTemperatureC = ambient };
+        charger.Insert(0, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+
+        var occupied = await client.ReadLiveAsync(0);
+        var empty = await client.ReadLiveAsync(1);
+
+        new[] { occupied.BatteryTemperatureC, occupied.ChargerTemperatureC, empty.BatteryTemperatureC, empty.ChargerTemperatureC }
+            .Should().AllBeEquivalentTo(expectedTenths / 10m);
+    }
+
     [Fact]
     public async Task ReadLiveAsync_UnitNotReadable_ReturnsNoDataUntilItIsKnown()
     {
