@@ -26,7 +26,10 @@ internal static class SettingsLayout
     internal const int TrickleCurrent = 23;
 
     internal const int RestartVoltage = 24;
+
+    /// <summary>In whole degrees, in the unit of <see cref="TemperatureUnit"/>.</summary>
     internal const int CutTemperature = 26;
+
     internal const int CutTime = 27;
     internal const int TemperatureUnit = 29;
 

@@ -85,7 +85,8 @@ public sealed class SettingsValidatorTests
         AssertRange(0, 240, value => settings with { DischargeRestMinutes = value });
         AssertRange(3, 20, value => settings with { DeltaPeakMv = value });
         AssertRange(0, 300, value => settings with { TrickleCurrentMa = value }, step: 10);
-        AssertRange(20, 80, value => settings with { CutTemperatureC = value });
+        AssertRange(20, 70, value => settings with { CutTemperature = value });
+        AssertRange(68, 158, value => settings with { CutTemperature = value, TemperatureUnit = TemperatureUnit.Fahrenheit });
         AssertRange(0, 1440, value => settings with { CutTimeMinutes = value });
     }
 
@@ -101,26 +102,29 @@ public sealed class SettingsValidatorTests
     }
 
     [Fact]
-    public void Validate_UnknownModeOrUnevenTrickleCurrent_ReportsError()
+    public void Validate_UnknownModeOrUnitOrUnevenTrickleCurrent_ReportsError()
     {
         var unknownMode = SettingsValidator.Validate(TestData.VectorSettings with { Mode = (ChargeMode)5 });
         var unknownCycleMode = SettingsValidator.Validate(TestData.VectorSettings with { CycleMode = (CycleMode)4 });
         var unevenTrickleCurrent = SettingsValidator.Validate(TestData.VectorSettings with { TrickleCurrentMa = 55 });
 
+        var unknownUnit = SettingsValidator.Validate(TestData.VectorSettings with { TemperatureUnit = (TemperatureUnit)2 });
+
         unknownMode.Should().ContainSingle();
         unknownCycleMode.Should().ContainSingle();
         unevenTrickleCurrent.Should().ContainSingle();
+        unknownUnit.Should().Equal("Temperature unit 2 is unknown.");
     }
 
     [Fact]
     public void EnsureValid_SeveralProblems_ReportsAllOfThem()
     {
-        var settings = TestData.VectorSettings with { Cycles = 0, CutTemperatureC = 90 };
+        var settings = TestData.VectorSettings with { Cycles = 0, CutTemperature = 90 };
 
         var act = () => SettingsValidator.EnsureValid(settings);
 
         act.Should().ThrowExactly<SettingsRejectedException>()
-            .Which.Reasons.Should().Equal("Cycles 0 is outside 1-99.", "Cut temperature 90 °C is outside 20-80 °C.");
+            .Which.Reasons.Should().Equal("Cycles 0 is outside 1-99.", "Cut temperature 90 °C is outside 20-70 °C.");
     }
 
     #endregion

@@ -58,9 +58,22 @@ internal sealed class MainViewModel : ObservableObject
     /// Every slot reports the temperature of the charger. The highest one is shown, to be on the safe side. Null without a
     /// connection, because an old temperature would look like the current one.
     /// </summary>
-    public string? ChargerTemperatureText => Monitor.IsConnected && Monitor.Slots.Max(slot => slot.ChargerTemperatureC) is { } temperature
-        ? _localizer.Format(TextKey.ChargerTemperature, temperature.ToString("F0", _localizer.Culture))
-        : null;
+    public string? ChargerTemperatureText
+    {
+        get
+        {
+            var warmest = Monitor.Slots.MaxBy(slot => slot.ChargerTemperatureC);
+
+            if (!Monitor.IsConnected || warmest is not { ChargerTemperatureC: { } celsius })
+            {
+                return null;
+            }
+
+            var temperature = warmest.TemperatureUnit.FromCelsius(celsius).ToString("F0", _localizer.Culture);
+
+            return _localizer.Format(TextKey.ChargerTemperature, temperature, warmest.TemperatureUnit.Symbol);
+        }
+    }
 
     public string? WarningText
     {
@@ -125,6 +138,17 @@ internal sealed class MainViewModel : ObservableObject
                 NoticeKind.Error, TextKey.StopUnconfirmedTitle, TextKey.StopUnconfirmedMessage, () => control.IsStopUnconfirmed),
             CreateNotice(
                 NoticeKind.Warning, TextKey.StartUnconfirmedTitle, TextKey.StartUnconfirmedMessage, () => control.IsStartUnconfirmed),
+
+            // A start that was refused because of the reset already says the same and shows the same settings.
+            new Notice(
+                NoticeKind.Warning,
+                () => localizer[TextKey.SlotsResetTitle],
+                () => localizer[TextKey.SlotsResetMessage],
+                () => control.ResetSlots.Count > 0 && control.Rejection?.Reason != StartRejectionReason.SettingsChanged)
+            {
+                GetActionText = () => localizer[TextKey.ShowSettings],
+                ActionCommand = new Command(() => ShowSettings(control.ResetSlots)),
+            },
             CreateNotice(NoticeKind.Warning, TextKey.WriteTestTitle, TextKey.WriteTestMessage, () => monitor is { IsSimulated: false, CanWrite: true }),
         ];
 
@@ -206,7 +230,17 @@ internal sealed class MainViewModel : ObservableObject
 
     private void ShowRejectedSlots()
     {
-        Monitor.Select([.. Monitor.ProgramControl.RejectedSlots.Select(slot => Monitor.Slots[slot])]);
+        var control = Monitor.ProgramControl;
+
+        // Empty slots are not a reason to refuse a start, but the charger has reset them too. Otherwise, their notice would follow.
+        ShowSettings(control.Rejection?.Reason == StartRejectionReason.SettingsChanged
+            ? [.. control.RejectedSlots.Union(control.ResetSlots).Order()]
+            : control.RejectedSlots);
+    }
+
+    private void ShowSettings(IReadOnlyList<int> slots)
+    {
+        Monitor.Select([.. slots.Select(slot => Monitor.Slots[slot])]);
 
         // If the slots were already selected, nothing would tell the sidebar that the user now looks at the new values.
         Monitor.SlotSettings.RetryCommand.Execute(null);

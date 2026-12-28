@@ -8,7 +8,6 @@ internal sealed class SimulatedBattery(
 {
     #region Constants
 
-    internal const double AmbientTemperatureC = 23;
     private const int DefaultResistanceMilliohm = 50;
 
     /// <summary>Below this charge the voltage falls steeply, above it the voltage is rather flat.</summary>
@@ -53,7 +52,8 @@ internal sealed class SimulatedBattery(
 
     internal int ResistanceMilliohm { get; } = resistanceMilliohm;
 
-    internal double TemperatureC { get; private set; } = AmbientTemperatureC;
+    /// <summary>How much warmer the battery is than its surroundings, in °C.</summary>
+    internal double WarmingC { get; private set; }
 
     /// <summary>True for types whose voltage drops again when they are full.</summary>
     internal bool HasDeltaPeak => Type is BatteryType.NiMh or BatteryType.NiCd or BatteryType.Eneloop;
@@ -102,8 +102,7 @@ internal sealed class SimulatedBattery(
             heating += OverchargeHeatingPerAmpere * amperes;
         }
 
-        var target = AmbientTemperatureC + heating;
-        TemperatureC += (target - TemperatureC) * (1 - Math.Exp(-seconds / ThermalTimeConstantSeconds));
+        WarmingC += (heating - WarmingC) * (1 - Math.Exp(-seconds / ThermalTimeConstantSeconds));
     }
 
     #endregion

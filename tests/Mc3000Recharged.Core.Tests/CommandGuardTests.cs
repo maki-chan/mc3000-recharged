@@ -68,7 +68,7 @@ public sealed class CommandGuardTests
         var frame = PacketBuilder.ReadLive(0);
         frame[offset] = value;
 
-        var act = () => CommandGuard.EnsureAllowed(frame, TransportAccess.ReadWrite);
+        var act = () => CommandGuard.EnsureAllowed(frame, TransportAccess.ReadWrite, TemperatureUnit.Celsius);
 
         act.Should().ThrowExactly<ProtocolException>();
     }
@@ -76,8 +76,8 @@ public sealed class CommandGuardTests
     [Fact]
     public void EnsureAllowed_OtherLength_ThrowsProtocolException()
     {
-        var checkTooLong = () => CommandGuard.EnsureAllowed(new byte[65], TransportAccess.ReadWrite);
-        var checkEmpty = () => CommandGuard.EnsureAllowed([], TransportAccess.ReadWrite);
+        var checkTooLong = () => CommandGuard.EnsureAllowed(new byte[65], TransportAccess.ReadWrite, TemperatureUnit.Celsius);
+        var checkEmpty = () => CommandGuard.EnsureAllowed([], TransportAccess.ReadWrite, TemperatureUnit.Celsius);
 
         checkTooLong.Should().ThrowExactly<ProtocolException>();
         checkEmpty.Should().ThrowExactly<ProtocolException>();

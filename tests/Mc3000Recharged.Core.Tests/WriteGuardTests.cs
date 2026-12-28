@@ -54,7 +54,7 @@ public sealed class WriteGuardTests
     [Fact]
     public async Task SendAsync_DocumentedWriteRequest_IsAccepted()
     {
-        await using var charger = new SimulatedCharger();
+        await using var charger = await CreateChargerAsync();
 
         await charger.SendAsync(CreateVector());
         var stored = await ReadBackAsync(charger);
@@ -103,12 +103,48 @@ public sealed class WriteGuardTests
     [InlineData(DeltaPeak, 21)]
     [InlineData(Trickle, 31)]
     [InlineData(CutTemperature, 19)]
-    [InlineData(CutTemperature, 81)]
+    [InlineData(CutTemperature, 71)]
     public Task SendAsync_ByteOutsideLimits_IsRefused(int offset, byte value)
     {
         var frame = PatchByte(CreateVector(), offset, value);
 
         return AssertRefusedAsync<SettingsRejectedException>(frame);
+    }
+
+    [Theory]
+    [InlineData(45)]
+    [InlineData(67)]
+    [InlineData(159)]
+    public Task SendAsync_CutTemperatureOutsideFahrenheitLimits_IsRefused(byte value)
+    {
+        var frame = PatchByte(CreateVector(), CutTemperature, value);
+
+        return AssertRefusedAsync<SettingsRejectedException>(frame, TemperatureUnit.Fahrenheit);
+    }
+
+    [Theory]
+    [InlineData(68)]
+    [InlineData(158)]
+    public async Task SendAsync_CutTemperatureAtFahrenheitLimits_IsStored(byte value)
+    {
+        await using var charger = await CreateChargerAsync(TemperatureUnit.Fahrenheit);
+
+        await charger.SendAsync(PatchByte(CreateVector(), CutTemperature, value));
+        var stored = await ReadBackAsync(charger);
+
+        stored.Should().Be(TestData.VectorSettings with { CutTemperature = value, TemperatureUnit = TemperatureUnit.Fahrenheit });
+    }
+
+    [Fact]
+    public async Task SendAsync_UnitNotReadYet_IsRefused()
+    {
+        await using var charger = new SimulatedCharger();
+
+        var act = charger.Awaiting(x => x.SendAsync(CreateVector()));
+
+        (await act.Should().ThrowExactlyAsync<SettingsRejectedException>())
+            .Which.Reasons.Should().Equal("Temperature unit 255 is unknown.");
+        charger.WriteCount.Should().Be(0);
     }
 
     [Theory]
@@ -156,7 +192,7 @@ public sealed class WriteGuardTests
                 (DischargeCurrent, 1000)),
             Type,
             (byte)type);
-        await using var charger = new SimulatedCharger();
+        await using var charger = await CreateChargerAsync();
 
         await charger.SendAsync(minimum);
         await charger.SendAsync(maximum);
@@ -174,7 +210,7 @@ public sealed class WriteGuardTests
     [Fact]
     public async Task SendAsync_ZeroRestartVoltageAndCapacity_AreStoredAsOff()
     {
-        await using var charger = new SimulatedCharger();
+        await using var charger = await CreateChargerAsync();
 
         await charger.SendAsync(Patch(CreateVector(), (Restart, 0), (Capacity, 0)));
         var stored = await ReadBackAsync(charger);
@@ -216,7 +252,7 @@ public sealed class WriteGuardTests
     [Fact]
     public async Task SendAsync_BufferChangedAfterSending_HasNoEffect()
     {
-        await using var charger = new SimulatedCharger();
+        await using var charger = await CreateChargerAsync();
         var frame = CreateVector();
 
         await charger.SendAsync(frame);
@@ -230,7 +266,7 @@ public sealed class WriteGuardTests
     public async Task SendAsync_BufferChangedDuringSending_HasNoEffect()
     {
         using var memory = new ChangingMemory(CreateVector(), Patch(CreateVector(), (ChargeCutoff, 5000)));
-        await using var charger = new SimulatedCharger();
+        await using var charger = await CreateChargerAsync();
 
         await charger.SendAsync(memory.Memory);
         var stored = await ReadBackAsync(charger);
@@ -299,7 +335,7 @@ public sealed class WriteGuardTests
     {
         var frame = PatchByte(CreateVector(), offset, code);
 
-        var act = () => PacketParser.ParseWriteRequest(frame);
+        var act = () => PacketParser.ParseWriteRequest(frame, TemperatureUnit.Celsius);
 
         act.Should().ThrowExactly<SettingsRejectedException>().Which.Reasons.Should().Equal(reason);
     }
@@ -326,10 +362,19 @@ public sealed class WriteGuardTests
 
     #region Private Methods
 
-    private static async Task AssertRefusedAsync<TException>(byte[] frame)
+    /// <summary>The transport refuses to write until it has received the temperature unit.</summary>
+    private static async Task<SimulatedCharger> CreateChargerAsync(TemperatureUnit unit = TemperatureUnit.Celsius)
+    {
+        var charger = new SimulatedCharger { TemperatureUnit = unit };
+        await ReadBackAsync(charger);
+
+        return charger;
+    }
+
+    private static async Task AssertRefusedAsync<TException>(byte[] frame, TemperatureUnit unit = TemperatureUnit.Celsius)
         where TException : ChargerException
     {
-        await using var charger = new SimulatedCharger();
+        await using var charger = new SimulatedCharger { TemperatureUnit = unit };
         var before = await ReadBackAsync(charger);
 
         var act = charger.Awaiting(x => x.SendAsync(frame));

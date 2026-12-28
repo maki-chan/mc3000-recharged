@@ -82,6 +82,14 @@ If you forgot it, `git rebase --force-rebase --gpg-sign origin/main` signs all c
 
 The license of a new package must be compatible with MIT. If the package becomes part of the released program, add its license text to the `licenses` folder, which is included in every release. `app` and `cli` hold the texts for one program, `shared` those for both.
 
+Once a week, [Dependabot](https://docs.github.com/en/code-security/dependabot) looks for updates and opens up to three pull requests: one for the NuGet packages and tools, one for the actions in the workflows, and one for HidSharp. Before the maintainer merges one of them:
+
+- All checks must succeed, as for every other pull request.
+- If a package is part of the released program, its license texts in `licenses` must still be up to date.
+- An update of HidSharp must be tested with a real charger, because the automated tests cannot check the USB connection.
+
+Dependabot does not update the .NET SDK in `global.json` and the version of Stryker in `.github/workflows/mutation.yml`. The maintainer changes them by hand.
+
 ## Versions and releases
 
 The version comes from the latest Git tag and is set by [MinVer](https://github.com/adamralph/minver) while building. It is not written down anywhere else. Commits after a tag get a version like `0.1.1-alpha.0.5`, which is five commits after `v0.1.0`. MinVer needs the history for this, so do not use a shallow clone.

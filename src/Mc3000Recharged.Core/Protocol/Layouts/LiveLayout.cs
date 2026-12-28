@@ -16,7 +16,7 @@ internal static class LiveLayout
     internal const int Current = 10;
     internal const int Capacity = 12;
 
-    /// <summary>In tenths of a degree, see <see cref="BatteryTemperatureMask"/>.</summary>
+    /// <summary>In tenths of a degree, in the unit that the charger is set to. See <see cref="TemperatureSign"/>.</summary>
     internal const int BatteryTemperature = 14;
 
     internal const int InternalResistance = 16;
@@ -26,7 +26,7 @@ internal static class LiveLayout
     /// </summary>
     internal const int ResistanceNotMeasured = ushort.MaxValue;
 
-    /// <summary>In tenths of a degree.</summary>
+    /// <summary>In the same format as <see cref="BatteryTemperature"/>.</summary>
     internal const int ChargerTemperature = 18;
 
     internal const int Energy = 20;
@@ -45,8 +45,11 @@ internal static class LiveLayout
     /// <summary>The distance between the bits of the red and the green LED of a slot.</summary>
     internal const int GreenLedShift = 4;
 
-    /// <summary>Removes the top bit of the battery temperature, because its meaning is unknown.</summary>
-    internal const int BatteryTemperatureMask = 0x7FFF;
+    /// <summary>
+    /// The top bit of a temperature is set if it is below 0. The other bits are its amount and not a two's complement: 0x802E is
+    /// -4.6. This comes from an analysis of firmware 1.27, whose display uses the same bit.
+    /// </summary>
+    internal const int TemperatureSign = 0x8000;
 
     #endregion
 }

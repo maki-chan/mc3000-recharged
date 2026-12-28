@@ -24,7 +24,8 @@ internal interface IChargerTransport : IAsyncDisposable
     /// Sends a request. The transports of this library check the command, the structure of the frame and, for
     /// write requests, all values against the limits of the battery type. They do <b>not</b> check the firmware
     /// version or whether the slot is running, because a frame does not contain this information. Use
-    /// <see cref="Client.Mc3000Client.UpdateSettingsAsync"/>, which does.
+    /// <see cref="Client.Mc3000Client.UpdateSettingsAsync"/>, which does. The settings or the system information must have been
+    /// received before a write request, because the limits also depend on the temperature unit of the charger.
     /// </summary>
     /// <exception cref="CommandNotAllowedException">The command is not on the allow list.</exception>
     /// <exception cref="ProtocolException">The frame is malformed.</exception>

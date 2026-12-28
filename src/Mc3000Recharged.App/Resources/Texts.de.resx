@@ -217,7 +217,7 @@
     <value>Firmware {0}</value>
   </data>
   <data name="ChargerTemperature" xml:space="preserve">
-    <value>Ladegerät {0} °C</value>
+    <value>Ladegerät {0} {1}</value>
   </data>
   <data name="PollingRateStatus" xml:space="preserve">
     <value>Abfragerate: {0}</value>
@@ -323,6 +323,12 @@
   </data>
   <data name="StartChangedMessage" xml:space="preserve">
     <value>Das Ladegerät hat andere Einstellungen als zuletzt angezeigt oder geschrieben: {0}. Prüfe sie vor dem Start.</value>
+  </data>
+  <data name="SlotsResetTitle" xml:space="preserve">
+    <value>Das Ladegerät hat die Einstellungen aller Slots zurückgesetzt.</value>
+  </data>
+  <data name="SlotsResetMessage" xml:space="preserve">
+    <value>Das passiert, wenn die Temperatureinheit am Ladegerät geändert wird, und betrifft auch den Akkutyp. Prüfe die Einstellungen vor dem Start.</value>
   </data>
   <data name="StartFailedMessage" xml:space="preserve">
     <value>Das Ladegerät hat bei der Prüfung seiner Einstellungen nicht geantwortet. Versuche es noch einmal.</value>

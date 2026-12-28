@@ -217,7 +217,7 @@
     <value>Firmware {0}</value>
   </data>
   <data name="ChargerTemperature" xml:space="preserve">
-    <value>Charger {0} °C</value>
+    <value>Charger {0} {1}</value>
   </data>
   <data name="PollingRateStatus" xml:space="preserve">
     <value>Polling rate: {0}</value>
@@ -323,6 +323,12 @@
   </data>
   <data name="StartChangedMessage" xml:space="preserve">
     <value>The charger has other settings than those shown or written last: {0}. Check them before you start.</value>
+  </data>
+  <data name="SlotsResetTitle" xml:space="preserve">
+    <value>The charger has reset the settings of all slots.</value>
+  </data>
+  <data name="SlotsResetMessage" xml:space="preserve">
+    <value>This happens when its temperature unit is changed, and also affects the battery type. Check the settings before you start.</value>
   </data>
   <data name="StartFailedMessage" xml:space="preserve">
     <value>The charger did not answer when its settings were checked. Try again.</value>

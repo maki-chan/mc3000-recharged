@@ -1,3 +1,4 @@
+using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Protocol;
 using Spectre.Console;
 
@@ -19,7 +20,7 @@ internal static class SlotTable
             table.AddColumn(new TableColumn(new Text(name, Theme.Heading)));
         }
 
-        foreach (var name in new[] { "Time", "V", "A", "mAh", "°C", "mΩ" })
+        foreach (var name in new[] { "Time", "V", "A", "mAh", "Temp.", "mΩ" })
         {
             table.AddColumn(new TableColumn(new Text(name, Theme.Heading)).RightAligned().NoWrap());
         }
@@ -43,7 +44,7 @@ internal static class SlotTable
                 new Text($"{data.VoltageMv / DisplayUnits.MilliPerUnit:0.000}"),
                 new Text($"{data.CurrentMa / DisplayUnits.MilliPerUnit:0.000}"),
                 new Text($"{data.CapacityMah:0.0}"),
-                new Text($"{data.BatteryTemperatureC:0.0}"),
+                new Text($"{data.TemperatureUnit.FromCelsius(data.BatteryTemperatureC):0.0} {data.TemperatureUnit.Symbol}"),
                 new Text(ResistanceText.For(data)));
         }
 

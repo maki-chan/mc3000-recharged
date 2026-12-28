@@ -36,7 +36,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      # Not in dotnet-tools.json, because nothing else needs it.
+      # Not in .config/dotnet-tools.json, because nothing else needs it.
       - name: Install Stryker
         run: dotnet tool install dotnet-stryker --version "$STRYKER_VERSION" --tool-path "$RUNNER_TEMP/stryker"
 

@@ -110,6 +110,8 @@ internal enum TextKey
     NotStartedTitle,
     StartRejectedMessage,
     StartChangedMessage,
+    SlotsResetTitle,
+    SlotsResetMessage,
     StartFailedMessage,
     SlotErrorMessage,
     BatteryBreakMessage,

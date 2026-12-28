@@ -28,10 +28,13 @@ internal static class CommandGuard
     /// Checks everything that can be seen in the frame itself. The firmware version and whether the slot is
     /// running are not part of a frame, so the caller has to check them.
     /// </summary>
+    /// <param name="frame">The request.</param>
+    /// <param name="access">What the connection may do.</param>
+    /// <param name="unit">The unit that the charger is set to. Nothing is written if it is unknown.</param>
     /// <exception cref="CommandNotAllowedException">The command is unknown or not permitted.</exception>
     /// <exception cref="ProtocolException">The frame is malformed.</exception>
     /// <exception cref="SettingsRejectedException">A write request contains a value that is not allowed.</exception>
-    internal static void EnsureAllowed(ReadOnlySpan<byte> frame, TransportAccess access)
+    internal static void EnsureAllowed(ReadOnlySpan<byte> frame, TransportAccess access, TemperatureUnit unit)
     {
         if (frame.Length != Frame.Length || frame[RequestLayout.Start] != Frame.Start)
         {
@@ -63,7 +66,7 @@ internal static class CommandGuard
             case ChargerCommand.ReadLive or ChargerCommand.ReadSettings when frame[RequestLayout.Slot] >= Frame.SlotCount:
                 throw new ProtocolException($"The request contains the invalid slot {frame[RequestLayout.Slot]}.");
             case ChargerCommand.WriteSettings:
-                SettingsValidator.EnsureValid(PacketParser.ParseWriteRequest(frame).Settings);
+                SettingsValidator.EnsureValid(PacketParser.ParseWriteRequest(frame, unit).Settings);
 
                 break;
         }

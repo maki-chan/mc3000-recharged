@@ -1,4 +1,5 @@
 using Mc3000Recharged.Core.Client;
+using Mc3000Recharged.Core.Enums;
 
 namespace Mc3000Recharged.Cli.Output;
 
@@ -18,10 +19,11 @@ internal static class MonitorLine
 
         var voltage = data.VoltageMv / DisplayUnits.MilliPerUnit;
         var current = data.CurrentMa / DisplayUnits.MilliPerUnit;
+        var temperature = data.TemperatureUnit.FromCelsius(data.BatteryTemperatureC);
 
         return $"{time}  Slot {data.Slot + 1}: {data.BatteryType,-7} {SlotStatusText.For(data.Status),-10} {data.Elapsed:hh\\:mm\\:ss} "
             + $"{voltage,6:0.000} V {current,6:0.000} A {data.CapacityMah,7:0.0} mAh "
-            + $"{data.BatteryTemperatureC,5:0.0} °C {ResistanceText.For(data),4} mΩ";
+            + $"{temperature,5:0.0} {data.TemperatureUnit.Symbol} {ResistanceText.For(data),4} mΩ";
     }
 
     #endregion

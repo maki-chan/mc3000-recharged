@@ -18,6 +18,10 @@ public sealed class ChargerTransportTests
         await using var charger = new SimulatedCharger();
         var frame = PacketBuilder.WriteSettings(0, TestData.VectorSettings);
 
+        // Without the temperature unit, the settings would already be refused for another reason.
+        await charger.SendAsync(PacketBuilder.ReadSystem());
+        await charger.ReceiveAsync();
+
         var act = charger.Awaiting(x => x.SendAsync(frame, new CancellationToken(canceled: true)));
 
         await act.Should().ThrowExactlyAsync<OperationCanceledException>();

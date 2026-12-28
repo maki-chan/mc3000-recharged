@@ -203,6 +203,202 @@ public sealed class SlotSettingsTests
         });
     }
 
+    [Fact]
+    public Task Fahrenheit_ChosenAtCharger_IsUsedForShowingAndWriting()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var sidebar = session.MainViewModel.Monitor.SlotSettings;
+            var field = Find(sidebar, "Cut-off temperature");
+            await StopAsync(session);
+            await SelectAsync(session, 0);
+            field.Text = "65";
+
+            connector.Charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
+            await TestApp.WaitUntilAsync(() => field.Unit == "°F" && sidebar.IsReady);
+            var textAfterChange = field.Text;
+            field.Text = "159";
+            var error = field.Error;
+            field.Text = "120";
+            await WriteAsync(session);
+            var stored = await ReadAsync(session, 0);
+            await TestApp.WaitUntilAsync(() => session.MainViewModel.ChargerTemperatureText?.Contains("°F") ?? false);
+
+            textAfterChange.Should().Be("113");
+            error.Should().Be("Allowed: 68 to 158 °F");
+            sidebar.IsStartOffered.Should().BeTrue();
+            stored.Single().Should().Match<SlotSettings>(x => x.CutTemperature == 120 && x.TemperatureUnit == TemperatureUnit.Fahrenheit);
+            session.MainViewModel.Monitor.Slots.Should().OnlyContain(slot => slot.Temperature.EndsWith("°F", StringComparison.Ordinal));
+            FindTexts(window).Should().NotContain(text => text != null && text.Contains("°C"));
+        });
+    }
+
+    [Fact]
+    public Task Fahrenheit_ChosenAfterSettingsWereShown_StartsOnlyAfterTheyWereShownAgain()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            await StopAsync(session);
+            await SelectAsync(session, 0);
+
+            connector.Charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
+            monitor.ProgramControl.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.Rejection is not null);
+            var reason = monitor.ProgramControl.Rejection?.Reason;
+            await SelectAsync(session, 0, 1, 2, 3);
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.CanStart);
+            monitor.ProgramControl.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => monitor.ProgramControl.IsRunning);
+
+            reason.Should().Be(StartRejectionReason.SettingsChanged);
+            monitor.ProgramControl.Rejection.Should().BeNull();
+        });
+    }
+
+    [Fact]
+    public Task Fahrenheit_ChosenInMenu_ShowsResetSettingsAndDropsAllChanges()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var sidebar = session.MainViewModel.Monitor.SlotSettings;
+            var temperature = Find(sidebar, "Cut-off temperature");
+            var current = Find(sidebar, "Charge current");
+            await StopAsync(session);
+            await SelectAsync(session, 2);
+            temperature.Text = "65";
+            current.Text = "0.80";
+
+            connector.Charger.ChooseUnitInMenu(TemperatureUnit.Fahrenheit);
+            await TestApp.WaitUntilAsync(() => temperature.Unit == "°F" && sidebar.IsReady);
+            var (textInMenu, errorInMenu) = (temperature.Text, temperature.Error);
+            connector.Charger.LeaveMenu();
+            await TestApp.WaitUntilAsync(() => temperature.Text == "113" && sidebar.IsReady);
+
+            (textInMenu, errorInMenu).Should().Be(("45", "Allowed: 68 to 158 °F"));
+            temperature.Error.Should().BeNull();
+            current.Text.Should().Be("1.00");
+            sidebar.CanDiscard.Should().BeFalse();
+            sidebar.BatteryFields.OfType<ChoiceField>().Single().ReadOnlyText.Should().Be("Li-ion");
+        });
+    }
+
+    [Fact]
+    public Task Fahrenheit_ChosenInMenu_StartsNothingUntilAllSlotsWereShown()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            var notice = session.MainViewModel.Notices.Single(x => x.Title == "The charger has reset the settings of all slots.");
+            await StopAsync(session);
+            var wasVisible = notice.IsVisible;
+
+            connector.Charger.ChooseUnitInMenu(TemperatureUnit.Fahrenheit);
+            connector.Charger.LeaveMenu();
+            await TestApp.WaitUntilAsync(() => notice.IsVisible && control.CanStart);
+            control.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control is { Rejection: not null, IsWaiting: false });
+            var (rejection, isRunning) = (control.Rejection, control.IsRunning);
+            control.ForgetProblems();
+            notice.ActionCommand?.Execute(null);
+            await WaitUntilReadyAsync(session);
+            var isVisibleAfterwards = notice.IsVisible;
+            await TestApp.WaitUntilAsync(() => control.CanStart);
+            control.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.IsRunning);
+
+            wasVisible.Should().BeFalse();
+            rejection?.Reason.Should().Be(StartRejectionReason.SettingsChanged);
+            (rejection?.Slots).Should().Equal(0, 1, 2, 3);
+            isRunning.Should().BeFalse();
+            isVisibleAfterwards.Should().BeFalse();
+        });
+    }
+
+    [Fact]
+    public Task Notices_StartRefusedAfterReset_OneClickSettlesBoth()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            await StopAsync(session);
+            connector.Charger.Insert(3, null);
+
+            connector.Charger.ChooseUnitInMenu(TemperatureUnit.Fahrenheit);
+            connector.Charger.LeaveMenu();
+            await TestApp.WaitUntilAsync(() => control is { ResetSlots.Count: 4, CanStart: true } && session.MainViewModel.Monitor.Slots[3].IsEmpty);
+            control.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control is { Rejection: not null, IsWaiting: false });
+            var rejectedSlots = control.RejectedSlots;
+            var titles = FindNotices(window).Select(notice => notice.Title).ToArray();
+            ShowRejectedSlots(session);
+            await WaitUntilReadyAsync(session);
+
+            rejectedSlots.Should().Equal(0, 1, 2);
+            titles.Should().Equal("Nothing was started.");
+            FindNotices(window).Should().BeEmpty();
+        });
+    }
+
+    [Fact]
+    public Task Notices_ResetAndOtherReason_AreStackedWithErrorOnTop()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            await StopAsync(session);
+            var settings = (await ReadAsync(session, 0)).Single();
+
+            connector.Charger.ChooseUnitInMenu(TemperatureUnit.Fahrenheit);
+            connector.Charger.LeaveMenu();
+            connector.Charger.Insert(0, CreateBattery(), settings with { Cycles = 0 });
+            await TestApp.WaitUntilAsync(() => control is { ResetSlots.Count: 4, CanStart: true });
+            control.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control is { Rejection: not null, IsWaiting: false });
+            var notices = FindNotices(window);
+            var areas = FindNoticeBars(window).Select(bar => new Rect(bar.Bounds.Size).TransformToAABB(bar.TransformToVisual(window) ?? default)).ToArray();
+
+            notices.Select(notice => notice.Kind).Should().Equal(NoticeKind.Error, NoticeKind.Warning);
+            areas.Should().HaveCount(2).And.OnlyContain(area => area.Height > 0);
+            areas[1].Top.Should().BeGreaterThanOrEqualTo(areas[0].Bottom);
+        });
+    }
+
+    [Fact]
+    public Task Settings_ChangedAtCharger_AreShownWithoutLosingTheInput()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var sidebar = session.MainViewModel.Monitor.SlotSettings;
+            var capacity = Find(sidebar, "Capacity limit");
+            var current = Find(sidebar, "Charge current");
+            await StopAsync(session);
+            await SelectAsync(session, 0);
+            var settings = (await ReadAsync(session, 0)).Single();
+            capacity.Text = "1500";
+
+            connector.Charger.Insert(0, CreateBattery(), settings with { ChargeCurrentMa = 700 });
+            await TestApp.WaitUntilAsync(() => current.Text == "0.70" && sidebar.IsReady);
+
+            capacity.Text.Should().Be("1500");
+            capacity.IsChanged.Should().BeTrue();
+        });
+    }
+
     [Theory]
     [InlineData("3.01", "Allowed: 0.05 to 3.00 A")]
     [InlineData("abc", "Enter a number")]
@@ -1350,6 +1546,16 @@ public sealed class SlotSettingsTests
         window.MouseUp(point, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
     }
+
+    /// <summary>Returns the bars that can be seen, from top to bottom.</summary>
+    private static NoticeBar[] FindNoticeBars(MainWindow window)
+    {
+        Dispatcher.UIThread.RunJobs();
+
+        return [.. window.GetVisualDescendants().OfType<NoticeBar>().Where(bar => bar.IsEffectivelyVisible)];
+    }
+
+    private static Notice[] FindNotices(MainWindow window) => [.. FindNoticeBars(window).Select(bar => bar.DataContext).OfType<Notice>()];
 
     /// <summary>Returns only the texts that can be seen.</summary>
     private static string?[] FindTexts(Visual visual)

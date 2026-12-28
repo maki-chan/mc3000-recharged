@@ -16,6 +16,12 @@ internal sealed class ProgramControlViewModel : ObservableObject
 
     private static readonly TimeSpan DefaultDoubleClickTime = TimeSpan.FromSeconds(1);
 
+    /// <summary>
+    /// Expected of a slot whose settings the user has to see before a start. No slot can have them, because the charger does not know
+    /// this unit.
+    /// </summary>
+    private static readonly SlotSettings UnseenSettings = new() { TemperatureUnit = (TemperatureUnit)byte.MaxValue };
+
     private readonly ChargerMonitor _monitor;
     private readonly Localizer _localizer;
     private readonly IReadOnlyList<SlotViewModel> _slots;
@@ -28,6 +34,9 @@ internal sealed class ProgramControlViewModel : ObservableObject
 
     /// <summary>The slots that have answered since the app began to wait.</summary>
     private readonly HashSet<int> _answeredSlots = [];
+
+    /// <summary>The temperature unit that the charger has last reported. Null before the first answer.</summary>
+    private TemperatureUnit? _temperatureUnit;
 
     /// <summary>The last request while its effect is not known. Null if there is none.</summary>
     private ProgramRequest? _request;
@@ -83,6 +92,9 @@ internal sealed class ProgramControlViewModel : ObservableObject
 
     /// <summary>The slots that have kept the last start from happening.</summary>
     internal IReadOnlyList<int> RejectedSlots => Rejection?.Slots ?? [];
+
+    /// <summary>The slots that the charger has reset and whose settings the user has not seen since then. They do not start.</summary>
+    internal IReadOnlyList<int> ResetSlots => [.. _expected.Where(slot => slot.Value == UnseenSettings).Select(slot => slot.Key).Order()];
 
     /// <summary>True if the last start did not happen because the charger did not answer.</summary>
     internal bool HasStartFailed { get; private set; }
@@ -189,6 +201,29 @@ internal sealed class ProgramControlViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Called with the unit of every answer that names it. If it was changed at the charger, the charger resets the settings of all
+    /// slots, also the battery type. The reset can come later than the new unit. Slots that were already looked at do not start then
+    /// either, because they have other settings.
+    /// </summary>
+    internal void CheckTemperatureUnit(TemperatureUnit unit)
+    {
+        var hasChanged = _temperatureUnit is { } previous && previous != unit;
+        _temperatureUnit = unit;
+
+        if (!hasChanged)
+        {
+            return;
+        }
+
+        for (var slot = 0; slot < _slots.Count; slot++)
+        {
+            _expected[slot] = UnseenSettings;
+        }
+
+        RaiseAllChanged();
+    }
+
     internal bool IsExpected(int slot, SlotSettings settings) => _expected.GetValueOrDefault(slot) == settings;
 
     /// <summary>
@@ -211,6 +246,11 @@ internal sealed class ProgramControlViewModel : ObservableObject
     /// <summary>Only the new reading is certainly newer than the last start or stop. Those of the other slots may be older.</summary>
     private void OnReadingReceived(SlotReading reading)
     {
+        if (reading.Data is { } data)
+        {
+            CheckTemperatureUnit(data.TemperatureUnit);
+        }
+
         if (_ignoresNextReading)
         {
             _ignoresNextReading = false;
