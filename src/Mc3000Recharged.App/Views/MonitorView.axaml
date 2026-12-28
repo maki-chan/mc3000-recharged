@@ -29,7 +29,8 @@
     <Panel IsVisible="{Binding HasCharger}">
       <!-- Makes room for the sidebar at once, so that the cards do not move while it slides over the free area. -->
       <Panel Name="MainArea" Classes.narrow="{Binding SlotSettings.IsOpen}">
-        <ScrollViewer Container.Name="Overview" Container.Sizing="Width">
+        <v:SlotChartView DataContext="{Binding SlotChart}" IsVisible="{Binding IsOpen}" />
+        <ScrollViewer Container.Name="Overview" Container.Sizing="Width" IsVisible="{Binding !SlotChart.IsOpen}">
           <StackPanel Margin="20,12,20,16" Spacing="10">
             <DockPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">

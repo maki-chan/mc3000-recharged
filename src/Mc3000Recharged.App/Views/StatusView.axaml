@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Mc3000Recharged.App.Controls"
+             xmlns:e="using:Mc3000Recharged.App.Enums"
+             xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+             x:Class="Mc3000Recharged.App.Views.StatusView"
+             x:ClassModifier="internal"
+             x:DataType="vm:SlotViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="StackPanel#StatusPanel">
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedTextBrush}" />
+      <Style Selector="^.standby c|Icon">
+        <Setter Property="Data" Value="{StaticResource PowerIcon}" />
+      </Style>
+      <Style Selector="^.resting c|Icon">
+        <Setter Property="Data" Value="{StaticResource PauseIcon}" />
+        <Setter Property="IsFilled" Value="True" />
+      </Style>
+      <Style Selector="^.charging">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource ChargingBrush}" />
+        <Style Selector="^ c|Icon">
+          <Setter Property="Data" Value="{StaticResource ZapIcon}" />
+          <Setter Property="IsFilled" Value="True" />
+        </Style>
+      </Style>
+      <Style Selector="^.discharging">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource DischargingBrush}" />
+        <Style Selector="^ c|Icon">
+          <Setter Property="Data" Value="{StaticResource ArrowDownIcon}" />
+        </Style>
+      </Style>
+      <Style Selector="^.finished">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource FinishedBrush}" />
+        <Style Selector="^ c|Icon">
+          <Setter Property="Data" Value="{StaticResource CheckIcon}" />
+        </Style>
+      </Style>
+      <Style Selector="^.error">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource ErrorBrush}" />
+        <Style Selector="^ c|Icon">
+          <Setter Property="Data" Value="{StaticResource TriangleAlertIcon}" />
+        </Style>
+      </Style>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Name="StatusPanel"
+              Classes.standby="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Standby}}"
+              Classes.resting="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Resting}}"
+              Classes.charging="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Charging}}"
+              Classes.discharging="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Discharging}}"
+              Classes.finished="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Finished}}"
+              Classes.error="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Error}}"
+              Orientation="Horizontal"
+              Spacing="5">
+    <c:Icon VerticalAlignment="Center" />
+    <TextBlock Classes="strong small" VerticalAlignment="Center" Text="{Binding Status}" />
+  </StackPanel>
+
+</UserControl>

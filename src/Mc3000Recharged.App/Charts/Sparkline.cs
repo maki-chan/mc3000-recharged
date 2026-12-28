@@ -70,6 +70,8 @@ internal sealed class Sparkline : Control
 
     public override void Render(DrawingContext context)
     {
+        // Otherwise, only the curve itself would notice the mouse.
+        context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
         var positions = _animation.Curve?.GetPositions(_animation.View) ?? [];
 
         if (positions.Count < 2 || Stroke is not { } stroke)

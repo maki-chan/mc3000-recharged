@@ -16,5 +16,8 @@ internal sealed record AppSettings
 
     internal TimeRange TimeRange { get; init; } = TimeRange.ThreeHours;
 
+    /// <summary>What the large chart shows.</summary>
+    internal Quantity Quantities { get; init; } = Quantity.All;
+
     #endregion
 }

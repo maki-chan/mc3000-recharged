@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Mc3000Recharged.App.Enums;
 
 namespace Mc3000Recharged.App.Settings;
 
@@ -49,7 +50,11 @@ internal sealed class SettingsStore(string file)
     internal bool TrySave(AppSettings settings)
     {
         var content = new SettingsFile(
-            settings.Language.ToString(), settings.Theme.ToString(), settings.PollingRate.ToString(), settings.TimeRange.ToString());
+            settings.Language.ToString(),
+            settings.Theme.ToString(),
+            settings.PollingRate.ToString(),
+            settings.TimeRange.ToString(),
+            settings.Quantities.ToString());
 
         try
         {
@@ -84,6 +89,7 @@ internal sealed class SettingsStore(string file)
             Theme = Parse(content?.Theme, defaults.Theme),
             PollingRate = Parse(content?.PollingRate, defaults.PollingRate),
             TimeRange = Parse(content?.TimeRange, defaults.TimeRange),
+            Quantities = ParseQuantities(content?.Quantities, defaults.Quantities),
         };
     }
 
@@ -91,6 +97,12 @@ internal sealed class SettingsStore(string file)
         where T : struct, Enum
     {
         return Enum.TryParse<T>(text, out var value) && Enum.IsDefined(value) ? value : fallback;
+    }
+
+    /// <summary>Several quantities are a combination, which is not defined by itself.</summary>
+    private static Quantity ParseQuantities(string? text, Quantity fallback)
+    {
+        return Enum.TryParse<Quantity>(text, out var value) && (value & ~Quantity.All) == Quantity.None ? value : fallback;
     }
 
     /// <summary>The next change would overwrite the file, which the user may want to repair.</summary>

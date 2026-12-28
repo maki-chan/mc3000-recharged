@@ -10,6 +10,10 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="ScottPlot" Version="5.1.59" />
+
+    <!-- ScottPlot brings its own copy of Skia for Linux, which would replace the one of Avalonia. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.0" ExcludeAssets="all" />
   </ItemGroup>
 
   <ItemGroup>

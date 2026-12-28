@@ -34,6 +34,9 @@ internal sealed class SlotViewModel : ObservableObject
 
     internal event EventHandler? SelectionChanged;
 
+    /// <summary>Raised if the user wants to see the large chart of this slot.</summary>
+    internal event EventHandler? ChartRequested;
+
     #endregion
 
     #region Properties
@@ -78,6 +81,10 @@ internal sealed class SlotViewModel : ObservableObject
 
     public bool HasResistance => _data?.InternalResistanceMilliohm is not null;
 
+    public string Energy => $"{Format(_data?.EnergyMwh / MilliPerUnit, "F2")} Wh";
+
+    public string Power => $"{Format(_data?.PowerMw / MilliPerUnit, "F2")} W";
+
     public string RunTime => _data is { Elapsed: var elapsed }
         ? string.Create(CultureInfo.InvariantCulture, $"{(int)elapsed.TotalHours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}")
         : NoValue;
@@ -91,6 +98,8 @@ internal sealed class SlotViewModel : ObservableObject
     public string? AbortReason => _abort.Last is { } abort ? _localizer.Format(TextKey.AbortedReason, abort.Time.LocalDateTime) : null;
 
     public Command HideAbortCommand { get; }
+
+    public Command OpenChartCommand { get; }
 
     /// <summary>True if the sidebar shows the settings of this slot.</summary>
     public bool IsSelected
@@ -108,6 +117,9 @@ internal sealed class SlotViewModel : ObservableObject
 
     /// <summary>Null until there are enough values.</summary>
     public VoltageCurve? Curve { get; private set; }
+
+    /// <summary>All readings since the start of the app, for the large chart.</summary>
+    internal SlotHistory Readings { get; } = new();
 
     internal bool IsRunning => _data?.Status.IsWorking ?? false;
 
@@ -157,6 +169,7 @@ internal sealed class SlotViewModel : ObservableObject
         _localizer = localizer;
         TimeRange = timeRange;
         HideAbortCommand = new Command(HideAbort);
+        OpenChartCommand = new Command(() => ChartRequested?.Invoke(this, EventArgs.Empty));
     }
 
     #endregion
@@ -177,6 +190,7 @@ internal sealed class SlotViewModel : ObservableObject
         _data = data;
         _voltage.Add(reading.Timestamp, data);
         _abort.Add(reading.Timestamp, data);
+        Readings.Add(reading.Timestamp, data, _voltage.State);
 
         // The curve only shows voltages that are current.
         if (_voltage.State == VoltageState.Live && _history.Add(reading.Timestamp, data.VoltageMv))
@@ -188,7 +202,11 @@ internal sealed class SlotViewModel : ObservableObject
     }
 
     /// <summary>Called if the charger was connected or the connection was lost.</summary>
-    internal void Interrupt() => _abort.Interrupt();
+    internal void Interrupt()
+    {
+        _abort.Interrupt();
+        Readings.Interrupt();
+    }
 
     internal void Refresh() => RaiseAllChanged();
 

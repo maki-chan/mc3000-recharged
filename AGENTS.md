@@ -50,7 +50,7 @@ Inside `App`:
 - The charger does not answer requests to start and stop. `ProgramControlViewModel` watches the slots for the effect, and does not allow starting until the state is clear. Stopping must stay possible in case of doubt. Never repeat these requests automatically, because a second stop opens the setup menu of the charger.
 - `Editing` holds the changes to the settings of the selected slots until they are written. Settings that differ between the slots are "mixed" and are only written if the user has set a new value.
 - `Settings` stores the settings of the app in a JSON file in the user's folder for application data.
-- `Localization` and `Resources` hold the texts, `Charts` the history and the small curves.
+- `Localization` and `Resources` hold the texts, `Charts` the readings, the small curves on the cards and the large chart. The large chart uses ScottPlot for its axes and grid, but draws the curves on its own. This happens in another thread, so every access to `SlotHistory` outside of the user interface needs its lock. While readings arrive, the end of the curves is about one reading behind, so that they grow smoothly (`LiveMotion`). The readings and the values below the mouse are never smoothed.
 - `ViewModels` hold the state of the `Views`. `Styles` hold colors, icons and the look of the controls.
 
 ## Commands

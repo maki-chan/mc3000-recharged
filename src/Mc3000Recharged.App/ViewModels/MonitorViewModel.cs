@@ -26,6 +26,9 @@ internal sealed class MonitorViewModel : ObservableObject
     /// <summary>The sidebar with the settings of the selected slots.</summary>
     public SlotSettingsViewModel SlotSettings { get; }
 
+    /// <summary>The large chart of one slot. As long as it is open, it replaces the four cards.</summary>
+    public SlotChartViewModel SlotChart { get; }
+
     public string SelectionText => SelectedCount == 0
         ? _localizer[TextKey.NoSlotSelected]
         : _localizer.Format(TextKey.SlotsSelected, SelectedCount, Slots.Count);
@@ -73,7 +76,11 @@ internal sealed class MonitorViewModel : ObservableObject
         TimeRanges = [.. Enum.GetValues<TimeRange>().Select(range => new Choice(
             () => localizer[range.Text],
             () => settings.Current.TimeRange == range,
-            () => settings.Change(current => current with { TimeRange = range })))];
+            () => settings.Change(current => current with { TimeRange = range }))
+        {
+            GetNotRecommendedReason = range.Duration is null ? () => localizer[TextKey.TimeRangeAllHint] : null,
+        })];
+        SlotChart = new SlotChartViewModel(settings, localizer, this);
 
         settings.Changed += (_, _) => Refresh();
         localizer.LanguageChanged += (_, _) => Refresh();
@@ -82,6 +89,7 @@ internal sealed class MonitorViewModel : ObservableObject
         foreach (var slot in Slots)
         {
             slot.SelectionChanged += (_, _) => RaiseAllChanged();
+            slot.ChartRequested += (_, _) => SlotChart.Open(slot);
         }
     }
 
@@ -97,6 +105,10 @@ internal sealed class MonitorViewModel : ObservableObject
             slot.IsSelected = slots.Contains(slot);
         }
     }
+
+    /// <summary>Goes back to the selection before the last click, including the changes that were not written yet.</summary>
+    /// <param name="slot">The slot that the user has clicked.</param>
+    internal void UndoClick(SlotViewModel slot) => SlotSettings.KeepChanges(() => slot.IsSelected = !slot.IsSelected);
 
     #endregion
 

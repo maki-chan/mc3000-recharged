@@ -6,10 +6,13 @@
   <StreamGeometry x:Key="ActivityIcon">M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2</StreamGeometry>
   <StreamGeometry x:Key="AppWindowIcon">M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M14 4v4 M18 4v4 M2 8h20</StreamGeometry>
   <StreamGeometry x:Key="ArrowDownIcon">M12 5v14 M19 12l-7 7-7-7</StreamGeometry>
+  <StreamGeometry x:Key="ArrowLeftIcon">M12 19l-7-7 7-7 M19 12H5</StreamGeometry>
+  <StreamGeometry x:Key="ChartLineIcon">M3 3v16a2 2 0 0 0 2 2h16 M19 9l-5 5-4-4-3 3</StreamGeometry>
   <StreamGeometry x:Key="CheckIcon">M20 6 9 17l-5-5</StreamGeometry>
   <StreamGeometry x:Key="ChevronDownIcon">M6 9l6 6 6-6</StreamGeometry>
   <StreamGeometry x:Key="ChevronRightIcon">M9 18l6-6-6-6</StreamGeometry>
   <StreamGeometry x:Key="CircleCheckIcon">M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0z M16 9l-5.5 5.5L8 12</StreamGeometry>
+  <StreamGeometry x:Key="ClockIcon">M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0z M12 6v6l4 2</StreamGeometry>
   <StreamGeometry x:Key="CpuIcon">M12 20v2 M12 2v2 M17 20v2 M17 2v2 M2 12h2 M2 17h2 M2 7h2 M20 12h2 M20 17h2 M20 7h2 M7 20v2 M7 2v2 M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z</StreamGeometry>
   <StreamGeometry x:Key="FlaskConicalIcon">M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2 M6.453 15h11.094 M8.5 2h7</StreamGeometry>
   <StreamGeometry x:Key="GaugeIcon">M12 14l4-4 M3.34 19a10 10 0 1 1 17.32 0</StreamGeometry>
@@ -17,6 +20,7 @@
   <StreamGeometry x:Key="LockIcon">M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z M7 11V7a5 5 0 0 1 10 0v4</StreamGeometry>
   <StreamGeometry x:Key="OctagonAlertIcon">M12 16h.01 M12 8v4 M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z</StreamGeometry>
   <StreamGeometry x:Key="PauseIcon">M15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M6 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z</StreamGeometry>
+  <StreamGeometry x:Key="PencilIcon">M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z M15 5l4 4</StreamGeometry>
   <StreamGeometry x:Key="PlayIcon">M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z</StreamGeometry>
   <StreamGeometry x:Key="PlugIcon">M12 22v-5 M15 8V2 M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z M9 8V2</StreamGeometry>
   <StreamGeometry x:Key="PowerIcon">M12 2v10 M18.4 6.6a9 9 0 1 1-12.77.04</StreamGeometry>
