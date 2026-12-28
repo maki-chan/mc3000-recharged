@@ -14,6 +14,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 - Never bypass, weaken or remove the checks before sending: `CommandGuard`, `SettingsValidator`, `BatteryLimits`, and the write sequence and the checks before starting and stopping in `Mc3000Client`. Everything that is sent goes through `Mc3000Client`.
 - Never raise a limit or allow a new value without a source for it and tests for both sides of the limit. If the source is missing, ask.
 - Use the simulated charger. Do not connect to a real charger unless the person you work for has asked for it. Even then, only read (`0x55`, `0x5A`, `0x5F`). Writing settings, starting and stopping each need their explicit approval first.
+- Automated tests, and any run in which you operate the app yourself (for example by clicking through it), only ever use the simulated charger: start the app with `--simulate`. Never run them against a real charger, not even read-only. Only a person operates the app with a real charger.
 - Do not claim that something works on a real charger if only the simulator was used.
 
 ## Projects
