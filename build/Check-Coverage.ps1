@@ -19,7 +19,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 $projects = @(
     @{ Name = 'Mc3000Recharged.Core'; Title = 'Core'; Lines = 95; Branches = 90; Required = $true }
     @{ Name = 'mc3000'; Title = 'CLI'; Lines = 85; Branches = 80; Required = $false }
-    @{ Name = 'Mc3000Recharged.App'; Title = 'App'; Lines = 85; Branches = 70; Required = $false }
+    @{ Name = 'Mc3000Recharged.App'; Title = 'App'; Lines = 85; Branches = 80; Required = $false }
 )
 
 # These classes need a real charger, so no test can reach them. Name each class on its own instead of using a pattern,

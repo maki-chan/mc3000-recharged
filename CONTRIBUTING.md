@@ -50,7 +50,7 @@ GitHub also measures which code the tests reach, and attaches a readable report 
 | --- | --- | --- | --- |
 | Library (`Core`) | 95 % | 90 % | The check fails |
 | Command line program (`Cli`) | 85 % | 80 % | Warning |
-| Desktop app (`App`) | 85 % | 70 % | Warning |
+| Desktop app (`App`) | 85 % | 80 % | Warning |
 
 The limit of the library does not include `HidChargerDevice` and `HidChargerTransport`, because they need a real charger. You can run the same check yourself with PowerShell 7. The report is then in `artifacts/coverage/report`:
 
