@@ -12,6 +12,12 @@ public enum SlotStatus : byte
     InputVoltageHigh = 129,
     Adc1Error = 130,
     Adc2Error = 131,
+
+    /// <summary>
+    /// The battery was taken out while the slot was running. Confirmed with firmware 1.27, whose display says "Connection Break".
+    /// The slot is in standby again after about a second. If the contact is only lost for a moment, the error stays until the battery
+    /// is taken out.
+    /// </summary>
     BatteryBreak = 132,
 
     /// <summary>

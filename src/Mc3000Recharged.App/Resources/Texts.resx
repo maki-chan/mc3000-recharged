@@ -100,7 +100,7 @@
     <value>ADC 2 error</value>
   </data>
   <data name="StatusBatteryBreak" xml:space="preserve">
-    <value>Battery break</value>
+    <value>Connection break</value>
   </data>
   <data name="StatusCheckVoltage" xml:space="preserve">
     <value>Check voltage</value>

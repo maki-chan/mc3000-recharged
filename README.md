@@ -140,6 +140,17 @@ Tests with NiMH batteries have also shown:
   that may be old as the last measurement, until it changes.
 - Byte 27 of the live data contains the LEDs of all slots. The LED of an empty slot is off. This is how the application
   recognizes that there is no battery.
+- While three slots were discharging with 500 mA, the current was reported without a sign. Capacity, energy, power, and run
+  time matched what follows from current, voltage, and time during three and a half minutes. They have not been compared with
+  the display.
+- When a battery was taken out while its slot was discharging, the slot reported error 132 for about a second, with its LED
+  off, and then standby. The display said "Connection Break" for a moment, and then "No Battery". After the battery was
+  inserted again, the slot stayed in standby and reported the current voltage. The other slots were not affected. This was
+  the same with two slots.
+- When the contact to the battery was only lost for a moment, "Connection Break" stayed. It went away after the battery was
+  taken out until the display said "No Battery". After the battery was inserted again, the slot could be started with the
+  application. This was observed by a user at the charger. Presumably, the firmware takes only a longer interruption for a
+  battery that was taken out, but this has not been checked.
 - Error 133 went away by itself after about 16 seconds, and the slot was in standby again. This was measured once. Whether
   other errors do the same is unknown.
 - The commands to start and stop work. The setup menu stayed closed when running slots were stopped. While all slots were
@@ -152,8 +163,8 @@ Known from an analysis of firmware 1.27, but not checked with a real charger yet
 
 - Settings response: trickle time and rest after discharging (bytes 30 and 31), which were always 0 in the test
 - The mode codes of NiZn and RAM batteries
-- The names of the error codes. Only 133 has been compared with the display of a real charger, which said "Check Voltage"
-  after starting with NiMH batteries in slots that were set to Li-ion.
+- The names of the error codes, except 132 ("Connection Break") and 133. For the latter, the display said "Check Voltage" after
+  starting with NiMH batteries in slots that were set to Li-ion.
 - A capacity limit or restart voltage of 0 means off. The charger reports both values, but their effect is untested.
 - The command to stop opens the setup menu if no slot is running, and the command to start only clears the errors if there
   are any.
