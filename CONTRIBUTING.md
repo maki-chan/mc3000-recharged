@@ -4,7 +4,7 @@ Thanks for your interest in improving MC3000 Recharged, an unofficial, open-sour
 
 ## Reporting bugs
 
-Search the existing issues first. If your problem is new, open an issue with steps to reproduce it, what you expected and what happened instead. Please include:
+Report vulnerabilities privately, see [SECURITY.md](SECURITY.md). For everything else, search the existing issues first. If your problem is new, open an issue with steps to reproduce it, what you expected and what happened instead. Please include:
 
 - the app version or commit
 - your operating system and its version

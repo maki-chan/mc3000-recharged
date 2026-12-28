@@ -237,6 +237,10 @@ Still unknown:
 
 - Whether the charger accepts the command to stop during the first seconds after a start, when it hardly answers
 
+## Security
+
+Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 [MIT](LICENSE)
