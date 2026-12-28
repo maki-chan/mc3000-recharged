@@ -1,5 +1,6 @@
 using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.Core.Client;
+using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Exceptions;
 using Mc3000Recharged.Core.Simulation;
 
@@ -8,11 +9,20 @@ namespace Mc3000Recharged.App.Tests.Support;
 /// <summary>Connects to a simulated charger that the test can control, unplug and plug in again.</summary>
 internal sealed class TestConnector : IChargerConnector
 {
+    #region Fields
+
+    private SimulatedCharger? _charger;
+
+    #endregion
+
     #region Properties
 
     public bool IsSimulated { get; init; } = true;
 
-    internal SimulatedCharger Charger { get; private set; } = SimulatedCharger.CreateDemo();
+    /// <summary>The same as in the app: only the simulated charger can be written.</summary>
+    public TransportAccess Access => IsSimulated ? TransportAccess.ReadWrite : TransportAccess.ReadOnly;
+
+    internal SimulatedCharger Charger => _charger ??= SimulatedCharger.CreateDemo(new SimulatedChargerOptions { Access = Access });
 
     internal bool IsPluggedIn { get; set; } = true;
 
@@ -35,7 +45,7 @@ internal sealed class TestConnector : IChargerConnector
         // A closed connection cannot be used again, just like with a real charger.
         if (!Charger.IsConnected)
         {
-            Charger = SimulatedCharger.CreateDemo();
+            _charger = null;
         }
 
         return Mc3000Client.ConnectAsync(Charger, cancellationToken: cancellationToken);

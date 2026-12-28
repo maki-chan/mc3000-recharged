@@ -89,6 +89,7 @@ internal sealed class MainViewModel : ObservableObject
         _localizer = localizer;
         _monitor = monitor;
         Monitor = new MonitorViewModel(settings, localizer, monitor);
+        var control = Monitor.ProgramControl;
         Settings = new SettingsViewModel(settings, localizer, () => IsSettingsOpen = false);
         OpenSettingsCommand = new Command(() => IsSettingsOpen = true);
         Pages =
@@ -100,11 +101,22 @@ internal sealed class MainViewModel : ObservableObject
         Notices =
         [
             CreateNotice(NoticeKind.Warning, TextKey.ChargerLostTitle, TextKey.ChargerLostMessage, () => monitor.State == ConnectionState.Lost),
+            new Notice(
+                NoticeKind.Error,
+                () => localizer[TextKey.NotStartedTitle],
+                () => localizer.Format(TextKey.StartRejectedMessage, localizer.NameSlots(control.RejectedSlots)),
+                () => control.RejectedSlots.Count > 0)
+            {
+                GetActionText = () => localizer[TextKey.ShowSettings],
+                ActionCommand = new Command(ShowRejectedSlots),
+            },
+            CreateNotice(NoticeKind.Warning, TextKey.NotStartedTitle, TextKey.StartFailedMessage, () => control.HasStartFailed),
         ];
 
         settings.Changed += (_, _) => Refresh();
         localizer.LanguageChanged += (_, _) => Refresh();
         monitor.StateChanged += (_, _) => Refresh();
+        control.PropertyChanged += (_, _) => RefreshNotices();
 
         // The slots were updated before, because their view model is older and gets the event first.
         monitor.ReadingReceived += (_, _) => RaiseAllChanged();
@@ -137,12 +149,22 @@ internal sealed class MainViewModel : ObservableObject
             page.Refresh();
         }
 
+        RefreshNotices();
+        RaiseAllChanged();
+    }
+
+    private void RefreshNotices()
+    {
         foreach (var notice in Notices)
         {
             notice.Refresh();
         }
+    }
 
-        RaiseAllChanged();
+    private void ShowRejectedSlots()
+    {
+        Monitor.Select([.. Monitor.ProgramControl.RejectedSlots.Select(slot => Monitor.Slots[slot])]);
+        ShowPage(AppPage.Monitor);
     }
 
     #endregion

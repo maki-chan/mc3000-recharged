@@ -4,6 +4,7 @@ using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.Core.Client;
+using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Protocol;
 
 namespace Mc3000Recharged.App.ViewModels;
@@ -24,6 +25,12 @@ internal sealed class SlotViewModel : ObservableObject
     private readonly Localizer _localizer;
     private readonly int _slot;
     private LiveData? _data;
+
+    #endregion
+
+    #region Events
+
+    internal event EventHandler? SelectionChanged;
 
     #endregion
 
@@ -54,8 +61,27 @@ internal sealed class SlotViewModel : ObservableObject
         ? string.Create(CultureInfo.InvariantCulture, $"{(int)elapsed.TotalHours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}")
         : NoValue;
 
+    /// <summary>True if the sidebar shows the settings of this slot.</summary>
+    public bool IsSelected
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                Set(ref field, value);
+                SelectionChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
     /// <summary>Null until there are enough values.</summary>
     public VoltageCurve? Curve { get; private set; }
+
+    internal bool IsRunning => _data?.Status.IsWorking ?? false;
+
+    /// <summary>The battery type and the mode that the slot is set to. Null before the first reading.</summary>
+    internal (BatteryType Type, ChargeMode Mode)? Program => _data is { } data ? (data.BatteryType, data.Mode) : null;
 
     /// <summary>The latest known temperature of the charger itself.</summary>
     internal decimal? ChargerTemperatureC => _data?.ChargerTemperatureC;

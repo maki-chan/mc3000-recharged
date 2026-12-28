@@ -19,6 +19,10 @@
     <Setter Property="FontSize" Value="13" />
   </Style>
 
+  <Style Selector="TextBlock.hint">
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
   <!-- Buttons that only show an icon need a name for screen readers. -->
   <Style Selector="Button.icon">
     <Setter Property="Background" Value="Transparent" />
@@ -46,6 +50,133 @@
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
     <Setter Property="Opacity" Value="0.9" />
+  </Style>
+
+  <!-- A disabled button keeps its shape, so that everyone can see that it exists. -->
+  <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+
+  <Style Selector="Button.outlined, Button.start, Button.stop">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Height" Value="36" />
+    <Setter Property="Padding" Value="13,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
+    </Style>
+    <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="Opacity" Value="0.7" />
+    </Style>
+  </Style>
+
+  <!-- Starting and stopping. Only the more likely one of both is filled. -->
+  <Style Selector="Button.start">
+    <Setter Property="Foreground" Value="{DynamicResource StartBrush}" />
+  </Style>
+  <Style Selector="Button.stop">
+    <Setter Property="Foreground" Value="{DynamicResource StopBrush}" />
+  </Style>
+  <Style Selector="Button.start.filled:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource StartBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource StartBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnStartBrush}" />
+  </Style>
+  <Style Selector="Button.stop.filled:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource StopBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource StopBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnStopBrush}" />
+  </Style>
+  <Style Selector="Button.filled:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Opacity" Value="0.9" />
+  </Style>
+
+  <Style Selector="Button.link">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+  </Style>
+
+  <!-- Opens and closes a part of the page below it. -->
+  <Style Selector="ToggleButton.more">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+    </Style>
+  </Style>
+
+  <Style Selector="CheckBox.card">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <!-- The template is higher than the box itself, which would move everything below it. -->
+    <Setter Property="Margin" Value="0,-6" />
+    <Setter Property="Padding" Value="8,0,0,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Style Selector="^:checked /template/ Path#CheckGlyph">
+      <Setter Property="Fill" Value="{DynamicResource OnAccentBrush}" />
+    </Style>
+  </Style>
+
+  <Style Selector="TextBox.field">
+    <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Style Selector="^ /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+    </Style>
+  </Style>
+  <!-- "Mixed" is important, so it is not as pale as other placeholders. -->
+  <Style Selector="TextBox.field /template/ TextBlock, ComboBox.field /template/ TextBlock">
+    <Setter Property="FontStyle" Value="Italic" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="TextBox.field.changed /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="TextBox.field.invalid /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="ComboBox.field">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="ComboBox.field.changed /template/ Border#Background">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="ComboBox.field.invalid /template/ Border#Background">
+    <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
   </Style>
 
   <Style Selector="ComboBox">

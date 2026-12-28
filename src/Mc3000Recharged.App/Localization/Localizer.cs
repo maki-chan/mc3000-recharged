@@ -59,6 +59,19 @@ internal sealed class Localizer(AppLanguage language)
 
     internal string Format(TextKey key, params object[] values) => string.Format(Culture, this[key], values);
 
+    /// <summary>Returns the numbers of the slots, for example "1, 2 and 4".</summary>
+    /// <param name="slots">Zero-based indexes, at least one.</param>
+    internal string ListSlots(IReadOnlyList<int> slots)
+    {
+        var numbers = slots.Select(slot => (slot + 1).ToString(Culture)).ToArray();
+
+        return numbers.Length > 1 ? Format(TextKey.ListEnd, string.Join(", ", numbers[..^1]), numbers[^1]) : numbers[0];
+    }
+
+    /// <summary>Returns the names of the slots, for example "Slot 3" or "Slots 1, 2 and 4".</summary>
+    /// <param name="slots">Zero-based indexes, at least one.</param>
+    internal string NameSlots(IReadOnlyList<int> slots) => Format(slots.Count > 1 ? TextKey.SlotList : TextKey.Slot, ListSlots(slots));
+
     /// <summary>Creates resources with all texts, which XAML can use.</summary>
     internal ResourceDictionary CreateResources()
     {

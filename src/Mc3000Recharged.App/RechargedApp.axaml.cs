@@ -1,11 +1,10 @@
-using System.Runtime.ExceptionServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.Views;
 
@@ -61,12 +60,7 @@ internal sealed class RechargedApp : Application
         var stop = new CancellationTokenSource();
         desktop.Exit += (_, _) => stop.Cancel();
 
-        // An unexpected error must end the app. Otherwise it would go on showing values that are no longer updated.
-        _ = session.Monitor.RunAsync(stop.Token).ContinueWith(
-            task => Dispatcher.UIThread.Post(() => ExceptionDispatchInfo.Throw(task.Exception?.InnerException ?? new InvalidOperationException())),
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
+        session.Monitor.RunAsync(stop.Token).EndAppOnError();
     }
 
     private void ApplyTheme(AppTheme theme)

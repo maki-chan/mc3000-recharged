@@ -1,10 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
+using Mc3000Recharged.App.ViewModels;
 
 namespace Mc3000Recharged.App.Views;
 
-/// <summary>Shows the live values of one slot.</summary>
+/// <summary>Shows the live values of one slot, and selects it for the sidebar.</summary>
 internal sealed partial class SlotCard : UserControl
 {
     #region Fields
@@ -27,6 +30,21 @@ internal sealed partial class SlotCard : UserControl
     #region Constructors
 
     public SlotCard() => InitializeComponent();
+
+    #endregion
+
+    #region Private Methods
+
+    /// <summary>The whole card works like its check box, which is much smaller.</summary>
+    private void OnCardTapped(object? sender, TappedEventArgs e)
+    {
+        var isCheckBox = (e.Source as Visual)?.FindAncestorOfType<CheckBox>(includeSelf: true) is not null;
+
+        if (!isCheckBox && DataContext is SlotViewModel slot)
+        {
+            slot.IsSelected = !slot.IsSelected;
+        }
+    }
 
     #endregion
 }

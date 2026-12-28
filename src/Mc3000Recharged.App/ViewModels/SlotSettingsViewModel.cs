@@ -1,0 +1,497 @@
+using Mc3000Recharged.App.Connection;
+using Mc3000Recharged.App.Editing;
+using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Exceptions;
+using Mc3000Recharged.App.Localization;
+using Mc3000Recharged.Core.Enums;
+using Mc3000Recharged.Core.Exceptions;
+using Mc3000Recharged.Core.Protocol;
+
+namespace Mc3000Recharged.App.ViewModels;
+
+/// <summary>
+/// The sidebar with the settings of the selected slots. Changes are only written when the user asks for it, and only if the
+/// connection allows it.
+/// </summary>
+internal sealed class SlotSettingsViewModel : ObservableObject
+{
+    #region Constants
+
+    private const int SlotsCalledBoth = 2;
+
+    #endregion
+
+    #region Fields
+
+    private readonly ChargerMonitor _monitor;
+    private readonly Localizer _localizer;
+    private readonly IReadOnlyList<SlotViewModel> _slots;
+    private readonly SettingsDraft _draft = new();
+    private readonly IReadOnlyList<SettingField> _fields;
+
+    /// <summary>What each slot was set to at its last reading.</summary>
+    private readonly (BatteryType Type, ChargeMode Mode)?[] _programs;
+
+    /// <summary>Counts the attempts to read the settings, so that only the latest one has an effect.</summary>
+    private int _loadCount;
+
+    private bool _isLoading;
+    private bool _isWriting;
+    private bool _isWritten;
+
+    /// <summary>The slots of the last write that did not work, and the most important reason.</summary>
+    private (IReadOnlyList<int> Slots, ChargerException Reason)? _failure;
+
+    #endregion
+
+    #region Properties
+
+    public ProgramControlViewModel ProgramControl { get; }
+
+    public bool IsOpen => Selection.Count > 0;
+
+    public string? Title => Selection.Count > 0 ? _localizer.NameSlots(Selection) : null;
+
+    /// <summary>Which slots a change applies to. Null if nothing can be changed.</summary>
+    public string? Scope
+    {
+        get
+        {
+            if (!CanEdit)
+            {
+                return null;
+            }
+
+            return Selection.Count switch
+            {
+                1 => _localizer[TextKey.AppliesToOne],
+                SlotsCalledBoth => _localizer[TextKey.AppliesToBoth],
+                var count => _localizer.Format(TextKey.AppliesToAll, count),
+            };
+        }
+    }
+
+    public IReadOnlyList<SettingField> BatteryFields { get; }
+
+    public IReadOnlyList<SettingField> ProgramFields { get; }
+
+    public IReadOnlyList<SettingField> ProtectionFields { get; }
+
+    /// <summary>Also contains the fields of the program, because those that are not important now are shown here.</summary>
+    public IReadOnlyList<SettingField> MoreFields { get; }
+
+    public bool IsMoreOpen
+    {
+        get;
+        set => Set(ref field, value);
+    }
+
+    /// <summary>False if the settings of this charger can only be read.</summary>
+    public bool CanEdit => _monitor.CanWrite;
+
+    public bool IsReady => !_isLoading && !_isWriting;
+
+    /// <summary>False until the settings were read for the first time.</summary>
+    public bool HasSettings => _draft.Originals.Count > 0 && !HasLoadFailed;
+
+    public bool HasLoadFailed { get; private set; }
+
+    public FooterKind FooterKind
+    {
+        get
+        {
+            if (!CanEdit)
+            {
+                return FooterKind.ReadOnly;
+            }
+
+            if (IsStartOffered)
+            {
+                return FooterKind.Success;
+            }
+
+            return _failure is not null || HasInvalidValues || UnsupportedSlots.Count > 0 ? FooterKind.Warning : FooterKind.Information;
+        }
+    }
+
+    public string? FooterTitle => GetFooter().Title;
+
+    public string? FooterText => GetFooter().Text;
+
+    public string WriteText => Selection.Count == 1
+        ? _localizer.Format(TextKey.WriteToSlot, Selection[0] + 1)
+        : _localizer.Format(TextKey.WriteToSlots, Selection.Count);
+
+    public bool CanWrite => CanEdit
+        && IsReady
+        && HasSettings
+        && _monitor.State == ConnectionState.Connected
+        && _draft.ChangeCount > 0
+        && !HasInvalidValues
+        && UnsupportedSlots.Count == 0
+        && RunningSlots.Count == 0;
+
+    public bool CanDiscard => IsReady && (_draft.ChangeCount > 0 || HasInvalidValues);
+
+    /// <summary>True after the settings were written, until something is running or changed.</summary>
+    public bool IsStartOffered => _isWritten && _draft.ChangeCount == 0 && !HasInvalidValues && !ProgramControl.IsRunning;
+
+    /// <summary>True if there are buttons to write and to discard.</summary>
+    public bool IsWriteOffered => CanEdit && !IsStartOffered;
+
+    public Command CloseCommand { get; }
+
+    public Command RetryCommand { get; }
+
+    public Command DiscardCommand { get; }
+
+    public Command WriteCommand { get; }
+
+    private IReadOnlyList<int> Selection => FindSlots(slot => _slots[slot].IsSelected);
+
+    private IReadOnlyList<int> RunningSlots => FindSlots(slot => _slots[slot] is { IsSelected: true, IsRunning: true });
+
+    /// <summary>The library does not write to slots with these battery types, not even to change the type.</summary>
+    private IReadOnlyList<int> UnsupportedSlots =>
+        FindSlots(slot => _draft.Originals.TryGetValue(slot, out var settings) && !SettingsValidator.IsWritable(settings.BatteryType));
+
+    /// <summary>The last check is the one that decides before writing, so nothing is offered that it would refuse.</summary>
+    private bool HasInvalidValues => _fields.Any(x => x.Error is not null)
+        || _draft.Wanted.Any(slot => SettingsValidator.Validate(slot.Settings).Count > 0);
+
+    #endregion
+
+    #region Constructors
+
+    internal SlotSettingsViewModel(
+        ChargerMonitor monitor, Localizer localizer, IReadOnlyList<SlotViewModel> slots, ProgramControlViewModel programControl)
+    {
+        _monitor = monitor;
+        _localizer = localizer;
+        _slots = slots;
+        _programs = [.. slots.Select(slot => slot.Program)];
+        ProgramControl = programControl;
+        CloseCommand = new Command(Close);
+        RetryCommand = new Command(LoadAsync);
+        DiscardCommand = new Command(Discard);
+        WriteCommand = new Command(WriteAsync);
+        BatteryFields = [CreateChoice(SlotSetting.BatteryType), CreateNumber(SlotSetting.CapacityLimit)];
+        ProgramFields =
+        [
+            CreateChoice(SlotSetting.Mode),
+            CreateNumber(SlotSetting.ChargeCurrent),
+            CreateNumber(SlotSetting.ChargeEndVoltage),
+            CreateNumber(SlotSetting.DischargeCurrent),
+            CreateNumber(SlotSetting.DischargeEndVoltage),
+            CreateChoice(SlotSetting.CycleMode),
+            CreateNumber(SlotSetting.Cycles),
+            CreateNumber(SlotSetting.DeltaPeak),
+            CreateNumber(SlotSetting.TrickleCurrent),
+        ];
+        ProtectionFields = [CreateNumber(SlotSetting.CutOffTemperature), CreateNumber(SlotSetting.TimeLimit)];
+        MoreFields =
+        [
+            .. ProgramFields,
+            CreateNumber(SlotSetting.ChargeEndCurrent),
+            CreateNumber(SlotSetting.DischargeEndCurrent),
+            CreateNumber(SlotSetting.RestAfterCharging),
+            CreateNumber(SlotSetting.RestAfterDischarging),
+            CreateChoice(SlotSetting.TrickleTime),
+            CreateNumber(SlotSetting.RestartVoltage),
+        ];
+        _fields = [.. BatteryFields, .. MoreFields, .. ProtectionFields];
+
+        localizer.LanguageChanged += (_, _) => ForgetInputs();
+        programControl.PropertyChanged += (_, _) => OnProgramControlChanged();
+        monitor.StateChanged += (_, _) => OnStateChanged();
+        monitor.ReadingReceived += (_, reading) => OnReadingReceived(reading.Slot);
+
+        foreach (var slot in slots)
+        {
+            slot.SelectionChanged += (_, _) => OnSelectionChanged();
+        }
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private IReadOnlyList<int> FindSlots(Func<int, bool> condition) => [.. Enumerable.Range(0, _slots.Count).Where(condition)];
+
+    /// <summary>Does not wait for the answers.</summary>
+    private void Load() => RetryCommand.Execute(null);
+
+    private NumberField CreateNumber(SlotSetting setting) => new(setting, _draft, _localizer, CanEdit, OnFieldChanged);
+
+    private ChoiceField CreateChoice(SlotSetting setting) => new(setting, _draft, _localizer, CanEdit, OnFieldChanged);
+
+    /// <summary>Returns the message for the most important reason why nothing can be written, or what would be written.</summary>
+    private (string? Title, string? Text) GetFooter()
+    {
+        if (!CanEdit)
+        {
+            return (_localizer[TextKey.ReadOnlyTitle], _localizer[TextKey.ReadOnlyMessage]);
+        }
+
+        if (_failure is { } failure)
+        {
+            return DescribeFailure(failure.Slots, failure.Reason);
+        }
+
+        if (_monitor.State != ConnectionState.Connected)
+        {
+            return (_localizer[TextKey.ConnectionLost], _localizer[TextKey.WriteAfterConnecting]);
+        }
+
+        if (UnsupportedSlots is { Count: > 0 } unsupported)
+        {
+            return (_localizer[TextKey.UnsupportedTitle], _localizer.Format(TextKey.UnsupportedMessage, _localizer.NameSlots(unsupported)));
+        }
+
+        if (HasInvalidValues)
+        {
+            return (_localizer[TextKey.InvalidTitle], _localizer[TextKey.InvalidMessage]);
+        }
+
+        if (RunningSlots is { Count: > 0 } running)
+        {
+            return (_localizer[TextKey.RunningTitle], _localizer.Format(TextKey.RunningMessage, _localizer.NameSlots(running)));
+        }
+
+        return IsStartOffered ? (_localizer[TextKey.WrittenTitle], DescribeStart()) : (null, DescribeChanges());
+    }
+
+    private (string? Title, string? Text) DescribeFailure(IReadOnlyList<int> slots, ChargerException reason)
+    {
+        var (title, text) = reason switch
+        {
+            SettingsNotVerifiedException => (TextKey.UncertainTitle, TextKey.UncertainMessage),
+            SettingsChangedException => (TextKey.NotWrittenTitle, TextKey.ChangedMeanwhileMessage),
+            SettingsRejectedException => (TextKey.NotWrittenTitle, TextKey.WriteRejectedMessage),
+            _ => (TextKey.NotWrittenTitle, TextKey.WriteFailedMessage),
+        };
+
+        return (_localizer.Format(title, _localizer.NameSlots(slots)), _localizer[text]);
+    }
+
+    private string DescribeStart()
+    {
+        return Selection.Count < _slots.Count
+            ? _localizer.Format(TextKey.StartsOtherSlots, _localizer.ListSlots(Selection))
+            : _localizer[TextKey.StartsAllSlots];
+    }
+
+    private string DescribeChanges()
+    {
+        var count = _draft.ChangeCount;
+
+        if (count == 0)
+        {
+            return _localizer[TextKey.NoChanges];
+        }
+
+        var text = count == 1 ? _localizer[TextKey.OneChange] : _localizer.Format(TextKey.ManyChanges, count);
+
+        return _fields.Any(x => x.IsMixed) ? $"{text} {_localizer[TextKey.MixedStays]}" : text;
+    }
+
+    private void Close()
+    {
+        foreach (var slot in _slots)
+        {
+            slot.IsSelected = false;
+        }
+    }
+
+    private void OnSelectionChanged()
+    {
+        ForgetResult();
+
+        if (Selection.Count == 0)
+        {
+            _draft.Discard();
+            IsMoreOpen = false;
+        }
+
+        Load();
+    }
+
+    private void OnStateChanged()
+    {
+        // The settings may have changed without a connection, or belong to another charger.
+        if (_monitor.State == ConnectionState.Connected && Selection.Count > 0)
+        {
+            Load();
+        }
+
+        Refresh();
+    }
+
+    private void OnReadingReceived(int slot)
+    {
+        var program = _slots[slot].Program;
+
+        if (program == _programs[slot])
+        {
+            return;
+        }
+
+        _programs[slot] = program;
+
+        // Someone may have chosen another program at the charger. After writing, the settings are read anyway.
+        if (_slots[slot].IsSelected && IsReady)
+        {
+            Load();
+        }
+    }
+
+    private void OnProgramControlChanged()
+    {
+        if (ProgramControl.IsRunning)
+        {
+            _isWritten = false;
+        }
+
+        // The fields do not depend on the live data, so they do not have to be drawn again with every reading.
+        RaiseAllChanged();
+    }
+
+    private void OnFieldChanged()
+    {
+        ForgetResult();
+        Refresh();
+    }
+
+    private void ForgetResult()
+    {
+        _isWritten = false;
+        _failure = null;
+    }
+
+    private void Discard()
+    {
+        ForgetResult();
+        _draft.Discard();
+        ForgetInputs();
+    }
+
+    /// <summary>Shows the values of the draft in all fields, in the current language.</summary>
+    private void ForgetInputs()
+    {
+        foreach (var field in _fields)
+        {
+            field.ForgetInput();
+        }
+
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        foreach (var field in _fields)
+        {
+            field.Refresh();
+        }
+
+        // Otherwise, nobody would find the reason why nothing can be written.
+        if (MoreFields.Any(x => x is { IsImportant: false, Error: not null }))
+        {
+            IsMoreOpen = true;
+        }
+
+        RaiseAllChanged();
+    }
+
+    /// <summary>Reads the settings of the selected slots. Changes that were not written yet are kept.</summary>
+    private async Task LoadAsync()
+    {
+        var count = ++_loadCount;
+        _isLoading = true;
+        Refresh();
+        var settings = new Dictionary<int, SlotSettings>();
+        var hasFailed = false;
+
+        try
+        {
+            foreach (var slot in Selection)
+            {
+                settings.Add(slot, await _monitor.ReadSettingsAsync(slot));
+            }
+        }
+        catch (ChargerException)
+        {
+            hasFailed = true;
+        }
+
+        // The selection has changed in the meantime.
+        if (count != _loadCount)
+        {
+            return;
+        }
+
+        _isLoading = false;
+        HasLoadFailed = hasFailed;
+
+        if (!hasFailed)
+        {
+            _draft.Load(settings);
+        }
+
+        Refresh();
+    }
+
+    private async Task WriteAsync()
+    {
+        if (!CanWrite)
+        {
+            return;
+        }
+
+        _isWriting = true;
+        ForgetResult();
+        Refresh();
+        var failedSlots = new List<int>();
+        ChargerException? reason = null;
+
+        // The selection can change while the settings are being written.
+        var selection = Selection;
+        var slots = _draft.Originals.Select(slot => (slot.Key, Expected: slot.Value, Wanted: _draft.Apply(slot.Value))).ToArray();
+
+        foreach (var (slot, expected, wanted) in slots)
+        {
+            try
+            {
+                await _monitor.WriteSettingsAsync(slot, expected, wanted);
+            }
+            catch (ChargerException exception)
+            {
+                failedSlots.Add(slot);
+
+                // An uncertain result is more important than settings that were certainly not written.
+                reason = reason is null || exception is SettingsNotVerifiedException ? exception : reason;
+            }
+        }
+
+        _isWriting = false;
+
+        if (reason is null)
+        {
+            _isWritten = Selection.SequenceEqual(selection);
+            _draft.Discard();
+            ProgramControl.ForgetProblems();
+        }
+        else
+        {
+            _failure = (failedSlots, reason);
+        }
+
+        await LoadAsync();
+
+        if (reason is null)
+        {
+            ForgetInputs();
+        }
+    }
+
+    #endregion
+}

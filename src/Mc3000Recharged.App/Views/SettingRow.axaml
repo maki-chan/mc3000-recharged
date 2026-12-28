@@ -1,0 +1,139 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+             x:Class="Mc3000Recharged.App.Views.SettingRow"
+             x:ClassModifier="internal"
+             x:DataType="vm:SettingField">
+
+  <UserControl.Styles>
+    <!-- The number has the color of normal text, because the colors of the slots have too little contrast for small text. -->
+    <Style Selector="Border.badge">
+      <Setter Property="MinWidth" Value="17" />
+      <Setter Property="Height" Value="17" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Style Selector="^.slot1">
+        <Setter Property="BorderBrush" Value="{DynamicResource Slot1Brush}" />
+      </Style>
+      <Style Selector="^.slot2">
+        <Setter Property="BorderBrush" Value="{DynamicResource Slot2Brush}" />
+      </Style>
+      <Style Selector="^.slot3">
+        <Setter Property="BorderBrush" Value="{DynamicResource Slot3Brush}" />
+      </Style>
+      <Style Selector="^.slot4">
+        <Setter Property="BorderBrush" Value="{DynamicResource Slot4Brush}" />
+      </Style>
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:NumberField">
+      <TextBox Classes="field"
+               Classes.changed="{Binding IsChanged}"
+               Classes.invalid="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+               AutomationProperties.HelpText="{Binding Description}"
+               AutomationProperties.Name="{Binding Label}"
+               PlaceholderText="{Binding Placeholder}"
+               Text="{Binding Text}">
+        <TextBox.InnerRightContent>
+          <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Classes="muted small" Text="{Binding Unit}" />
+        </TextBox.InnerRightContent>
+      </TextBox>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:ChoiceField">
+      <ComboBox Classes="field"
+                Classes.changed="{Binding IsChanged}"
+                Classes.invalid="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+                HorizontalAlignment="Stretch"
+                AutomationProperties.HelpText="{Binding Description}"
+                AutomationProperties.Name="{Binding Label}"
+                ItemsSource="{Binding Options}"
+                PlaceholderText="{Binding Placeholder}"
+                SelectedItem="{Binding SelectedOption}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:SettingOption">
+            <TextBlock Text="{Binding Text}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+        <ComboBox.SelectionBoxItemTemplate>
+          <DataTemplate x:DataType="vm:SettingOption">
+            <TextBlock Text="{Binding ShortText}" />
+          </DataTemplate>
+        </ComboBox.SelectionBoxItemTemplate>
+      </ComboBox>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <!-- The margin belongs to the row, so that hidden rows leave no gap. -->
+  <Grid Margin="0,0,0,8" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto">
+    <StackPanel VerticalAlignment="Center">
+      <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+      <TextBlock Classes="muted hint"
+                 IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 Text="{Binding Hint}"
+                 TextWrapping="Wrap" />
+      <TextBlock Classes="hint"
+                 Foreground="{DynamicResource ErrorBrush}"
+                 IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 Text="{Binding Error}"
+                 TextWrapping="Wrap" />
+    </StackPanel>
+    <ContentControl Grid.Row="0" Grid.Column="1" Width="116" Content="{Binding}" IsVisible="{Binding CanEdit}" />
+    <TextBlock Grid.Row="0"
+               Grid.Column="1"
+               VerticalAlignment="Center"
+               Classes="strong"
+               IsVisible="{Binding !CanEdit}"
+               Text="{Binding ReadOnlyText}" />
+    <!-- One line for each value. The shared width of the first column puts the values below each other. -->
+    <ItemsControl Grid.Row="1"
+                  Grid.Column="0"
+                  Grid.ColumnSpan="2"
+                  Margin="0,4,0,2"
+                  Grid.IsSharedSizeScope="True"
+                  IsVisible="{Binding Groups.Count}"
+                  ItemsSource="{Binding Groups}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ValueGroup">
+          <Grid Margin="0,1.5" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" SharedSizeGroup="Slots" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ItemsControl VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" ItemsSource="{Binding SlotNumbers}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="3" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Border Classes="badge"
+                          Classes.slot1="{Binding Converter={x:Static ObjectConverters.Equal}, ConverterParameter=1}"
+                          Classes.slot2="{Binding Converter={x:Static ObjectConverters.Equal}, ConverterParameter=2}"
+                          Classes.slot3="{Binding Converter={x:Static ObjectConverters.Equal}, ConverterParameter=3}"
+                          Classes.slot4="{Binding Converter={x:Static ObjectConverters.Equal}, ConverterParameter=4}">
+                    <TextBlock HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               AutomationProperties.AccessibilityView="Raw"
+                               Classes="strong"
+                               FontSize="11"
+                               Text="{Binding}" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Grid.Column="1"
+                       VerticalAlignment="Center"
+                       AutomationProperties.Name="{Binding Description}"
+                       Classes="muted hint"
+                       Text="{Binding Text}"
+                       TextWrapping="Wrap" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </Grid>
+
+</UserControl>

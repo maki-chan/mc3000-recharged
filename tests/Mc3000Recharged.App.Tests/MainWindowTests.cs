@@ -191,7 +191,8 @@ public sealed class MainWindowTests
             Dispatcher.UIThread.RunJobs();
             Click(window, FindRadioButtons(window).Single(x => x.Name == "ConnectionCategory"));
 
-            var tips = window.GetVisualDescendants()
+            var dialog = window.GetVisualDescendants().OfType<SettingsDialog>().Single();
+            var tips = dialog.GetVisualDescendants()
                 .OfType<StackPanel>()
                 .Where(panel => panel.IsEffectivelyVisible)
                 .Select(ToolTip.GetTip)

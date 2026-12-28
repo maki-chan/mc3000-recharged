@@ -11,6 +11,20 @@
              AutomationProperties.Name="{Binding Name}">
 
   <UserControl.Styles>
+    <Style Selector="Border#Card">
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="14,12,14,10" />
+      <Style Selector="^:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource MutedTextBrush}" />
+      </Style>
+      <!-- The padding makes up for the thicker line, so that nothing moves. -->
+      <Style Selector="^.selected">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="13,11,13,9" />
+      </Style>
+    </Style>
     <Style Selector="StackPanel#StatusPanel">
       <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedTextBrush}" />
       <Style Selector="^.standby c|Icon">
@@ -46,6 +60,21 @@
         </Style>
       </Style>
     </Style>
+    <Style Selector="StackPanel#VoltagePanel">
+      <Setter Property="DockPanel.Dock" Value="Top" />
+    </Style>
+    <Style Selector="ch|Sparkline">
+      <Setter Property="Margin" Value="-4,4,-4,6" />
+    </Style>
+    <!-- With two cards side by side, the curve moves next to the voltage. So all four cards fit on a small screen. -->
+    <ContainerQuery Name="Overview" Query="max-width:880">
+      <Style Selector="StackPanel#VoltagePanel">
+        <Setter Property="DockPanel.Dock" Value="Left" />
+      </Style>
+      <Style Selector="ch|Sparkline">
+        <Setter Property="Margin" Value="16,-16,-4,6" />
+      </Style>
+    </ContainerQuery>
     <Style Selector="Grid#Values > TextBlock">
       <Setter Property="Padding" Value="0,2.5" />
     </Style>
@@ -58,14 +87,17 @@
     </Style>
   </UserControl.Styles>
 
-  <Border Padding="14,12,14,10"
+  <Border Name="Card"
           Background="{DynamicResource CardBrush}"
-          BorderBrush="{DynamicResource LineBrush}"
-          BorderThickness="1"
-          CornerRadius="12">
+          Classes.selected="{Binding IsSelected}"
+          CornerRadius="12"
+          Cursor="Hand"
+          Tapped="OnCardTapped">
     <StackPanel>
       <DockPanel>
-        <TextBlock DockPanel.Dock="Left" Classes="strong" Text="{Binding Name}" />
+        <CheckBox DockPanel.Dock="Left" Classes="card" AutomationProperties.Name="{Binding Name}" IsChecked="{Binding IsSelected}">
+          <TextBlock Classes="strong" Text="{Binding Name}" />
+        </CheckBox>
         <StackPanel Name="StatusPanel"
                     HorizontalAlignment="Right"
                     Classes.standby="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Standby}}"
@@ -81,16 +113,17 @@
         </StackPanel>
       </DockPanel>
       <TextBlock Margin="0,4,0,3" Classes="muted small" Text="{Binding Battery}" />
-      <StackPanel Orientation="Horizontal" Spacing="4">
-        <TextBlock Classes="strong" FontSize="32" LetterSpacing="-0.64" Text="{Binding Voltage}" />
-        <TextBlock Margin="0,0,0,5" VerticalAlignment="Bottom" Classes="muted" FontSize="17" FontWeight="Medium" Text="V" />
-      </StackPanel>
-      <ch:Sparkline Height="48"
-                    Margin="-4,4,-4,6"
-                    AutomationProperties.Name="{DynamicResource Text.VoltageCurve}"
-                    Curve="{Binding Curve}"
-                    Ring="{DynamicResource CardBrush}"
-                    Stroke="{Binding #Root.Accent}" />
+      <DockPanel>
+        <StackPanel Name="VoltagePanel" VerticalAlignment="Top" Orientation="Horizontal" Spacing="4">
+          <TextBlock Classes="strong" FontSize="32" LetterSpacing="-0.64" Text="{Binding Voltage}" />
+          <TextBlock Margin="0,0,0,5" VerticalAlignment="Bottom" Classes="muted" FontSize="17" FontWeight="Medium" Text="V" />
+        </StackPanel>
+        <ch:Sparkline Height="48"
+                      AutomationProperties.Name="{DynamicResource Text.VoltageCurve}"
+                      Curve="{Binding Curve}"
+                      Ring="{DynamicResource CardBrush}"
+                      Stroke="{Binding #Root.Accent}" />
+      </DockPanel>
       <Grid Name="Values" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
         <TextBlock Classes="muted" Text="{DynamicResource Text.Current}" />
         <TextBlock Grid.Row="0" Grid.Column="1" Classes="strong" Text="{Binding Current}" />

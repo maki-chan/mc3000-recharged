@@ -1,5 +1,5 @@
 using Mc3000Recharged.App.Connection;
-using Mc3000Recharged.Core.Exceptions;
+using Mc3000Recharged.Core.Enums;
 
 namespace Mc3000Recharged.App.Tests;
 
@@ -42,17 +42,25 @@ public sealed class AppOptionsTests
     }
 
     [Fact]
-    public async Task ConnectAsync_SimulatedCharger_CanReadButNotStartOrStop()
+    public async Task ConnectAsync_SimulatedCharger_CanStartAndStop()
     {
         await using var client = await new SimulatedChargerConnector(1).ConnectAsync(CancellationToken.None);
 
-        var data = await client.ReadLiveAsync(0);
-        var startAll = client.Awaiting(x => x.StartAllAsync());
-        var stopAll = client.Awaiting(x => x.StopAllAsync());
+        await client.StopAllAsync();
+        var stopped = await client.ReadLiveAsync(0);
+        await client.StartAllAsync();
+        var started = await client.ReadLiveAsync(0);
 
-        await startAll.Should().ThrowExactlyAsync<CommandNotAllowedException>();
-        await stopAll.Should().ThrowExactlyAsync<CommandNotAllowedException>();
-        data.Slot.Should().Be(0);
+        stopped.Status.IsWorking.Should().BeFalse();
+        started.Status.IsWorking.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Access_RealCharger_IsReadOnly()
+    {
+        var access = new UsbChargerConnector().Access;
+
+        access.Should().Be(TransportAccess.ReadOnly);
     }
 
     #endregion

@@ -1,13 +1,15 @@
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Exceptions;
 using Mc3000Recharged.Core.Client;
 using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Exceptions;
+using Mc3000Recharged.Core.Protocol;
 
 namespace Mc3000Recharged.App.Connection;
 
 /// <summary>
-/// Connects to the charger, reads the slots until it is stopped, and reports each reading. Everything has to be called on the
-/// thread of the user interface, which also raises the events.
+/// Connects to the charger, reads the slots until it is stopped, and reports each reading. In between, it passes on requests to the
+/// same connection. Everything has to be called on the thread of the user interface, which also raises the events.
 /// </summary>
 /// <param name="connector">Used again whenever there is no connection.</param>
 /// <param name="pollingRate">The rate to begin with.</param>
@@ -30,6 +32,9 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
     /// <summary>Stops polling with the current rate, so that it can go on with another one.</summary>
     private CancellationTokenSource? _polling;
 
+    /// <summary>Null without a connection.</summary>
+    private Mc3000Client? _client;
+
     private DateTimeOffset? _firstTimestamp;
 
     /// <summary>How many answers in a row were missing or damaged.</summary>
@@ -51,6 +56,9 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
     internal ConnectionState State { get; private set; }
 
     internal bool IsSimulated => connector.IsSimulated;
+
+    /// <summary>False if the app may only read from this kind of charger, whether it is connected or not.</summary>
+    internal bool CanWrite => connector.Access == TransportAccess.ReadWrite;
 
     /// <summary>Known as soon as the charger was connected once.</summary>
     internal Version? Firmware { get; private set; }
@@ -94,6 +102,25 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
         }
     }
 
+    /// <exception cref="ChargerException">The settings could not be read.</exception>
+    internal async Task<SlotSettings> ReadSettingsAsync(int slot) => (await GetClient().ReadSettingsAsync(slot)).Settings;
+
+    /// <summary>Writes the settings if the slot still has the expected ones.</summary>
+    /// <exception cref="SettingsChangedException">The slot has other settings than expected. Nothing was written.</exception>
+    /// <exception cref="SettingsNotVerifiedException">The write was sent, but its result is uncertain.</exception>
+    /// <exception cref="ChargerException">Nothing was written.</exception>
+    internal async Task WriteSettingsAsync(int slot, SlotSettings expected, SlotSettings wanted)
+    {
+        await GetWritableClient().UpdateSettingsAsync(slot, current => current == expected ? wanted : throw new SettingsChangedException());
+    }
+
+    /// <exception cref="StartRejectedException">A slot has settings that are not allowed.</exception>
+    /// <exception cref="ChargerException">Nothing was started.</exception>
+    internal async Task StartAllAsync() => await GetWritableClient().StartAllAsync();
+
+    /// <exception cref="ChargerException">The request could not be sent.</exception>
+    internal async Task StopAllAsync() => await GetWritableClient().StopAllAsync();
+
     #endregion
 
     #region Private Methods
@@ -103,17 +130,23 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
         try
         {
             await using var client = await connector.ConnectAsync(cancellationToken);
+            _client = client;
             Firmware = client.DeviceInfo.Firmware;
             _missingAnswers = 0;
             SetState(ConnectionState.Connected);
             await PollUntilLostAsync(client, cancellationToken);
 
             // Before the client is disposed, so that the old values never look current while a broken connection is closed.
+            _client = null;
             SetState(ConnectionState.Lost);
         }
         catch (ChargerException)
         {
             // There is no charger, or it cannot be used now. The state stays as it is until the next attempt succeeds.
+        }
+        finally
+        {
+            _client = null;
         }
     }
 
@@ -159,6 +192,14 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
         {
             _polling = null;
         }
+    }
+
+    private Mc3000Client GetClient() => _client ?? throw new ChargerDisconnectedException();
+
+    /// <summary>The connection refuses to write as well. This only makes a mistake in the app visible at once.</summary>
+    private Mc3000Client GetWritableClient()
+    {
+        return CanWrite ? GetClient() : throw new InvalidOperationException("The app may only read from this charger.");
     }
 
     private DateTimeOffset GetChargerTime(DateTimeOffset time)

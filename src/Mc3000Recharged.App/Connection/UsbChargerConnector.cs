@@ -8,16 +8,15 @@ namespace Mc3000Recharged.App.Connection;
 /// <summary>Connects to the first MC3000 that is found at a USB port.</summary>
 internal sealed class UsbChargerConnector : IChargerConnector
 {
-    #region Constants
-
-    // Read-only: the app cannot change settings or start and stop slots, not even by mistake.
-    private const TransportAccess Access = TransportAccess.ReadOnly;
-
-    #endregion
-
     #region Properties
 
     public bool IsSimulated => false;
+
+    /// <summary>
+    /// Read-only: the app cannot change settings or start and stop slots, not even by mistake. This has never been tested with a
+    /// real charger.
+    /// </summary>
+    public TransportAccess Access => TransportAccess.ReadOnly;
 
     #endregion
 
@@ -33,7 +32,7 @@ internal sealed class UsbChargerConnector : IChargerConnector
 
     #region Private Methods
 
-    private static async Task<Mc3000Client> ConnectFirstAsync(CancellationToken cancellationToken)
+    private async Task<Mc3000Client> ConnectFirstAsync(CancellationToken cancellationToken)
     {
         ChargerException? lastError = null;
 

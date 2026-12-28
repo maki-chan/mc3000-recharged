@@ -22,7 +22,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | --- | --- |
 | `src/Mc3000Recharged.Core` | Protocol, limits, USB connection, client and simulated charger. No dependency on a user interface |
 | `src/Mc3000Recharged.Cli` | Command line program, which connects read-only |
-| `src/Mc3000Recharged.App` | Desktop app with Avalonia, which connects read-only and shows the live values |
+| `src/Mc3000Recharged.App` | Desktop app with Avalonia, which shows the live values and changes settings. Writing, starting and stopping only work with the simulated charger |
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the app, which run its windows without a screen |
@@ -44,7 +44,9 @@ Inside `Core`:
 Inside `App`:
 
 - `AppSession` creates and connects all parts. There is no package for dependency injection or MVVM.
-- `Connection` connects to the charger and reads it in the background. `ChargerMonitor` is the only class that polls the charger. It keeps trying to connect while there is no charger or after the connection was lost.
+- `Connection` connects to the charger and reads it in the background. `ChargerMonitor` is the only class that uses the charger, also for writing, starting and stopping. It keeps trying to connect while there is no charger or after the connection was lost.
+- `IChargerConnector.Access` decides whether a connection may change anything. It is read-only for a real charger. Never change that without the explicit approval of the person you work for.
+- `Editing` holds the changes to the settings of the selected slots until they are written. Settings that differ between the slots are "mixed" and are only written if the user has set a new value.
 - `Settings` stores the settings of the app in a JSON file in the user's folder for application data.
 - `Localization` and `Resources` hold the texts, `Charts` the history and the small curves.
 - `ViewModels` hold the state of the `Views`. `Styles` hold colors, icons and the look of the controls.
@@ -100,7 +102,10 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Take colors only from `Styles/Colors.axaml`, with `DynamicResource`, and define each one for light and dark.
 - Never show a state by color alone. Add an icon or a text.
 - Show a problem that concerns the whole app and lasts for a while as a `Notice`, which is a bar below the header. Add it to the list in `MainViewModel` with the condition under which it is visible. It stays until the condition ends, and does not pulse.
+- The smallest window shows all four slot cards without scrolling, even with the sidebar and one notice. It must fit on a screen with 1280 x 720 pixels and a taskbar.
 - Every icon stands for one thing only.
+- The charger can only start or stop all slots at once. Say so wherever the user could expect something else.
+- Never let a control change a setting by itself. A `ComboBox`, for example, sets its selection again when its list changes. The fields ignore everything that is set while they refresh or while the settings can only be read.
 - Give important actions a visible label. A button with only an icon needs a tooltip and `AutomationProperties.Name`.
 - Icons come from [Lucide](https://lucide.dev). Copy only the paths of the icons that are used to `Styles/Icons.axaml`. Do not add an icon package. If Lucide has no matching icon, derive it from one of its icons in the same style, and add it to the list at the end of `licenses/Lucide.txt`. Fill a status icon with `IsFilled` if its shape is closed and can still be recognized.
 - Every setting survives a restart. An unknown or damaged value falls back to its default and must not reset the others.

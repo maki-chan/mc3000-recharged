@@ -12,6 +12,8 @@ internal sealed class SimulatedChargerConnector(double speed) : IChargerConnecto
 
     public bool IsSimulated => true;
 
+    public TransportAccess Access => TransportAccess.ReadWrite;
+
     public double Speed => speed;
 
     #endregion
@@ -20,8 +22,7 @@ internal sealed class SimulatedChargerConnector(double speed) : IChargerConnecto
 
     public Task<Mc3000Client> ConnectAsync(CancellationToken cancellationToken)
     {
-        // Read-only, because the app cannot change settings or start and stop slots yet.
-        var charger = SimulatedCharger.CreateDemo(new SimulatedChargerOptions { Speed = speed, Access = TransportAccess.ReadOnly });
+        var charger = SimulatedCharger.CreateDemo(new SimulatedChargerOptions { Speed = speed, Access = Access });
 
         return Mc3000Client.ConnectAsync(charger, cancellationToken: cancellationToken);
     }

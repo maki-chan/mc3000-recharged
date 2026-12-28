@@ -9,8 +9,8 @@
         Title="MC3000 Recharged"
         Width="1280"
         Height="840"
-        MinWidth="980"
-        MinHeight="560"
+        MinWidth="1100"
+        MinHeight="650"
         WindowStartupLocation="CenterScreen"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="56"
@@ -75,7 +75,8 @@
                      FontSize="15"
                      IsHitTestVisible="False"
                      Text="MC3000 Recharged" />
-          <Button DockPanel.Dock="Right"
+          <Button Name="SettingsButton"
+                  DockPanel.Dock="Right"
                   Classes="icon"
                   Command="{Binding OpenSettingsCommand}"
                   WindowDecorationProperties.ElementRole="User"
@@ -83,6 +84,43 @@
                   ToolTip.Tip="{DynamicResource Text.Settings}">
             <c:Icon Data="{StaticResource SettingsIcon}" Size="18" />
           </Button>
+          <!-- A disabled button cannot show why it is disabled, so the tooltip belongs to the panel. -->
+          <StackPanel Name="ProgramControl"
+                      DockPanel.Dock="Right"
+                      Margin="0,0,10,0"
+                      Background="Transparent"
+                      DataContext="{Binding Monitor.ProgramControl}"
+                      Orientation="Horizontal"
+                      Spacing="8"
+                      WindowDecorationProperties.ElementRole="User"
+                      ToolTip.Tip="{Binding Explanation}">
+            <Button Name="StopAllButton"
+                    Classes="stop"
+                    Classes.filled="{Binding IsRunning}"
+                    Command="{Binding StopAllCommand}"
+                    IsEnabled="{Binding CanStop}"
+                    WindowDecorationProperties.ElementRole="User"
+                    AutomationProperties.HelpText="{Binding Explanation}"
+                    AutomationProperties.Name="{DynamicResource Text.StopAll}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource SquareIcon}" />
+                <TextBlock Text="{DynamicResource Text.StopAll}" />
+              </StackPanel>
+            </Button>
+            <Button Name="StartAllButton"
+                    Classes="start"
+                    Classes.filled="{Binding !IsRunning}"
+                    Command="{Binding StartAllCommand}"
+                    IsEnabled="{Binding CanStart}"
+                    WindowDecorationProperties.ElementRole="User"
+                    AutomationProperties.HelpText="{Binding Explanation}"
+                    AutomationProperties.Name="{DynamicResource Text.StartAll}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource PlayIcon}" />
+                <TextBlock Text="{DynamicResource Text.StartAll}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
           <StackPanel Name="Pages" HorizontalAlignment="Left" Orientation="Horizontal" Spacing="8">
             <RadioButton AutomationProperties.Name="{Binding Pages[0].Text}"
                          Content="{Binding Pages[0]}"

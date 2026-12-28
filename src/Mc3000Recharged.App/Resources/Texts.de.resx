@@ -24,9 +24,6 @@
   <data name="PageFollows" xml:space="preserve">
     <value>Diese Seite folgt in einer späteren Version.</value>
   </data>
-  <data name="Slots" xml:space="preserve">
-    <value>Slots</value>
-  </data>
   <data name="Slot" xml:space="preserve">
     <value>Slot {0}</value>
   </data>
@@ -227,5 +224,284 @@
   </data>
   <data name="Done" xml:space="preserve">
     <value>Fertig</value>
+  </data>
+  <data name="NoSlotSelected" xml:space="preserve">
+    <value>Slots auswählen, um ihre Einstellungen zu sehen</value>
+  </data>
+  <data name="SlotsSelected" xml:space="preserve">
+    <value>{0} von {1} Slots gewählt</value>
+  </data>
+  <data name="SelectAll" xml:space="preserve">
+    <value>Alle wählen</value>
+  </data>
+  <data name="ClearSelection" xml:space="preserve">
+    <value>Auswahl aufheben</value>
+  </data>
+  <data name="SlotList" xml:space="preserve">
+    <value>Slots {0}</value>
+  </data>
+  <data name="ListEnd" xml:space="preserve">
+    <value>{0} und {1}</value>
+  </data>
+  <data name="StartAll" xml:space="preserve">
+    <value>Alle starten</value>
+  </data>
+  <data name="StopAll" xml:space="preserve">
+    <value>Alle stoppen</value>
+  </data>
+  <data name="NotStartedTitle" xml:space="preserve">
+    <value>Es wurde nichts gestartet.</value>
+  </data>
+  <data name="StartRejectedMessage" xml:space="preserve">
+    <value>Die Einstellungen sind nicht erlaubt oder die App kann sie nicht prüfen: {0}.</value>
+  </data>
+  <data name="StartFailedMessage" xml:space="preserve">
+    <value>Das Ladegerät hat bei der Prüfung seiner Einstellungen nicht geantwortet. Versuche es noch einmal.</value>
+  </data>
+  <data name="ShowSettings" xml:space="preserve">
+    <value>Einstellungen anzeigen</value>
+  </data>
+  <data name="ReadOnlyControlHint" xml:space="preserve">
+    <value>Die App kann ein echtes Ladegerät noch nicht starten oder stoppen, weil das nicht getestet ist. Verwende die Tasten am Ladegerät.</value>
+  </data>
+  <data name="AppliesToOne" xml:space="preserve">
+    <value>Änderungen gelten für diesen Slot</value>
+  </data>
+  <data name="AppliesToBoth" xml:space="preserve">
+    <value>Änderungen gelten für beide Slots</value>
+  </data>
+  <data name="AppliesToAll" xml:space="preserve">
+    <value>Änderungen gelten für alle {0} Slots</value>
+  </data>
+  <data name="Battery" xml:space="preserve">
+    <value>Akku</value>
+  </data>
+  <data name="Program" xml:space="preserve">
+    <value>Programm</value>
+  </data>
+  <data name="Protection" xml:space="preserve">
+    <value>Schutz</value>
+  </data>
+  <data name="MoreSettings" xml:space="preserve">
+    <value>Weitere Einstellungen</value>
+  </data>
+  <data name="BatteryType" xml:space="preserve">
+    <value>Akkutyp</value>
+  </data>
+  <data name="Mode" xml:space="preserve">
+    <value>Modus</value>
+  </data>
+  <data name="CapacityLimit" xml:space="preserve">
+    <value>Kapazitätsgrenze</value>
+  </data>
+  <data name="ChargeCurrent" xml:space="preserve">
+    <value>Ladestrom</value>
+  </data>
+  <data name="ChargeEndVoltage" xml:space="preserve">
+    <value>Ladeschlussspannung</value>
+  </data>
+  <data name="StorageVoltage" xml:space="preserve">
+    <value>Lagerspannung</value>
+  </data>
+  <data name="ChargeEndCurrent" xml:space="preserve">
+    <value>Ladeschlussstrom</value>
+  </data>
+  <data name="DischargeCurrent" xml:space="preserve">
+    <value>Entladestrom</value>
+  </data>
+  <data name="DischargeEndVoltage" xml:space="preserve">
+    <value>Entladeschlussspannung</value>
+  </data>
+  <data name="DischargeEndCurrent" xml:space="preserve">
+    <value>Entladeschlussstrom</value>
+  </data>
+  <data name="CycleMode" xml:space="preserve">
+    <value>Ablauf</value>
+  </data>
+  <data name="Cycles" xml:space="preserve">
+    <value>Zyklen</value>
+  </data>
+  <data name="RestAfterCharging" xml:space="preserve">
+    <value>Pause nach dem Laden</value>
+  </data>
+  <data name="RestAfterDischarging" xml:space="preserve">
+    <value>Pause nach dem Entladen</value>
+  </data>
+  <data name="DeltaPeak" xml:space="preserve">
+    <value>Delta-Peak</value>
+  </data>
+  <data name="TrickleCurrent" xml:space="preserve">
+    <value>Erhaltungsstrom</value>
+  </data>
+  <data name="TrickleTime" xml:space="preserve">
+    <value>Erhaltungsladung</value>
+  </data>
+  <data name="RestartVoltage" xml:space="preserve">
+    <value>Neustartspannung</value>
+  </data>
+  <data name="CutOffTemperature" xml:space="preserve">
+    <value>Abschalttemperatur</value>
+  </data>
+  <data name="TimeLimit" xml:space="preserve">
+    <value>Zeitgrenze</value>
+  </data>
+  <data name="ModeCharge" xml:space="preserve">
+    <value>Laden</value>
+  </data>
+  <data name="ModeRefresh" xml:space="preserve">
+    <value>Auffrischen</value>
+  </data>
+  <data name="ModeStorage" xml:space="preserve">
+    <value>Lagern</value>
+  </data>
+  <data name="ModeBreakIn" xml:space="preserve">
+    <value>Formieren</value>
+  </data>
+  <data name="ModeDischarge" xml:space="preserve">
+    <value>Entladen</value>
+  </data>
+  <data name="ModeCycle" xml:space="preserve">
+    <value>Zyklus</value>
+  </data>
+  <data name="CycleChargeShort" xml:space="preserve">
+    <value>L</value>
+  </data>
+  <data name="CycleDischargeShort" xml:space="preserve">
+    <value>E</value>
+  </data>
+  <data name="CycleModeHint" xml:space="preserve">
+    <value>L = Laden, E = Entladen</value>
+  </data>
+  <data name="TrickleTimeEnd" xml:space="preserve">
+    <value>Am Ende</value>
+  </data>
+  <data name="TrickleTimeRest" xml:space="preserve">
+    <value>In Pausen</value>
+  </data>
+  <data name="ValueOff" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="ZeroIsUnlimited" xml:space="preserve">
+    <value>0 = keine Grenze</value>
+  </data>
+  <data name="ZeroIsOff" xml:space="preserve">
+    <value>0 = aus</value>
+  </data>
+  <data name="UnknownValue" xml:space="preserve">
+    <value>Unbekannt ({0})</value>
+  </data>
+  <data name="Mixed" xml:space="preserve">
+    <value>Gemischt</value>
+  </data>
+  <data name="SlotValue" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ChangedFrom" xml:space="preserve">
+    <value>Geändert, vorher {0}</value>
+  </data>
+  <data name="ChangedFromMixed" xml:space="preserve">
+    <value>Geändert, vorher:</value>
+  </data>
+  <data name="EnterNumber" xml:space="preserve">
+    <value>Bitte eine Zahl eingeben</value>
+  </data>
+  <data name="Range" xml:space="preserve">
+    <value>{0} bis {1} {2}</value>
+  </data>
+  <data name="RangeOrZero" xml:space="preserve">
+    <value>0 oder {0} bis {1} {2}</value>
+  </data>
+  <data name="AllowedValues" xml:space="preserve">
+    <value>Erlaubt: {0}</value>
+  </data>
+  <data name="SlotAllowedValues" xml:space="preserve">
+    <value>Slot {0} erlaubt {1}</value>
+  </data>
+  <data name="AllowedSteps" xml:space="preserve">
+    <value>Nur in Schritten von {0} {1}</value>
+  </data>
+  <data name="ChooseKnownValue" xml:space="preserve">
+    <value>Bitte einen anderen Wert wählen</value>
+  </data>
+  <data name="NoChanges" xml:space="preserve">
+    <value>Keine Änderungen</value>
+  </data>
+  <data name="OneChange" xml:space="preserve">
+    <value>1 Änderung.</value>
+  </data>
+  <data name="ManyChanges" xml:space="preserve">
+    <value>{0} Änderungen.</value>
+  </data>
+  <data name="MixedStays" xml:space="preserve">
+    <value>Gemischte Werte bleiben gleich.</value>
+  </data>
+  <data name="Discard" xml:space="preserve">
+    <value>Verwerfen</value>
+  </data>
+  <data name="WriteToSlot" xml:space="preserve">
+    <value>In Slot {0} schreiben</value>
+  </data>
+  <data name="WriteToSlots" xml:space="preserve">
+    <value>In {0} Slots schreiben</value>
+  </data>
+  <data name="WrittenTitle" xml:space="preserve">
+    <value>Einstellungen geschrieben, noch nicht gestartet</value>
+  </data>
+  <data name="StartsOtherSlots" xml:space="preserve">
+    <value>„Alle starten“ startet jeden Slot, nicht nur {0}.</value>
+  </data>
+  <data name="StartsAllSlots" xml:space="preserve">
+    <value>„Alle starten“ startet alle Slots.</value>
+  </data>
+  <data name="ReadOnlyTitle" xml:space="preserve">
+    <value>Vorerst nur lesen</value>
+  </data>
+  <data name="ReadOnlyMessage" xml:space="preserve">
+    <value>Die App kann noch nicht in ein echtes Ladegerät schreiben, weil das nicht getestet ist. Ändere die Einstellungen direkt am Ladegerät.</value>
+  </data>
+  <data name="WriteAfterConnecting" xml:space="preserve">
+    <value>Schreiben geht wieder, sobald das Ladegerät verbunden ist.</value>
+  </data>
+  <data name="UnsupportedTitle" xml:space="preserve">
+    <value>Akkutyp noch nicht unterstützt</value>
+  </data>
+  <data name="UnsupportedMessage" xml:space="preserve">
+    <value>Wegen des Akkutyps kann die App hier nicht schreiben: {0}. Ändere ihn direkt am Ladegerät.</value>
+  </data>
+  <data name="InvalidTitle" xml:space="preserve">
+    <value>Einige Werte sind nicht erlaubt</value>
+  </data>
+  <data name="InvalidMessage" xml:space="preserve">
+    <value>Korrigiere die markierten Werte vor dem Schreiben.</value>
+  </data>
+  <data name="RunningTitle" xml:space="preserve">
+    <value>Schreiben geht gerade nicht</value>
+  </data>
+  <data name="RunningMessage" xml:space="preserve">
+    <value>Läuft noch: {0}. Warte bis zum Ende oder stoppe alle Slots.</value>
+  </data>
+  <data name="NotWrittenTitle" xml:space="preserve">
+    <value>Nicht geschrieben: {0}</value>
+  </data>
+  <data name="ChangedMeanwhileMessage" xml:space="preserve">
+    <value>Die Einstellungen wurden inzwischen am Ladegerät geändert. Prüfe die Werte und schreibe noch einmal.</value>
+  </data>
+  <data name="WriteRejectedMessage" xml:space="preserve">
+    <value>Die Einstellungen wurden vor dem Senden abgelehnt. Vielleicht wurde inzwischen ein Slot gestartet.</value>
+  </data>
+  <data name="WriteFailedMessage" xml:space="preserve">
+    <value>Das Ladegerät hat nicht geantwortet. Versuche es noch einmal.</value>
+  </data>
+  <data name="UncertainTitle" xml:space="preserve">
+    <value>Unsicher: {0}</value>
+  </data>
+  <data name="UncertainMessage" xml:space="preserve">
+    <value>Das Ladegerät hat die Einstellungen vielleicht nicht richtig gespeichert. Prüfe die Werte vor dem Start.</value>
+  </data>
+  <data name="SettingsNotRead" xml:space="preserve">
+    <value>Die Einstellungen konnten nicht gelesen werden.</value>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>Erneut versuchen</value>
   </data>
 </root>
