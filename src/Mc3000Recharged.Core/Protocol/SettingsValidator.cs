@@ -20,7 +20,11 @@ public static class SettingsValidator
         ArgumentNullException.ThrowIfNull(settings);
 
         var errors = ValidateCodes(
-            (byte)settings.BatteryType, (byte)settings.Mode, (byte)settings.CycleMode, (byte)settings.TrickleTime);
+            (byte)settings.BatteryType,
+            (byte)settings.Mode,
+            (byte)settings.CycleMode,
+            (byte)settings.TrickleTime,
+            (byte)settings.TemperatureUnit);
 
         // Without a supported battery type there are no limits to compare the other values with.
         if (!IsWritable(settings.BatteryType))
@@ -56,12 +60,19 @@ public static class SettingsValidator
         Check("Rest after discharging", settings.DischargeRestMinutes, 0, BatteryLimits.MaximumRestMinutes, "min");
         Check("Delta peak", settings.DeltaPeakMv, BatteryLimits.MinimumDeltaPeakMv, BatteryLimits.MaximumDeltaPeakMv, "mV");
         Check("Trickle current", settings.TrickleCurrentMa, 0, BatteryLimits.MaximumTrickleCurrentMa, "mA");
-        Check(
-            "Cut temperature",
-            settings.CutTemperatureC,
-            BatteryLimits.MinimumCutTemperatureC,
-            BatteryLimits.MaximumCutTemperatureC,
-            "°C");
+
+        // An unknown unit is an error already, and there are no limits for it.
+        if (Enum.IsDefined(settings.TemperatureUnit))
+        {
+            var cutTemperature = BatteryLimits.CutTemperatureFor(settings.TemperatureUnit);
+            Check(
+                "Cut temperature",
+                settings.CutTemperature,
+                cutTemperature.Minimum,
+                cutTemperature.Maximum,
+                settings.TemperatureUnit.Symbol);
+        }
+
         Check("Cut time", settings.CutTimeMinutes, 0, BatteryLimits.MaximumCutTimeMinutes, "min");
 
         if (settings.TrickleCurrentMa % BatteryLimits.TrickleCurrentStepMa != 0)
@@ -96,7 +107,7 @@ public static class SettingsValidator
     }
 
     /// <summary>Checks the values that stand for a fixed list of options, in the form in which they are sent.</summary>
-    internal static List<string> ValidateCodes(byte batteryType, byte mode, byte cycleMode, byte trickleTime)
+    internal static List<string> ValidateCodes(byte batteryType, byte mode, byte cycleMode, byte trickleTime, byte temperatureUnit)
     {
         var errors = new List<string>();
         CheckKnown<BatteryType>("Battery type", batteryType);
@@ -109,6 +120,7 @@ public static class SettingsValidator
         CheckKnown<ChargeMode>("Mode", mode);
         CheckKnown<CycleMode>("Cycle mode", cycleMode);
         CheckKnown<TrickleTime>("Trickle time", trickleTime);
+        CheckKnown<TemperatureUnit>("Temperature unit", temperatureUnit);
 
         return errors;
 

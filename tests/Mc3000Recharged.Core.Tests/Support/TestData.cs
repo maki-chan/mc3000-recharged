@@ -27,7 +27,7 @@ internal static class TestData
         DeltaPeakMv = 3,
         TrickleCurrentMa = 0,
         TrickleTime = TrickleTime.Off,
-        CutTemperatureC = 45,
+        CutTemperature = 45,
         CutTimeMinutes = 180,
         RestartVoltageMv = 4150,
     };

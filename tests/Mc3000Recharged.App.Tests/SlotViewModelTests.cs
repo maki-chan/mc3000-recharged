@@ -49,6 +49,18 @@ public sealed class SlotViewModelTests
     }
 
     [Fact]
+    public void Update_Fahrenheit_ShowsUnitOfCharger()
+    {
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var before = slot.Temperature;
+
+        slot.Update(CreateReading(Data with { TemperatureUnit = TemperatureUnit.Fahrenheit }));
+
+        before.Should().Be("– °C");
+        slot.Temperature.Should().Be("84.9 °F");
+    }
+
+    [Fact]
     public void Update_NoResistance_ShowsDash()
     {
         var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);

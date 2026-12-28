@@ -69,7 +69,7 @@ public sealed class PacketBuilderTests
             DeltaPeakMv = 11,
             TrickleCurrentMa = 120,
             TrickleTime = TrickleTime.Rest,
-            CutTemperatureC = 50,
+            CutTemperature = 50,
             CutTimeMinutes = 0x0123,
             RestartVoltageMv = 0x0546,
         };

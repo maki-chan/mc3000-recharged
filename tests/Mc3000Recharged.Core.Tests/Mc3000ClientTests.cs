@@ -376,6 +376,138 @@ public sealed class Mc3000ClientTests
     }
 
     [Fact]
+    public async Task UpdateSettingsAsync_FahrenheitChosenAfterConnecting_WritesInFahrenheit()
+    {
+        var charger = new SimulatedCharger();
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+        var before = await client.ReadSettingsAsync(0);
+        charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
+
+        var stored = await client.UpdateSettingsAsync(0, settings => settings with { CutTemperature = settings.CutTemperature + 2 });
+
+        stored.Should().Be(before.Settings with { CutTemperature = 115, TemperatureUnit = TemperatureUnit.Fahrenheit });
+        charger.WriteCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task UpdateSettingsAsync_OtherOrUnknownUnit_WritesNothing()
+    {
+        var charger = new SimulatedCharger { TemperatureUnit = TemperatureUnit.Fahrenheit };
+
+        await AssertRejectedAsync(charger, _ => TestData.VectorSettings, "The charger is set to °F, but the cut temperature is in °C.");
+        await AssertRejectedAsync(
+            new SimulatedCharger { TemperatureUnit = (TemperatureUnit)2 },
+            settings => settings with { Cycles = 2 },
+            "Temperature unit 2 is unknown.");
+    }
+
+    [Fact]
+    public async Task UpdateSettingsAsync_UnitChangedDirectlyBeforeWriting_IsNoticed()
+    {
+        var charger = new SimulatedCharger();
+        var transport = new AnswerInterceptor(charger, response =>
+        {
+            // The live data are the last thing that is read before writing.
+            if (response[ResponseLayout.Command] == (byte)ChargerCommand.ReadLive)
+            {
+                charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
+            }
+        });
+        await using var client = await Mc3000Client.ConnectAsync(transport);
+
+        var act = client.Awaiting(x => x.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
+
+        var failure = await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>();
+        (failure.Which.Wanted?.CutTemperature, failure.Which.Wanted?.TemperatureUnit).Should().Be((45, TemperatureUnit.Celsius));
+        (failure.Which.Stored?.CutTemperature, failure.Which.Stored?.TemperatureUnit).Should().Be((45, TemperatureUnit.Fahrenheit));
+    }
+
+    [Theory]
+    [InlineData(TemperatureUnit.Fahrenheit, StartRejectionReason.SettingsChanged)]
+    [InlineData((TemperatureUnit)2, StartRejectionReason.SettingsNotAllowed)]
+    public async Task StartAllAsync_UnitChangedSinceSettingsWereShown_StartsNothing(TemperatureUnit unit, StartRejectionReason reason)
+    {
+        var charger = new SimulatedCharger();
+        charger.Insert(1, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+        var expected = await ReadAllSettingsAsync(client);
+        charger.TemperatureUnit = unit;
+
+        var act = client.Awaiting(x => x.StartAllAsync(expected));
+
+        (await act.Should().ThrowExactlyAsync<StartRejectedException>()).Which.Reason.Should().Be(reason);
+        (await client.ReadLiveAsync(1)).Status.Should().Be(SlotStatus.Standby);
+    }
+
+    [Fact]
+    public async Task StartAllAsync_Fahrenheit_StartsWithSettingsInFahrenheit()
+    {
+        var charger = new SimulatedCharger { TemperatureUnit = TemperatureUnit.Fahrenheit };
+        charger.Insert(1, new SimulatedBattery(BatteryType.LiIon, 2000, 0.5));
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+
+        await client.StartAllAsync(await ReadAllSettingsAsync(client));
+        var data = await client.ReadLiveAsync(1);
+
+        data.Status.Should().Be(SlotStatus.Charge);
+    }
+
+    [Fact]
+    public async Task StopAllAsync_UnitOutdated_StopsWithoutReadingIt()
+    {
+        var time = new FakeTimeProvider();
+        var charger = SimulatedCharger.CreateDemo();
+        var unitCount = 0;
+        var transport = new AnswerInterceptor(
+            charger, response => unitCount += response[ResponseLayout.Command] == (byte)ChargerCommand.ReadSystem ? 1 : 0);
+        await using var client = await Mc3000Client.ConnectAsync(transport, new Mc3000ClientOptions { TimeProvider = time });
+        charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
+        time.Advance(TimeSpan.FromMinutes(1));
+
+        await client.StopAllAsync();
+        var unitCountAfterStop = unitCount;
+        var slots = await ReadInParallelAsync(client, 4);
+
+        slots.Should().OnlyContain(data => data.Status == SlotStatus.Standby);
+        unitCountAfterStop.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ReadLiveAsync_UnitChanged_IsNoticedAfterOneSecond()
+    {
+        var time = new FakeTimeProvider();
+        var charger = new SimulatedCharger();
+        await using var client = await Mc3000Client.ConnectAsync(charger, new Mc3000ClientOptions { TimeProvider = time });
+        var readings = new List<LiveData>();
+
+        foreach (var unit in new[] { TemperatureUnit.Fahrenheit, TemperatureUnit.Celsius })
+        {
+            charger.TemperatureUnit = unit;
+            time.Advance(TimeSpan.FromSeconds(1));
+            readings.Add(await client.ReadLiveAsync(0));
+        }
+
+        readings.Select(data => data.TemperatureUnit).Should().Equal(TemperatureUnit.Fahrenheit, TemperatureUnit.Celsius);
+        readings.Should().OnlyContain(data => data.BatteryTemperatureC == 23 && data.ChargerTemperatureC == 23);
+    }
+
+    [Fact]
+    public async Task ReadLiveAsync_UnitNotReadable_ReturnsNoDataUntilItIsKnown()
+    {
+        var time = new FakeTimeProvider();
+        var charger = new SimulatedCharger();
+        await using var client = await Mc3000Client.ConnectAsync(charger, new Mc3000ClientOptions { TimeProvider = time });
+        charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
+        time.Advance(TimeSpan.FromSeconds(1));
+        charger.CorruptNextResponse();
+
+        var act = client.Awaiting(x => x.ReadLiveAsync(0));
+
+        await act.Should().ThrowExactlyAsync<ProtocolException>();
+        (await act()).BatteryTemperatureC.Should().Be(23);
+    }
+
+    [Fact]
     public async Task UpdateSettingsAsync_OldFirmware_WritesNothing()
     {
         var charger = new SimulatedCharger(new SimulatedChargerOptions { Firmware = new Version(1, 11) });

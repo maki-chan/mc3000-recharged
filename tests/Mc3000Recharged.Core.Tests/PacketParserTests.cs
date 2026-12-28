@@ -12,7 +12,7 @@ public sealed class PacketParserTests
     [Fact]
     public void ParseLive_ValidFrame_DecodesAllFields()
     {
-        var data = PacketParser.ParseLive(CreateLive());
+        var data = PacketParser.ParseLive(CreateLive(), TemperatureUnit.Celsius);
 
         data.Slot.Should().Be(2);
         data.BatteryType.Should().Be(BatteryType.Eneloop);
@@ -41,7 +41,7 @@ public sealed class PacketParserTests
         frame.WriteUInt16(16, raw);
         frame[63] = frame.AsSpan(0, 63).SumModulo256();
 
-        var data = PacketParser.ParseLive(frame);
+        var data = PacketParser.ParseLive(frame, TemperatureUnit.Celsius);
 
         data.InternalResistanceMilliohm.Should().Be(expected);
     }
@@ -65,7 +65,7 @@ public sealed class PacketParserTests
             return frame;
         });
 
-        var areOn = frames.Select(frame => PacketParser.ParseLive(frame).IsLedOn);
+        var areOn = frames.Select(frame => PacketParser.ParseLive(frame, TemperatureUnit.Celsius).IsLedOn);
 
         areOn.Should().Equal(expected);
     }
@@ -85,9 +85,27 @@ public sealed class PacketParserTests
         frame[27] = leds;
         frame[63] = frame.AsSpan(0, 63).SumModulo256();
 
-        var data = PacketParser.ParseLive(frame);
+        var data = PacketParser.ParseLive(frame, TemperatureUnit.Celsius);
 
         data.IsSlotEmpty.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(320, 0)]
+    [InlineData(710, 217)]
+    [InlineData(2120, 1000)]
+    public void ParseLive_Fahrenheit_ConvertsBothTemperaturesToCelsius(int tenthsOfDegrees, int expectedTenths)
+    {
+        var frame = CreateLive();
+        frame.WriteUInt16(14, tenthsOfDegrees);
+        frame.WriteUInt16(18, tenthsOfDegrees);
+        frame[63] = frame.AsSpan(0, 63).SumModulo256();
+
+        var data = PacketParser.ParseLive(frame, TemperatureUnit.Fahrenheit);
+
+        data.TemperatureUnit.Should().Be(TemperatureUnit.Fahrenheit);
+        data.BatteryTemperatureC.Should().Be(expectedTenths / 10m);
+        data.ChargerTemperatureC.Should().Be(expectedTenths / 10m);
     }
 
     [Fact]
@@ -96,7 +114,7 @@ public sealed class PacketParserTests
         var frame = CreateLive();
         frame[9] ^= 1;
 
-        var act = () => PacketParser.ParseLive(frame);
+        var act = () => PacketParser.ParseLive(frame, TemperatureUnit.Celsius);
 
         act.Should().ThrowExactly<ProtocolException>();
     }
@@ -108,7 +126,7 @@ public sealed class PacketParserTests
         frame[1] = 4;
         frame[63] = frame.AsSpan(0, 63).SumModulo256();
 
-        var act = () => PacketParser.ParseLive(frame);
+        var act = () => PacketParser.ParseLive(frame, TemperatureUnit.Celsius);
 
         act.Should().ThrowExactly<ProtocolException>();
     }
@@ -137,7 +155,6 @@ public sealed class PacketParserTests
 
         report.Slot.Should().Be(1);
         report.IsBusy.Should().BeTrue();
-        report.TemperatureUnit.Should().Be(1);
         report.Settings.Should().Be(
             new SlotSettings
             {
@@ -157,7 +174,8 @@ public sealed class PacketParserTests
                 DeltaPeakMv = 11,
                 TrickleCurrentMa = 120,
                 TrickleTime = TrickleTime.Rest,
-                CutTemperatureC = 50,
+                CutTemperature = 50,
+                TemperatureUnit = TemperatureUnit.Fahrenheit,
                 CutTimeMinutes = 0x0123,
                 RestartVoltageMv = 0x0546,
             });
@@ -204,7 +222,7 @@ public sealed class PacketParserTests
         info.Hardware.Should().Be(3);
         info.SlotPrograms.Should().Equal(1, 2, 3, 4);
         info.UserInterfaceMode.Should().Be(7);
-        info.TemperatureUnit.Should().Be(1);
+        info.TemperatureUnit.Should().Be(TemperatureUnit.Fahrenheit);
         info.Beep.Should().Be(2);
         info.HidesLiFe.Should().BeFalse();
         info.HidesLiHv.Should().BeFalse();
@@ -260,9 +278,9 @@ public sealed class PacketParserTests
     public void ParseMethods_AnswerToOtherRequest_ThrowProtocolException()
     {
         var parseLiveAsSettings = () => PacketParser.ParseSettings(CreateLive());
-        var parseSystemAsLive = () => PacketParser.ParseLive(CreateSystem());
+        var parseSystemAsLive = () => PacketParser.ParseLive(CreateSystem(), TemperatureUnit.Celsius);
         var parseLiveAsSystem = () => PacketParser.ParseSystem(CreateLive());
-        var parseShortenedLive = () => PacketParser.ParseLive(CreateLive().AsSpan(0, 63));
+        var parseShortenedLive = () => PacketParser.ParseLive(CreateLive().AsSpan(0, 63), TemperatureUnit.Celsius);
 
         parseLiveAsSettings.Should().ThrowExactly<ProtocolException>();
         parseSystemAsLive.Should().ThrowExactly<ProtocolException>();
@@ -280,6 +298,18 @@ public sealed class PacketParserTests
         var act = () => PacketParser.ParseSystem(frame);
 
         act.Should().ThrowExactly<ProtocolException>();
+    }
+
+    [Fact]
+    public void FindTemperatureUnit_AnyReport_OnlyTrustsCompleteResponses()
+    {
+        var damaged = CreateSettings();
+        damaged[29] = 0;
+
+        var units = new[] { CreateSettings(), CreateSystem(), CreateLive(), damaged, [], [0x5A] }
+            .Select(report => PacketParser.FindTemperatureUnit(report));
+
+        units.Should().Equal(TemperatureUnit.Fahrenheit, TemperatureUnit.Fahrenheit, null, null, null, null);
     }
 
     #endregion

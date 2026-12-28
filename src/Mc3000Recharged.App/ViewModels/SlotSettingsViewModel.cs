@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Editing;
 using Mc3000Recharged.App.Enums;
@@ -25,6 +26,12 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     #region Fields
 
+    /// <summary>
+    /// How often each selected slot is checked for settings that were changed at the charger. The live data only show another battery
+    /// type, mode or temperature unit.
+    /// </summary>
+    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
+
     private readonly ChargerMonitor _monitor;
     private readonly Localizer _localizer;
     private readonly IReadOnlyList<SlotViewModel> _slots;
@@ -32,7 +39,10 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     private readonly IReadOnlyList<SettingField> _fields;
 
     /// <summary>What each slot was set to at its last reading.</summary>
-    private readonly (BatteryType Type, ChargeMode Mode)?[] _programs;
+    private readonly (BatteryType Type, ChargeMode Mode, TemperatureUnit Unit)?[] _programs;
+
+    /// <summary>When each slot was last checked for changed settings.</summary>
+    private readonly long[] _checkedAt;
 
     /// <summary>Counts the attempts to read the settings, so that only the latest one has an effect.</summary>
     private int _loadCount;
@@ -191,6 +201,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         _localizer = localizer;
         _slots = slots;
         _programs = [.. slots.Select(slot => slot.Program)];
+        _checkedAt = new long[slots.Count];
         ProgramControl = programControl;
         CloseCommand = new Command(Close);
         RetryCommand = new Command(() => LoadAsync(isRequested: true));
@@ -356,17 +367,49 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     {
         var program = _slots[slot].Program;
 
-        if (program == _programs[slot])
+        var hasChanged = program != _programs[slot];
+        _programs[slot] = program;
+
+        // After loading and writing, the settings are current anyway. After a start, the charger hardly answers.
+        if (!_slots[slot].IsSelected || !IsReady)
         {
             return;
         }
 
-        _programs[slot] = program;
-
-        // Someone may have chosen another program at the charger. After writing, the settings are read anyway.
-        if (_slots[slot].IsSelected && IsReady)
+        if (hasChanged)
         {
+            // Someone may have chosen another program or temperature unit at the charger.
             Load(isRequested: false);
+        }
+        else if (!ProgramControl.IsWaiting && Stopwatch.GetElapsedTime(_checkedAt[slot]) >= CheckInterval)
+        {
+            CheckAsync(slot).EndAppOnError();
+        }
+    }
+
+    /// <summary>
+    /// Reads the settings of a slot in the background, and only loads them if they have changed. Otherwise, the fields would be locked
+    /// again and again while the user enters something.
+    /// </summary>
+    private async Task CheckAsync(int slot)
+    {
+        _checkedAt[slot] = Stopwatch.GetTimestamp();
+        var count = _loadCount;
+        SlotSettings current;
+
+        try
+        {
+            current = await _monitor.ReadSettingsAsync(slot);
+        }
+        catch (ChargerException)
+        {
+            // The next check tries it again.
+            return;
+        }
+
+        if (count == _loadCount && IsReady && _draft.Originals.TryGetValue(slot, out var known) && known != current)
+        {
+            await LoadAsync(isRequested: false);
         }
     }
 
@@ -464,8 +507,22 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
         if (!hasFailed)
         {
+            var unit = _draft.TemperatureUnit;
             _draft.Load(settings);
+
+            // The live data can still have the old unit. Otherwise, the slots would count as reset again after the user has seen them.
+            foreach (var current in settings.Values)
+            {
+                ProgramControl.CheckTemperatureUnit(current.TemperatureUnit);
+            }
+
             UpdateExpectations(settings);
+
+            // The changes were dropped, so the entered texts must not stay either.
+            if (_draft.TemperatureUnit != unit)
+            {
+                ForgetInputs();
+            }
         }
 
         Refresh();

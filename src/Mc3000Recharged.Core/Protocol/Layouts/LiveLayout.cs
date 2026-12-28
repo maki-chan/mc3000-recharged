@@ -16,7 +16,7 @@ internal static class LiveLayout
     internal const int Current = 10;
     internal const int Capacity = 12;
 
-    /// <summary>In tenths of a degree, see <see cref="BatteryTemperatureMask"/>.</summary>
+    /// <summary>In tenths of a degree, in the unit that the charger is set to. See <see cref="BatteryTemperatureMask"/>.</summary>
     internal const int BatteryTemperature = 14;
 
     internal const int InternalResistance = 16;
@@ -26,7 +26,7 @@ internal static class LiveLayout
     /// </summary>
     internal const int ResistanceNotMeasured = ushort.MaxValue;
 
-    /// <summary>In tenths of a degree.</summary>
+    /// <summary>In tenths of a degree, in the unit that the charger is set to.</summary>
     internal const int ChargerTemperature = 18;
 
     internal const int Energy = 20;

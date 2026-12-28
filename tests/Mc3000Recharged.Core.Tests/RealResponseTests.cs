@@ -39,7 +39,8 @@ public sealed class RealResponseTests
         report.Settings.DischargeCutoffMv.Should().Be(3300);
         report.Settings.DischargeEndCurrentMa.Should().Be(500);
         report.Settings.Cycles.Should().Be(1);
-        report.Settings.CutTemperatureC.Should().Be(45);
+        report.Settings.CutTemperature.Should().Be(45);
+        report.Settings.TemperatureUnit.Should().Be(TemperatureUnit.Celsius);
         report.Settings.CutTimeMinutes.Should().Be(180);
         report.Settings.TrickleCurrentMa.Should().Be(30);
         report.Settings.CapacityMah.Should().Be(SlotSettings.CapacityUnlimited);
@@ -54,7 +55,7 @@ public sealed class RealResponseTests
     [InlineData(3, 232)]
     public void ParseLive_RealResponse_DecodesEmptySlot(int slot, int tenthsOfDegrees)
     {
-        var data = PacketParser.ParseLive(RealResponses.Live[slot]);
+        var data = PacketParser.ParseLive(RealResponses.Live[slot], TemperatureUnit.Celsius);
 
         data.Slot.Should().Be(slot);
         data.Status.Should().Be(SlotStatus.Standby);

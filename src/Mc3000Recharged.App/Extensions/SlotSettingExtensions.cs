@@ -1,5 +1,6 @@
 using Mc3000Recharged.App.Editing;
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.Core.Enums;
 
 namespace Mc3000Recharged.App.Extensions;
 
@@ -14,7 +15,6 @@ internal static class SlotSettingExtensions
     private static readonly ValueFormat Milliamperes = new("mA");
     private static readonly ValueFormat MilliampereHours = new("mAh");
     private static readonly ValueFormat Minutes = new("min");
-    private static readonly ValueFormat DegreesCelsius = new("°C");
     private static readonly ValueFormat Number = new("");
 
     #endregion
@@ -47,19 +47,6 @@ internal static class SlotSettingExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Unknown setting."),
         };
 
-        internal ValueFormat ValueFormat => setting switch
-        {
-            SlotSetting.CapacityLimit => MilliampereHours,
-            SlotSetting.ChargeCurrent or SlotSetting.ChargeEndCurrent => Amperes,
-            SlotSetting.DischargeCurrent or SlotSetting.DischargeEndCurrent => Amperes,
-            SlotSetting.ChargeEndVoltage or SlotSetting.DischargeEndVoltage or SlotSetting.RestartVoltage => Volts,
-            SlotSetting.RestAfterCharging or SlotSetting.RestAfterDischarging or SlotSetting.TimeLimit => Minutes,
-            SlotSetting.DeltaPeak => Millivolts,
-            SlotSetting.TrickleCurrent => Milliamperes,
-            SlotSetting.CutOffTemperature => DegreesCelsius,
-            _ => Number,
-        };
-
         /// <summary>What 0 means if it is not an ordinary value.</summary>
         internal TextKey? ZeroText => setting switch
         {
@@ -67,6 +54,27 @@ internal static class SlotSettingExtensions
             SlotSetting.RestartVoltage => TextKey.ZeroIsOff,
             _ => null,
         };
+
+        #endregion
+
+        #region Internal Methods
+
+        /// <param name="unit">The unit that the charger is set to.</param>
+        internal ValueFormat GetFormat(TemperatureUnit unit)
+        {
+            return setting switch
+            {
+                SlotSetting.CapacityLimit => MilliampereHours,
+                SlotSetting.ChargeCurrent or SlotSetting.ChargeEndCurrent => Amperes,
+                SlotSetting.DischargeCurrent or SlotSetting.DischargeEndCurrent => Amperes,
+                SlotSetting.ChargeEndVoltage or SlotSetting.DischargeEndVoltage or SlotSetting.RestartVoltage => Volts,
+                SlotSetting.RestAfterCharging or SlotSetting.RestAfterDischarging or SlotSetting.TimeLimit => Minutes,
+                SlotSetting.DeltaPeak => Millivolts,
+                SlotSetting.TrickleCurrent => Milliamperes,
+                SlotSetting.CutOffTemperature => new ValueFormat(unit.Symbol),
+                _ => Number,
+            };
+        }
 
         #endregion
     }

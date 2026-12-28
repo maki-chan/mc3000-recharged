@@ -40,7 +40,7 @@ internal static class SettingsTable
         Add("Cycle mode", settings => settings.CycleMode.ToString());
         Add("Rest after charging", settings => $"{settings.ChargeRestMinutes} min");
         Add("Rest after discharging", settings => $"{settings.DischargeRestMinutes} min");
-        Add("Cut temperature", settings => $"{settings.CutTemperatureC} °C");
+        Add("Cut temperature", settings => $"{settings.CutTemperature} {settings.TemperatureUnit.Symbol}");
         Add("Cut time", settings => $"{settings.CutTimeMinutes} min");
         Add("Delta peak", settings => $"{settings.DeltaPeakMv} mV");
         Add("Trickle current", settings => $"{settings.TrickleCurrentMa} mA");

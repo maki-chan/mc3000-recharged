@@ -177,7 +177,7 @@ internal sealed class SimulatedSlot(int index, SlotSettings settings)
         {
             Fail(SlotStatus.TimeLimit);
         }
-        else if (battery.TemperatureC >= Settings.CutTemperatureC)
+        else if (battery.TemperatureC >= (double)Settings.TemperatureUnit.ToCelsius(Settings.CutTemperature))
         {
             Fail(SlotStatus.BatteryTooHot);
         }

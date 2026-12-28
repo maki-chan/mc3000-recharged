@@ -29,13 +29,27 @@ internal sealed class SettingsDraft
     /// <summary>Also counts the voltages that change because of another battery type or mode.</summary>
     internal int ChangeCount => Enum.GetValues<SlotSetting>().Count(IsChanged);
 
+    /// <summary>The unit in which the user sees and enters the cut-off temperature.</summary>
+    internal TemperatureUnit TemperatureUnit { get; private set; }
+
     #endregion
 
     #region Internal Methods
 
-    /// <summary>Replaces the settings of the slots, but keeps the changes, which then apply to the new ones.</summary>
+    /// <summary>
+    /// Replaces the settings of the slots, but keeps the changes, which then apply to the new ones. They are dropped if the
+    /// temperature unit is another one now, because the charger resets all slots then, so they were meant for other settings.
+    /// </summary>
     internal void Load(IReadOnlyDictionary<int, SlotSettings> originals)
     {
+        var unit = originals.Values.FirstOrDefault()?.TemperatureUnit ?? TemperatureUnit;
+
+        if (unit != TemperatureUnit)
+        {
+            _changes.Clear();
+            TemperatureUnit = unit;
+        }
+
         _originals.Clear();
 
         foreach (var (slot, settings) in originals)
@@ -75,10 +89,15 @@ internal sealed class SettingsDraft
         }
     }
 
-    /// <summary>Returns the settings with all changes.</summary>
+    /// <summary>
+    /// Returns the settings with all changes. A temperature is left out if it was entered in another unit, which only happens if the
+    /// unit of the charger was changed while the settings of the slots were being read.
+    /// </summary>
     internal SlotSettings Apply(SlotSettings original)
     {
-        return _changes.Aggregate(original, (settings, change) => settings.With(change.Key, change.Value));
+        return _changes
+            .Where(change => change.Key != SlotSetting.CutOffTemperature || original.TemperatureUnit == TemperatureUnit)
+            .Aggregate(original, (settings, change) => settings.With(change.Key, change.Value));
     }
 
     /// <summary>Returns null if the value is not the same in all slots.</summary>

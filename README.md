@@ -190,6 +190,9 @@ both during a firmware update.
 - The command to stop is not sent if no slot is running, because the charger would open its setup menu. In case of doubt,
   the command is sent anyway: if a slot does not answer, and during the first 10 seconds after a start.
 - If the charger reports a trickle time other than Off, End, or Rest, it is shown as unknown and not written back.
+- Temperatures are shown and written in the unit that is set at the charger, °C or °F. The unit is read again before each
+  write and each start, and nothing is written or started if it is unknown. A temperature that was entered in another unit is
+  not written.
 - Settings are not written while a slot is running, with firmware older than 1.12, or for NiZn and RAM batteries.
 
 ## Unconfirmed parts of the protocol
@@ -222,6 +225,10 @@ Tests with NiMH batteries have also shown:
   command to start also started its slot. Each of this was tried only once or twice.
 - Opening the program menu of the charger can replace settings that were written by USB with its default program for
   Li-ion batteries. Check the settings before you start.
+- When the temperature unit is changed in the menu of the charger, it resets the settings of all slots. The application reads
+  them again, drops all changes that were not written yet, and does not start a slot with a battery before its settings were
+  shown again. **Never change the unit while a slot is running, and check the settings afterwards.** The live temperatures in
+  the application can be wrong for up to a second after the change.
 
 Known from an analysis of firmware 1.27, but not checked with a real charger yet:
 
@@ -230,6 +237,8 @@ Known from an analysis of firmware 1.27, but not checked with a real charger yet
 - The names of the error codes, except 132 ("Connection Break") and 133. For the latter, the display said "Check Voltage" after
   starting with NiMH batteries in slots that were set to Li-ion.
 - A capacity limit or restart voltage of 0 means off. The charger reports both values, but their effect is untested.
+- If the charger is set to °F, all temperatures that it sends are in °F, and the cut-off temperature is too, both when it is
+  read and written. Below 20 °C or 68 °F, the charger would not check the temperature of the battery at all.
 - The command to stop opens the setup menu if no slot is running, and the command to start only clears the errors if there
   are any.
 

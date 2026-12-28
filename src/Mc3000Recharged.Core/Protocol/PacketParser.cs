@@ -17,8 +17,10 @@ internal static class PacketParser
 
     #region Internal Methods
 
+    /// <param name="frame">The response.</param>
+    /// <param name="unit">The unit that the charger is set to, because this response does not name it.</param>
     /// <exception cref="ProtocolException">The response is malformed.</exception>
-    internal static LiveData ParseLive(ReadOnlySpan<byte> frame)
+    internal static LiveData ParseLive(ReadOnlySpan<byte> frame, TemperatureUnit unit)
     {
         EnsureResponse(frame, ChargerCommand.ReadLive);
         EnsureChecksum(frame, "live data");
@@ -34,9 +36,11 @@ internal static class PacketParser
             VoltageMv = frame.ReadUInt16(LiveLayout.Voltage),
             CurrentMa = frame.ReadUInt16(LiveLayout.Current),
             CapacityMah = frame.ReadUInt16(LiveLayout.Capacity) + (frame[LiveLayout.CapacityTenths] / TenthsPerUnit),
-            BatteryTemperatureC = (frame.ReadUInt16(LiveLayout.BatteryTemperature) & LiveLayout.BatteryTemperatureMask) / TenthsPerUnit,
+            TemperatureUnit = unit,
+            BatteryTemperatureC = ParseTemperature(
+                frame.ReadUInt16(LiveLayout.BatteryTemperature) & LiveLayout.BatteryTemperatureMask, unit),
             InternalResistanceMilliohm = ParseResistance(frame.ReadUInt16(LiveLayout.InternalResistance)),
-            ChargerTemperatureC = frame.ReadUInt16(LiveLayout.ChargerTemperature) / TenthsPerUnit,
+            ChargerTemperatureC = ParseTemperature(frame.ReadUInt16(LiveLayout.ChargerTemperature), unit),
             EnergyMwh = frame.ReadUInt16(LiveLayout.Energy),
             PowerMw = frame.ReadUInt16(LiveLayout.Power),
             IsLedOn = IsLedOn(frame[LiveLayout.Leds], frame[ResponseLayout.Slot]),
@@ -66,14 +70,14 @@ internal static class PacketParser
             DeltaPeakMv = frame[SettingsLayout.DeltaPeak],
             TrickleCurrentMa = frame[SettingsLayout.TrickleCurrent] * BatteryLimits.TrickleCurrentStepMa,
             RestartVoltageMv = frame.ReadUInt16(SettingsLayout.RestartVoltage),
-            CutTemperatureC = frame[SettingsLayout.CutTemperature],
+            CutTemperature = frame[SettingsLayout.CutTemperature],
+            TemperatureUnit = (TemperatureUnit)frame[SettingsLayout.TemperatureUnit],
             CutTimeMinutes = frame.ReadUInt16(SettingsLayout.CutTime),
             TrickleTime = (TrickleTime)frame[SettingsLayout.TrickleTime],
             DischargeRestMinutes = frame[SettingsLayout.DischargeRest],
         };
 
-        return new SlotSettingsReport(
-            ReadSlot(frame), frame[SettingsLayout.IsBusy] != 0, frame[SettingsLayout.TemperatureUnit], settings);
+        return new SlotSettingsReport(ReadSlot(frame), frame[SettingsLayout.IsBusy] != 0, settings);
     }
 
     /// <exception cref="ProtocolException">The response is malformed.</exception>
@@ -91,7 +95,7 @@ internal static class PacketParser
         {
             SlotPrograms = frame.Slice(SystemLayout.SlotPrograms, Frame.SlotCount).ToArray(),
             UserInterfaceMode = frame[SystemLayout.UserInterfaceMode],
-            TemperatureUnit = frame[SystemLayout.TemperatureUnit],
+            TemperatureUnit = (TemperatureUnit)frame[SystemLayout.TemperatureUnit],
             Beep = frame[SystemLayout.Beep],
             HidesLiFe = frame[SystemLayout.HidesLiFe] != 0,
             HidesLiHv = frame[SystemLayout.HidesLiHv] != 0,
@@ -109,8 +113,10 @@ internal static class PacketParser
     /// Decodes a write request whose length and checksum have already been checked. The raw bytes are checked
     /// before they become enum values.
     /// </summary>
+    /// <param name="frame">The request.</param>
+    /// <param name="unit">The unit that the charger is set to, because it takes the cut temperature in this unit.</param>
     /// <exception cref="SettingsRejectedException">The slot does not exist or a code is unknown.</exception>
-    internal static (int Slot, SlotSettings Settings) ParseWriteRequest(ReadOnlySpan<byte> frame)
+    internal static (int Slot, SlotSettings Settings) ParseWriteRequest(ReadOnlySpan<byte> frame, TemperatureUnit unit)
     {
         if (frame[RequestLayout.Slot] >= Frame.SlotCount)
         {
@@ -121,7 +127,8 @@ internal static class PacketParser
             batteryType: frame[WriteLayout.BatteryType],
             mode: frame[WriteLayout.Mode],
             cycleMode: frame[WriteLayout.CycleMode],
-            trickleTime: frame[WriteLayout.TrickleTime]);
+            trickleTime: frame[WriteLayout.TrickleTime],
+            temperatureUnit: (byte)unit);
 
         if (errors.Count > 0)
         {
@@ -146,7 +153,8 @@ internal static class PacketParser
             DeltaPeakMv = frame[WriteLayout.DeltaPeak],
             TrickleCurrentMa = frame[WriteLayout.TrickleCurrent] * BatteryLimits.TrickleCurrentStepMa,
             TrickleTime = (TrickleTime)frame[WriteLayout.TrickleTime],
-            CutTemperatureC = frame[WriteLayout.CutTemperature],
+            CutTemperature = frame[WriteLayout.CutTemperature],
+            TemperatureUnit = unit,
             CutTimeMinutes = frame.ReadUInt16(WriteLayout.CutTime),
             RestartVoltageMv = frame.ReadUInt16(WriteLayout.RestartVoltage),
         };
@@ -154,9 +162,29 @@ internal static class PacketParser
         return (frame[RequestLayout.Slot], settings);
     }
 
+    /// <summary>Finds the temperature unit in any report. Null if it is damaged or belongs to a response without a unit.</summary>
+    internal static TemperatureUnit? FindTemperatureUnit(ReadOnlySpan<byte> report)
+    {
+        try
+        {
+            return report.IsEmpty ? null : (ChargerCommand)report[ResponseLayout.Command] switch
+            {
+                ChargerCommand.ReadSystem => ParseSystem(report).TemperatureUnit,
+                ChargerCommand.ReadSettings => ParseSettings(report).Settings.TemperatureUnit,
+                _ => null,
+            };
+        }
+        catch (ProtocolException)
+        {
+            return null;
+        }
+    }
+
     #endregion
 
     #region Private Methods
+
+    private static decimal ParseTemperature(int tenths, TemperatureUnit unit) => unit.ToCelsius(tenths / TenthsPerUnit);
 
     /// <summary>No battery can have 0, which an empty slot reports, and sometimes also a slot that has just been started.</summary>
     private static int? ParseResistance(int milliohm) => milliohm is 0 or LiveLayout.ResistanceNotMeasured ? null : milliohm;

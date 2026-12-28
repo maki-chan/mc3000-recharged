@@ -22,10 +22,9 @@ public sealed class SimulatedCharger : ChargerTransport
     private const int DefaultChargeEndCurrentMa = 100;
     private const int DefaultDischargeEndCurrentMa = 250;
     private const int DefaultRestMinutes = 10;
-    private const int DefaultCutTemperatureC = 45;
     private const int DefaultCutTimeMinutes = 360;
 
-    private const double TenthsPerUnit = 10;
+    private const int TenthsPerUnit = 10;
 
     /// <summary>How much current warms the charger up by one degree.</summary>
     private const double MilliamperesPerDegree = 200;
@@ -48,6 +47,12 @@ public sealed class SimulatedCharger : ChargerTransport
     #endregion
 
     #region Properties
+
+    /// <summary>
+    /// The unit that the charger is set to. Setting it converts the settings, so that a test can begin with any unit. Use
+    /// <see cref="ChooseUnitInMenu"/> to behave like the real charger.
+    /// </summary>
+    internal TemperatureUnit TemperatureUnit { get; set; }
 
     /// <summary>Number of write requests received so far.</summary>
     internal int WriteCount { get; private set; }
@@ -152,7 +157,7 @@ public sealed class SimulatedCharger : ChargerTransport
             DischargeRestMinutes = DefaultRestMinutes,
             CycleMode = CycleMode.ChargeDischarge,
             DeltaPeakMv = BatteryLimits.MinimumDeltaPeakMv,
-            CutTemperatureC = DefaultCutTemperatureC,
+            CutTemperature = BatteryLimits.CutTemperatureFor(TemperatureUnit.Celsius).Default,
             CutTimeMinutes = DefaultCutTimeMinutes,
             RestartVoltageMv = limits.Restart.Default,
         };
@@ -169,6 +174,28 @@ public sealed class SimulatedCharger : ChargerTransport
             _slots[slot].Stop();
             _slots[slot].Battery = battery;
             _slots[slot].Settings = settings ?? _slots[slot].Settings;
+        }
+    }
+
+    /// <summary>
+    /// Changes the unit like a person at the real charger. The stored numbers stay the same at first, and only
+    /// <see cref="LeaveMenu"/> resets the settings.
+    /// </summary>
+    internal void ChooseUnitInMenu(TemperatureUnit unit)
+    {
+        lock (_sync)
+        {
+            TemperatureUnit = unit;
+            Array.ForEach(_slots, slot => slot.Settings = slot.Settings with { TemperatureUnit = unit });
+        }
+    }
+
+    /// <summary>Resets the settings of all slots, as the real charger does after its unit was changed.</summary>
+    internal void LeaveMenu()
+    {
+        lock (_sync)
+        {
+            Array.ForEach(_slots, slot => slot.Settings = CreateSettings(BatteryType.LiIon));
         }
     }
 
@@ -318,9 +345,9 @@ public sealed class SimulatedCharger : ChargerTransport
         Put(frame, LiveLayout.Voltage, slot.VoltageMv);
         Put(frame, LiveLayout.Current, slot.CurrentMa);
         Put(frame, LiveLayout.Capacity, Math.Floor(slot.CapacityMah));
-        Put(frame, LiveLayout.BatteryTemperature, batteryTemperature * TenthsPerUnit);
+        PutTemperature(frame, LiveLayout.BatteryTemperature, batteryTemperature);
         Put(frame, LiveLayout.InternalResistance, slot.Battery?.ResistanceMilliohm ?? 0);
-        Put(frame, LiveLayout.ChargerTemperature, chargerTemperature * TenthsPerUnit);
+        PutTemperature(frame, LiveLayout.ChargerTemperature, chargerTemperature);
         Put(frame, LiveLayout.Energy, slot.EnergyMwh);
         Put(frame, LiveLayout.Power, slot.CurrentMa * slot.VoltageMv / SimulationUnits.MilliPerUnit);
         frame[LiveLayout.Leds] = CreateLeds();
@@ -340,9 +367,9 @@ public sealed class SimulatedCharger : ChargerTransport
         return (byte)leds;
     }
 
-    private static byte[] CreateSettingsResponse(SimulatedSlot slot)
+    private byte[] CreateSettingsResponse(SimulatedSlot slot)
     {
-        var settings = slot.Settings;
+        var settings = ConvertToUnit(slot.Settings);
         var frame = new byte[Frame.Length];
         frame[ResponseLayout.Command] = (byte)ChargerCommand.ReadSettings;
         frame[ResponseLayout.Slot] = (byte)slot.Index;
@@ -362,8 +389,9 @@ public sealed class SimulatedCharger : ChargerTransport
         frame[SettingsLayout.DeltaPeak] = (byte)settings.DeltaPeakMv;
         frame[SettingsLayout.TrickleCurrent] = (byte)(settings.TrickleCurrentMa / BatteryLimits.TrickleCurrentStepMa);
         Put(frame, SettingsLayout.RestartVoltage, settings.RestartVoltageMv);
-        frame[SettingsLayout.CutTemperature] = (byte)settings.CutTemperatureC;
+        frame[SettingsLayout.CutTemperature] = (byte)settings.CutTemperature;
         Put(frame, SettingsLayout.CutTime, settings.CutTimeMinutes);
+        frame[SettingsLayout.TemperatureUnit] = (byte)settings.TemperatureUnit;
         frame[SettingsLayout.TrickleTime] = (byte)settings.TrickleTime;
         frame[SettingsLayout.DischargeRest] = (byte)settings.DischargeRestMinutes;
         frame[ResponseLayout.Checksum] = frame.AsSpan(..ResponseLayout.Checksum).SumModulo256();
@@ -374,6 +402,23 @@ public sealed class SimulatedCharger : ChargerTransport
     private static void Put(byte[] frame, int offset, double value)
     {
         frame.WriteUInt16(offset, (ushort)Math.Clamp(value, 0, ushort.MaxValue));
+    }
+
+    private void PutTemperature(byte[] frame, int offset, double celsius)
+    {
+        Put(frame, offset, (double)TemperatureUnit.FromCelsius((decimal)celsius) * TenthsPerUnit);
+    }
+
+    private SlotSettings ConvertToUnit(SlotSettings settings)
+    {
+        if (settings.TemperatureUnit == TemperatureUnit)
+        {
+            return settings;
+        }
+
+        var celsius = settings.TemperatureUnit.ToCelsius(settings.CutTemperature);
+
+        return settings with { CutTemperature = (int)TemperatureUnit.FromCelsius(celsius), TemperatureUnit = TemperatureUnit };
     }
 
     private byte[]? Handle(ReadOnlySpan<byte> request)
@@ -435,7 +480,8 @@ public sealed class SimulatedCharger : ChargerTransport
 
         if (!IgnoresWrites)
         {
-            slot.Settings = PacketParser.ParseWriteRequest(request).Settings;
+            // Like the real charger, this takes the cut temperature in its own unit, no matter what the sender means.
+            slot.Settings = PacketParser.ParseWriteRequest(request, TemperatureUnit).Settings;
         }
 
         var response = new byte[Frame.Length];
@@ -450,6 +496,7 @@ public sealed class SimulatedCharger : ChargerTransport
 
         var frame = new byte[Frame.Length];
         frame[ResponseLayout.Command] = (byte)ChargerCommand.ReadSystem;
+        frame[SystemLayout.TemperatureUnit] = (byte)TemperatureUnit;
         frame[SystemLayout.Beep] = 1;
         Encoding.ASCII.GetBytes(deviceType, frame.AsSpan(SystemLayout.DeviceType));
         frame[SystemLayout.FirmwareMajor] = (byte)_options.Firmware.Major;

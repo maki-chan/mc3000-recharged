@@ -11,8 +11,6 @@ internal sealed class NumberField : SettingField
 {
     #region Fields
 
-    private readonly ValueFormat _format;
-
     /// <summary>What the user has entered, exactly as it was typed. Null if the text comes from the draft.</summary>
     private string? _input;
 
@@ -22,14 +20,14 @@ internal sealed class NumberField : SettingField
 
     #region Properties
 
-    public string Unit => _format.Unit;
+    public string Unit => Format.Unit;
 
     /// <summary>Shown in an empty field.</summary>
     public string? Placeholder => IsMixed ? Localizer[TextKey.Mixed] : null;
 
     public string Text
     {
-        get => _input ?? (Draft.GetCommonValue(Setting) is { } value ? _format.Format(value, Localizer.Culture) : "");
+        get => _input ?? (Draft.GetCommonValue(Setting) is { } value ? Format.Format(value, Localizer.Culture) : "");
         set
         {
             if (AcceptsInput && value != Text)
@@ -39,6 +37,8 @@ internal sealed class NumberField : SettingField
         }
     }
 
+    private ValueFormat Format => Setting.GetFormat(Draft.TemperatureUnit);
+
     #endregion
 
     #region Constructors
@@ -46,7 +46,6 @@ internal sealed class NumberField : SettingField
     internal NumberField(SlotSetting setting, SettingsDraft draft, Localizer localizer, bool canEdit, Action changed)
         : base(setting, draft, localizer, canEdit, changed)
     {
-        _format = setting.ValueFormat;
     }
 
     #endregion
@@ -72,7 +71,9 @@ internal sealed class NumberField : SettingField
             return Localizer[TextKey.ValueOff];
         }
 
-        return $"{_format.FormatForReading(value, Localizer.Culture)} {_format.Unit}".TrimEnd();
+        var format = Setting.GetFormat(settings.TemperatureUnit);
+
+        return $"{format.FormatForReading(value, Localizer.Culture)} {format.Unit}".TrimEnd();
     }
 
     private protected override string? GetGeneralHint() => CanEdit && Setting.ZeroText is { } key ? Localizer[key] : null;
@@ -104,7 +105,7 @@ internal sealed class NumberField : SettingField
 
             if (value % allowed.Step != 0)
             {
-                return Localizer.Format(TextKey.AllowedSteps, _format.Format(allowed.Step, Localizer.Culture), _format.Unit);
+                return Localizer.Format(TextKey.AllowedSteps, Format.Format(allowed.Step, Localizer.Culture), Format.Unit);
             }
         }
 
@@ -124,7 +125,7 @@ internal sealed class NumberField : SettingField
         if (!string.IsNullOrWhiteSpace(text) || !IsMixed)
         {
             _input = text ?? "";
-            _isInputInvalid = !_format.TryParse(text, out var value);
+            _isInputInvalid = !Format.TryParse(text, out var value);
 
             if (!_isInputInvalid)
             {
@@ -139,9 +140,9 @@ internal sealed class NumberField : SettingField
     {
         return Localizer.Format(
             range.AllowsZero ? TextKey.RangeOrZero : TextKey.Range,
-            _format.FormatForReading(range.Minimum, Localizer.Culture),
-            _format.FormatForReading(range.Maximum, Localizer.Culture),
-            _format.Unit).TrimEnd();
+            Format.FormatForReading(range.Minimum, Localizer.Culture),
+            Format.FormatForReading(range.Maximum, Localizer.Culture),
+            Format.Unit).TrimEnd();
     }
 
     #endregion
