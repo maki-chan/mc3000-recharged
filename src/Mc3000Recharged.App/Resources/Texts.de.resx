@@ -45,6 +45,12 @@
   <data name="ResetView" xml:space="preserve">
     <value>Ansicht zurücksetzen</value>
   </data>
+  <data name="Live" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveHint" xml:space="preserve">
+    <value>Folgt den neuesten Werten. Ausgeschaltet bleibt das Diagramm stehen, gemessen wird trotzdem weiter.</value>
+  </data>
   <data name="AxisStretchHint" xml:space="preserve">
     <value>Ziehen dehnt die Achse. Ein Doppelklick stellt sie wieder auf automatisch.</value>
   </data>

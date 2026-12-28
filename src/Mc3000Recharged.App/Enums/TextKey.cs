@@ -17,6 +17,8 @@ internal enum TextKey
     EditSettings,
     NoValuesYet,
     ResetView,
+    Live,
+    LiveHint,
     AxisStretchHint,
     AxisTimeHint,
     Voltage,

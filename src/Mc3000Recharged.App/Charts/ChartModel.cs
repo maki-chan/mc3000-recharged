@@ -75,7 +75,23 @@ internal sealed class ChartModel
             if (_time.Range != value)
             {
                 _time.Range = value;
-                _time.Reset();
+                RaiseChanged();
+            }
+        }
+    }
+
+    /// <summary>
+    /// True if the chart moves on with each reading. It is no longer live if the user leaves the latest reading, and becomes live again
+    /// as soon as they move back to it.
+    /// </summary>
+    internal bool IsLive
+    {
+        get => _time.IsLive;
+        set
+        {
+            if (_time.IsLive != value)
+            {
+                _time.IsLive = value;
                 RaiseChanged();
             }
         }

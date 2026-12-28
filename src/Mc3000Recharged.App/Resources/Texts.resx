@@ -45,6 +45,12 @@
   <data name="ResetView" xml:space="preserve">
     <value>Reset view</value>
   </data>
+  <data name="Live" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveHint" xml:space="preserve">
+    <value>Follows the latest values. While this is off, the chart stays where it is and the measurement goes on.</value>
+  </data>
   <data name="AxisStretchHint" xml:space="preserve">
     <value>Drag to stretch the axis. Double-click to make it automatic again.</value>
   </data>

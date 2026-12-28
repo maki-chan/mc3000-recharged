@@ -25,6 +25,13 @@
     <Style Selector="v|MeasuredValue.old">
       <Setter Property="Opacity" Value="0.6" />
     </Style>
+    <!-- The crossed-out icon shows without any color that the chart is held. -->
+    <Style Selector="ToggleButton#LiveButton c|Icon">
+      <Setter Property="Data" Value="{StaticResource RadioOffIcon}" />
+    </Style>
+    <Style Selector="ToggleButton#LiveButton:checked c|Icon">
+      <Setter Property="Data" Value="{StaticResource RadioIcon}" />
+    </Style>
     <ContainerQuery Name="SlotChart" Query="max-width:1000">
       <Style Selector="UniformGrid#Values">
         <Setter Property="Columns" Value="4" />
@@ -150,6 +157,17 @@
                 </Flyout>
               </Button.Flyout>
             </Button>
+            <ToggleButton Name="LiveButton"
+                          AutomationProperties.HelpText="{DynamicResource Text.LiveHint}"
+                          AutomationProperties.Name="{DynamicResource Text.Live}"
+                          Classes="chip"
+                          IsChecked="{Binding IsLive}"
+                          ToolTip.Tip="{DynamicResource Text.LiveHint}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Size="16" />
+                <TextBlock Text="{DynamicResource Text.Live}" />
+              </StackPanel>
+            </ToggleButton>
           </WrapPanel>
           <Panel>
             <ch:ChartSurface Name="Chart"
@@ -163,8 +181,12 @@
                     VerticalAlignment="Top"
                     Classes="outlined"
                     Command="{Binding ResetViewCommand}"
-                    Content="{DynamicResource Text.ResetView}"
-                    IsVisible="{Binding CanResetView}" />
+                    IsVisible="{Binding CanResetView}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource RotateCcwIcon}" />
+                <TextBlock VerticalAlignment="Center" Text="{DynamicResource Text.ResetView}" />
+              </StackPanel>
+            </Button>
             <ch:ChartPointer Chart="{Binding #Chart}" />
             <TextBlock HorizontalAlignment="Center"
                        VerticalAlignment="Center"

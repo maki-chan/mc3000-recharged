@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mc3000Recharged.App.Charts;
+using Mc3000Recharged.App.Controls;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.Tests.Support;
@@ -168,6 +169,63 @@ public sealed class SlotChartTests
             moved?.Ranges[Quantity.Capacity].Should().Be(zoomed?.Ranges[Quantity.Capacity]);
             page.CanResetView.Should().BeFalse();
             chart.Frame?.End.Should().Be(6 * 3600);
+        });
+    }
+
+    [Fact]
+    public Task LiveButton_Clicked_HoldsTheChartAndLetsItGoOn()
+    {
+        return RunAsync(async (session, window) =>
+        {
+            var page = OpenWithHours(session, 6);
+            var chart = FindChart(window);
+            var button = window.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "LiveButton");
+            var icon = button.GetVisualDescendants().OfType<Icon>().Single();
+            var plot = chart.Frame?.Plot ?? default;
+            Drag(window, chart.TranslatePoint(new Point(plot.Left - 20, plot.Top + 1), window) ?? default, new Vector(0, plot.Height / 4));
+            window.MouseWheel(chart.TranslatePoint(plot.TopRight, window) ?? default, new Vector(0, 3));
+            await SettleAsync(window);
+            var live = chart.Frame;
+            var liveIcon = icon.Data;
+            var wasChecked = button.IsChecked;
+
+            Click(window, GetPoint(button, 0.5, 0.5, window));
+            var heldIcon = icon.Data;
+            ChartData.Add(page.Chart.History, page.Chart.History.Latest + 600, 1500);
+            await SettleAsync(window);
+            var held = chart.Frame;
+            var wasHeld = !page.IsLive;
+            Click(window, GetPoint(button, 0.5, 0.5, window));
+            await SettleAsync(window);
+            var again = chart.Frame;
+
+            wasChecked.Should().BeTrue();
+            wasHeld.Should().BeTrue();
+            heldIcon.Should().NotBeSameAs(liveIcon);
+            (held?.Start, held?.End).Should().Be((live?.Start, live?.End));
+            button.IsChecked.Should().BeTrue();
+            again?.End.Should().BeGreaterThan((live?.End + 599).GetValueOrDefault());
+            (again?.End - again?.Start).Should().BeApproximately((live?.End - live?.Start).GetValueOrDefault(), 1e-6);
+            again?.Ranges[Quantity.Voltage].Should().Be(live?.Ranges[Quantity.Voltage]);
+        });
+    }
+
+    [Fact]
+    public Task Open_ChartWasHeld_IsLiveAgainWithTheSameZoom()
+    {
+        return RunAsync((session, _) =>
+        {
+            var page = Open(session, 0);
+            page.Chart.Zoom(0, 3);
+            page.IsLive = false;
+            var wasLive = page.IsLive;
+
+            page.CloseCommand.Execute(null);
+            Open(session, 0);
+
+            wasLive.Should().BeFalse();
+            page.IsLive.Should().BeTrue();
+            page.CanResetView.Should().BeTrue();
         });
     }
 

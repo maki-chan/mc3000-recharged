@@ -56,6 +56,13 @@ internal sealed class SlotChartViewModel : ObservableObject
         set => Show(Quantity.Temperature, value);
     }
 
+    /// <summary>True if the chart follows the latest readings. The user can hold it without losing any.</summary>
+    public bool IsLive
+    {
+        get => Chart.IsLive;
+        set => Chart.IsLive = value;
+    }
+
     public bool HasValues => Slot.Readings.HasValues;
 
     /// <summary>True if the user has zoomed or moved the chart.</summary>
@@ -105,6 +112,11 @@ internal sealed class SlotChartViewModel : ObservableObject
     /// <summary>Shows the curves of another slot, or opens the page.</summary>
     internal void Open(SlotViewModel slot)
     {
+        if (!IsOpen)
+        {
+            Chart.IsLive = true;
+        }
+
         Slot = slot;
         IsOpen = true;
         Chart.History = slot.Readings;
