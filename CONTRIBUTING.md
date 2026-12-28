@@ -17,12 +17,16 @@ Open an issue and discuss the idea before you write code. This avoids work on ch
 
 ## Pull requests
 
-- Keep each pull request to a single topic.
-- Write clear commit messages that say what changed and why.
-- Add or update tests where possible, and make sure `dotnet test` passes.
-- Describe how you tested the change.
+`main` is the branch for development. It only changes through pull requests, also for the maintainer:
 
-GitHub builds and tests every push and pull request on Windows and Linux. macOS is only tested for releases, because it is expensive while the repository is private.
+1. Create a short-lived branch from `main`, in your fork if you cannot push to this repository. Name it after its topic, for example `feature/recordings` or `fix/lost-connection`.
+2. Keep the branch to a single topic, and each commit too. Write clear commit messages that say what changed and why.
+3. Add or update tests where possible, and run the checks below.
+4. Open a pull request to `main` and describe how you tested the change.
+
+GitHub builds and tests every pull request on Windows, Linux and macOS, and `main` again after the merge. All checks must succeed.
+
+Pull requests are merged with a merge commit, never squashed or rebased. This keeps your commits and their signatures as they are, so tidy them up before the merge. If `main` has changed in the meantime and there are conflicts, rebase your branch. Delete the branch after the merge.
 
 ## Checks before a pull request
 
@@ -70,7 +74,9 @@ The rules for code and tests are in [docs/coding-style.md](docs/coding-style.md)
 
 ## Signed commits
 
-All commits must be signed and show as "Verified" on GitHub. GPG, SSH and S/MIME signatures are all fine. See GitHub's guide on [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+All commits must be signed and show as "Verified" on GitHub, also those in pull requests. Otherwise, the pull request cannot be merged. GPG, SSH and S/MIME signatures are all fine. See GitHub's guide on [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+
+If you forgot it, `git rebase --force-rebase --gpg-sign origin/main` signs all commits of your branch. Push it with `git push --force-with-lease` afterwards.
 
 ## Dependencies
 

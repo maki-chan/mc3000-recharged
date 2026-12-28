@@ -1,16 +1,17 @@
 name: Build and test
 
 on:
-  push:
-    branches: ['**']
+  # Every change arrives as a pull request. The push is the merge, which can break something although both sides were fine.
   pull_request:
+  push:
+    branches: [main, 'release/**']
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -20,16 +21,14 @@ env:
 
 jobs:
   test:
+    # The rules for main require these names, so change them there too.
     name: ${{ matrix.os }}
-    # Branches of this repository are already tested by their push. Pull requests from forks have no push here.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # macOS costs about ten times as much as Linux while the repository is private, so it only runs for releases.
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -33,7 +33,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `build/Inspect-Code.ps1` | Checks the code with the inspections of Rider, using InspectCode from `dotnet-tools.json` |
 | `docs/coding-style.md` | Rules for code and tests |
 | `licenses` | License texts of the packages, fonts and icons that are part of the released programs: `app` and `cli` for one of them, `shared` for both |
-| `.github/workflows` | `ci.yml` builds, tests and inspects every push, `mutation.yml` checks the tests of the library with Stryker once a week, `package.yml` builds the packages, also when started by hand, `release.yml` turns a version tag into a release draft |
+| `.github/workflows` | `ci.yml` builds, tests and inspects every pull request, and `main` after each merge, `mutation.yml` checks the tests of the library with Stryker once a week, `package.yml` builds the packages, also when started by hand, `release.yml` turns a version tag into a release draft |
 
 Inside `Core`:
 
@@ -122,7 +122,7 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Never create, move, delete or push a tag, and never publish a release, unless the person you work for has approved exactly that. A pushed version tag starts a release.
 - Never store signing keys or other secrets in the repository or on GitHub. The maintainer signs the checksums on their own device.
 - Pin every action in a workflow to a full commit hash, with its version in a comment behind it. Give each job only the permissions it needs.
-- Do not add macOS to `ci.yml` while the repository is private, because its minutes are expensive. Start `package.yml` by hand only with approval, for the same reason.
+- The rules for `main` require the jobs of `ci.yml` by name. If you rename one or change the systems, tell the person you work for, because the rules on GitHub have to change too.
 
 ## Dependencies and sources
 
@@ -131,9 +131,11 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Do not add files, code or firmware from SkyRC, and do not copy code from projects under the GPL.
 - Mark facts about the protocol as unconfirmed until they have been checked with a real charger. The list is in [README.md](README.md).
 
-## Commits
+## Branches, commits and pull requests
 
-- Commit or push only if the person you work for has approved it. They review the changes first.
-- Every commit must be signed. Never skip signing, never try PINs and never force-push to `main`.
+- Never commit or push to `main` directly. Create a short-lived branch from the current `main`, named after its topic, for example `feature/recordings` or `fix/lost-connection`, and open a pull request.
+- Commit, push or open a pull request only if the person you work for has approved it. They review the changes first.
+- Never merge a pull request yourself, unless they have approved exactly that. Always use a merge commit, because squashing and rebasing on GitHub would replace the signed commits.
+- Every commit must be signed, also in pull requests. Never skip signing, never try PINs and never force-push to `main` or `release/*`.
 - Name the AI tool in a `Co-Authored-By` line.
 - Keep each commit to one topic, with a message that says what changed and why.
