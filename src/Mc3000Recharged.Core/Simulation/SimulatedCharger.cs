@@ -54,6 +54,9 @@ public sealed class SimulatedCharger : ChargerTransport
     /// <summary>If set, write requests are acknowledged but not stored.</summary>
     internal bool IgnoresWrites { get; set; }
 
+    /// <summary>True after a request to stop although no slot was running. The real charger opens its setup menu then.</summary>
+    internal bool IsSetupMenuOpen { get; private set; }
+
     #endregion
 
     #region Constructors
@@ -171,7 +174,7 @@ public sealed class SimulatedCharger : ChargerTransport
         }
     }
 
-    /// <summary>Stops a slot with an error, which stays until <see cref="ClearError"/> is called.</summary>
+    /// <summary>Stops a slot with an error, which goes away after a while, with <see cref="ClearError"/>, or if a start is requested.</summary>
     internal void SetError(int slot, SlotStatus error)
     {
         Frame.EnsureSlot(slot);
@@ -368,16 +371,34 @@ public sealed class SimulatedCharger : ChargerTransport
             case ChargerCommand.WriteSettings when request[RequestLayout.Slot] < Frame.SlotCount:
                 return Write(_slots[request[RequestLayout.Slot]], request);
             case ChargerCommand.StartAll:
-                Array.ForEach(_slots, slot => slot.Start());
+                StartOrClearErrors();
 
                 return null;
             case ChargerCommand.StopAll:
+                IsSetupMenuOpen |= !_slots.Any(slot => slot.Status.IsWorking);
                 Array.ForEach(_slots, slot => slot.Stop());
 
                 return null;
             default:
                 return null;
         }
+    }
+
+    /// <summary>Like the real charger, which uses the first request only to clear the errors.</summary>
+    private void StartOrClearErrors()
+    {
+        var hasError = _slots.Any(slot => slot.Status.IsError);
+        Array.ForEach(_slots, slot =>
+        {
+            if (hasError)
+            {
+                slot.ClearError();
+            }
+            else
+            {
+                slot.Start();
+            }
+        });
     }
 
     private byte[]? Write(SimulatedSlot slot, ReadOnlySpan<byte> request)

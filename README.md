@@ -124,6 +124,8 @@ Tests with NiMH batteries have also shown:
   that may be old as the last measurement, until it changes.
 - Byte 27 of the live data contains the LEDs of all slots. The LED of an empty slot is off. This is how the application
   recognizes that there is no battery.
+- Error 133 went away by itself after about 16 seconds, and the slot was in standby again. This was measured once. Whether
+  other errors do the same is unknown.
 - Opening the program menu of the charger can replace settings that were written by USB with its default program for
   Li-ion batteries. Check the settings before you start.
 
@@ -134,6 +136,8 @@ Known from an analysis of firmware 1.27, but not checked with a real charger yet
 - The names of the error codes. Only 133 has been compared with the display of a real charger, which said "Check Voltage"
   after starting with NiMH batteries in slots that were set to Li-ion.
 - A capacity limit or restart voltage of 0 means off. The charger reports both values, but their effect is untested.
+- The command to stop opens the setup menu if no slot is running, and the command to start only clears the errors if there
+  are any.
 
 Still unknown:
 

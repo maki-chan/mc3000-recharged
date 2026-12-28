@@ -140,7 +140,7 @@ public sealed class SimulatedChargerTests
         await using var client = await ConnectAsync(charger);
         await client.StartAllAsync();
 
-        charger.Advance(TimeSpan.FromHours(1));
+        charger.Advance(TimeSpan.FromMinutes(30));
         var end = await client.ReadLiveAsync(0);
 
         end.Status.Should().Be(SlotStatus.TimeLimit);
@@ -163,7 +163,7 @@ public sealed class SimulatedChargerTests
     [InlineData(SlotStatus.InputVoltageLow)]
     [InlineData(SlotStatus.BatteryTooHot)]
     [InlineData(SlotStatus.ReversePolarity)]
-    public async Task SetError_RunningSlot_StopsUntilErrorIsCleared(SlotStatus error)
+    public async Task SetError_RunningSlot_NeedsTwoStartRequests(SlotStatus error)
     {
         var charger = Create(new SimulatedBattery(BatteryType.LiIon, 3000, 0.1));
         await using var client = await ConnectAsync(charger);
@@ -172,15 +172,47 @@ public sealed class SimulatedChargerTests
         charger.SetError(0, error);
         var failed = await client.ReadLiveAsync(0);
         await client.StartAllAsync();
-        var stillFailed = await client.ReadLiveAsync(0);
-        charger.ClearError(0);
+        var cleared = await client.ReadLiveAsync(0);
         await client.StartAllAsync();
         var restarted = await client.ReadLiveAsync(0);
 
         failed.Status.Should().Be(error);
         failed.CurrentMa.Should().Be(0);
-        stillFailed.Status.Should().Be(error);
+        cleared.Status.Should().Be(SlotStatus.Standby);
         restarted.Status.Should().Be(SlotStatus.Charge);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task SetError_SlotWithOrWithoutBattery_GoesAwayAfterAWhile(int slot)
+    {
+        var charger = Create(new SimulatedBattery(BatteryType.LiIon, 3000, 0.1));
+        await using var client = await ConnectAsync(charger);
+        charger.SetError(slot, SlotStatus.CheckVoltage);
+
+        charger.Advance(TimeSpan.FromSeconds(15));
+        var before = await client.ReadLiveAsync(slot);
+        charger.Advance(TimeSpan.FromSeconds(1));
+        var after = await client.ReadLiveAsync(slot);
+
+        before.Status.Should().Be(SlotStatus.CheckVoltage);
+        after.Status.Should().Be(SlotStatus.Standby);
+    }
+
+    [Fact]
+    public async Task SendAsync_StopWithoutRunningSlot_OpensSetupMenu()
+    {
+        var charger = Create(new SimulatedBattery(BatteryType.LiIon, 3000, 0.1));
+        await using var client = await ConnectAsync(charger);
+        await client.StartAllAsync();
+
+        await charger.SendAsync(PacketBuilder.StopAll());
+        var afterFirst = charger.IsSetupMenuOpen;
+        await charger.SendAsync(PacketBuilder.StopAll());
+
+        afterFirst.Should().BeFalse();
+        charger.IsSetupMenuOpen.Should().BeTrue();
     }
 
     [Fact]

@@ -16,6 +16,12 @@ internal sealed class SimulatedSlot(int index, SlotSettings settings)
     /// <summary>Ends a step even if no end current is set, because the current never falls to exactly 0.</summary>
     private const double LowestEndCurrentMa = 10;
 
+    /// <summary>
+    /// How long an error is reported until the slot is in standby again. Measured once with firmware 1.27, and only for
+    /// <see cref="SlotStatus.CheckVoltage"/>.
+    /// </summary>
+    private const double ErrorSeconds = 16;
+
     #endregion
 
     #region Fields
@@ -25,6 +31,7 @@ internal sealed class SimulatedSlot(int index, SlotSettings settings)
     private double _restSeconds;
     private double _stepSeconds;
     private double _peakMv;
+    private double _remainingErrorSeconds;
 
     #endregion
 
@@ -56,7 +63,7 @@ internal sealed class SimulatedSlot(int index, SlotSettings settings)
 
     internal void Start()
     {
-        if (Battery is null || Status.IsWorking || Status.IsError)
+        if (Battery is null || Status.IsWorking)
         {
             return;
         }
@@ -75,7 +82,11 @@ internal sealed class SimulatedSlot(int index, SlotSettings settings)
         }
     }
 
-    internal void Fail(SlotStatus error) => End(error);
+    internal void Fail(SlotStatus error)
+    {
+        End(error);
+        _remainingErrorSeconds = ErrorSeconds;
+    }
 
     internal void ClearError()
     {
@@ -101,6 +112,13 @@ internal sealed class SimulatedSlot(int index, SlotSettings settings)
 
     private void AdvancePart(double seconds)
     {
+        _remainingErrorSeconds -= seconds;
+
+        if (_remainingErrorSeconds <= 0)
+        {
+            ClearError();
+        }
+
         if (Battery is not { } battery)
         {
             VoltageMv = 0;
@@ -157,11 +175,11 @@ internal sealed class SimulatedSlot(int index, SlotSettings settings)
         }
         else if (Settings.CutTimeMinutes > 0 && _stepSeconds >= Settings.CutTimeMinutes * SimulationUnits.SecondsPerMinute)
         {
-            End(SlotStatus.TimeLimit);
+            Fail(SlotStatus.TimeLimit);
         }
         else if (battery.TemperatureC >= Settings.CutTemperatureC)
         {
-            End(SlotStatus.BatteryTooHot);
+            Fail(SlotStatus.BatteryTooHot);
         }
     }
 
