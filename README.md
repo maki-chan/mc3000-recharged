@@ -12,9 +12,9 @@ Early development. The desktop application shows the live values and the setting
 only work with the simulated charger so far. With a real charger, the application only reads, unless you start it in
 the test mode for writing settings.
 
-**Reading by USB has been tested with one real charger (firmware 1.27) and three idle NiMH batteries, whose voltages
-matched the display of the charger. Running programs, writing settings, and starting or stopping slots have never been
-tested with a real charger.**
+**All tests with a real charger used the same one (firmware 1.27) and three NiMH batteries. While it charged them for
+a minute and a half, the live values of one slot matched its display. Writing settings has been tried only a few
+times. Starting and stopping by USB have never been tested with a real charger.**
 
 | Project | Purpose |
 | --- | --- |
@@ -57,11 +57,13 @@ Language, appearance, polling rate, and time range are stored on this computer a
 dotnet run --project src/Mc3000Recharged.App -- --allow-writing
 ```
 
-This allows the application to write settings to a real charger, **which has never been tested**. A notice shows that
-the test mode is on, and it ends with the application. Starting and stopping stays locked. After each write, the
-application reads the settings back, compares every value, and lists those that differ. Also compare them with the
-display of the charger before you start anything there. According to firmware 1.27, the charger does not check the
-voltages itself. If it refuses other values, it resets the slot to the factory settings, but still reports success.
+This allows the application to write settings to a real charger. So far, this has been tried only a few times: The
+application wrote settings for NiMH batteries to all four slots, they were correct when read again later, and three
+slots were started at the charger. A notice shows that the test mode is on, and it ends with the application. Starting
+and stopping stays locked. After each write, the application reads the settings back, compares every value, and lists
+those that differ. Also compare them with the display of the charger before you start anything there. According to
+firmware 1.27, the charger does not check the voltages itself. If it refuses other values, it resets the slot to the
+factory settings, but still reports success.
 
 ### Settings of the slots
 
@@ -112,9 +114,11 @@ both during a firmware update.
 
 ## Unconfirmed parts of the protocol
 
+The live values were compared with the display of a real charger while it charged a NiMH battery. The voltage is the one
+that the display calls "Voltage", not the "Average". The latter is in bytes 25 and 26, which are not used.
+
 Known from an analysis of firmware 1.27, but not checked with a real charger yet:
 
-- Live data: charger temperature (bytes 18 and 19) and power (bytes 22 and 23)
 - Settings response: trickle time and rest after discharging (bytes 30 and 31), which were always 0 in the test
 - The mode codes of NiZn and RAM batteries
 - The names of the error codes. Only 133 has been compared with the display of a real charger, which said "Check Voltage"
@@ -123,7 +127,6 @@ Known from an analysis of firmware 1.27, but not checked with a real charger yet
 
 Still unknown:
 
-- Live data: bytes 20 and 21 are probably the energy
 - The answers to the start and stop commands
 
 ## License

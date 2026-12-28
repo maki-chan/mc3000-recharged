@@ -35,13 +35,12 @@ public sealed record LiveData
     /// <summary>Null if there is no measurement, for example because the slot is empty or a program has only just started.</summary>
     public int? InternalResistanceMilliohm { get; internal init; }
 
-    /// <summary>Internal temperature. Known from firmware 1.27, not compared with the display of a charger yet.</summary>
+    /// <summary>Internal temperature, which the display calls SysTemp.</summary>
     public decimal ChargerTemperatureC { get; internal init; }
 
-    /// <summary>Unconfirmed: probably the energy. Still has to be checked on a real charger with a running slot.</summary>
     public int EnergyMwh { get; internal init; }
 
-    /// <summary>Current times voltage. Known from firmware 1.27, not checked with a running slot yet.</summary>
+    /// <summary>A little more than <see cref="CurrentMa"/> times <see cref="VoltageMv"/> while charging.</summary>
     public int PowerMw { get; internal init; }
 
     #endregion

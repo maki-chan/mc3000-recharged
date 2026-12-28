@@ -26,13 +26,11 @@ internal static class LiveLayout
     /// </summary>
     internal const int ResistanceNotMeasured = ushort.MaxValue;
 
-    /// <summary>In tenths of a degree. Known from firmware 1.27, but not checked with a running slot yet.</summary>
+    /// <summary>In tenths of a degree.</summary>
     internal const int ChargerTemperature = 18;
 
-    /// <summary>Probably the energy, but not confirmed.</summary>
     internal const int Energy = 20;
 
-    /// <summary>Known from firmware 1.27, but not checked with a running slot yet.</summary>
     internal const int Power = 22;
 
     /// <summary>The digit after the decimal point of the capacity.</summary>
