@@ -219,8 +219,10 @@ public sealed class Mc3000ClientTests
 
         var act = client.Awaiting(x => x.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
 
-        (await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>().WithMessage("*settings of slot 1 were stored*"))
-            .Which.InnerException.Should().BeOfType<ChargerTimeoutException>();
+        var failure = await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>().WithMessage("*settings of slot 1 were stored*");
+        failure.Which.InnerException.Should().BeOfType<ChargerTimeoutException>();
+        (failure.Which.Wanted?.Cycles).Should().Be(2);
+        failure.Which.Stored.Should().BeNull();
         charger.WriteCount.Should().Be(1);
     }
 
