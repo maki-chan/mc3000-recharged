@@ -29,6 +29,8 @@ internal sealed class TestConnector : IChargerConnector
 
     internal bool IsPluggedIn { get; set; } = true;
 
+    internal ReadingHolder Readings { get; } = new();
+
     /// <summary>Number of attempts to connect so far.</summary>
     internal int Attempts { get; private set; }
 
@@ -51,7 +53,7 @@ internal sealed class TestConnector : IChargerConnector
             _charger = null;
         }
 
-        return Mc3000Client.ConnectAsync(Charger, cancellationToken: cancellationToken);
+        return Mc3000Client.ConnectAsync(Charger, new Mc3000ClientOptions { TimeProvider = Readings }, cancellationToken);
     }
 
     #endregion

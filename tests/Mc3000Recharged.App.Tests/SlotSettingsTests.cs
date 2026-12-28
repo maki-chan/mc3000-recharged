@@ -1012,6 +1012,49 @@ public sealed class SlotSettingsTests
     }
 
     [Fact]
+    public Task StopAll_OlderReadingArrivesAfterwards_StillSaysThatNothingWasStopped()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            await connector.Readings.HoldNextAsync();
+            Enumerable.Range(0, 4).ToList().ForEach(slot => connector.Charger.Insert(slot, CreateBattery()));
+            control.StopAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.IsStopRejected);
+
+            connector.Readings.Release();
+            await TestApp.WaitUntilAsync(() => !control.IsWaiting);
+
+            control.IsStopRejected.Should().BeTrue();
+            FindTexts(window).Should().Contain("Nothing was stopped.");
+        });
+    }
+
+    [Fact]
+    public Task StartAll_OlderReadingArrivesAfterwards_StillSaysThatNothingWasStarted()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var control = session.MainViewModel.Monitor.ProgramControl;
+            await StopAsync(session);
+            await connector.Readings.HoldNextAsync();
+            Enumerable.Range(0, 4).ToList().ForEach(slot => connector.Charger.SetError(slot, SlotStatus.CheckVoltage));
+            control.StartAllCommand.Execute(null);
+            await TestApp.WaitUntilAsync(() => control.Rejection is not null);
+
+            connector.Readings.Release();
+            await TestApp.WaitUntilAsync(() => !control.IsWaiting);
+
+            control.Rejection.Should().NotBeNull();
+            FindTexts(window).Should().Contain("Nothing was started.");
+        });
+    }
+
+    [Fact]
     public Task StopAll_ClickedTwice_SendsOneRequestAndReportsNothing()
     {
         var connector = new TestConnector();

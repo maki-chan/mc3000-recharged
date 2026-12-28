@@ -35,6 +35,12 @@ internal sealed class ProgramControlViewModel : ObservableObject
     /// <summary>When the last request was sent or the charger was connected. Null while a request is being checked and sent.</summary>
     private long? _waitingSince;
 
+    /// <summary>
+    /// True after a request until the next reading. The charger may have sent this one before the request, even if it only arrives
+    /// now. All others are newer, because the slots are read one after the other.
+    /// </summary>
+    private bool _ignoresNextReading;
+
     /// <summary>When the user clicked on the button to stop. Null before the first time.</summary>
     private long? _stopClickedAt;
 
@@ -205,6 +211,14 @@ internal sealed class ProgramControlViewModel : ObservableObject
     /// <summary>Only the new reading is certainly newer than the last start or stop. Those of the other slots may be older.</summary>
     private void OnReadingReceived(SlotReading reading)
     {
+        if (_ignoresNextReading)
+        {
+            _ignoresNextReading = false;
+            RaiseAllChanged();
+
+            return;
+        }
+
         if (reading.Data is not null)
         {
             _answeredSlots.Add(reading.Slot);
@@ -244,6 +258,7 @@ internal sealed class ProgramControlViewModel : ObservableObject
 
     private void OnStateChanged()
     {
+        _ignoresNextReading = false;
         Wait(null);
         ForgetProblems();
     }
@@ -304,6 +319,7 @@ internal sealed class ProgramControlViewModel : ObservableObject
     private void End(ProgramRequest? request)
     {
         Wait(request);
+        _ignoresNextReading = true;
         RaiseAllChanged();
     }
 
