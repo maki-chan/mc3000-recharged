@@ -117,6 +117,16 @@ both during a firmware update.
 The live values were compared with the display of a real charger while it charged a NiMH battery. The voltage is the one
 that the display calls "Voltage", not the "Average". The latter is in bytes 25 and 26, which are not used.
 
+Tests with NiMH batteries have also shown:
+
+- After a program was stopped with the key of its slot, the charger keeps sending the last voltage by USB, even if the
+  battery is taken out. After all slots were stopped at once, the voltage stays current. The application shows a voltage
+  that may be old as the last measurement, until it changes.
+- Byte 27 of the live data contains the LEDs of all slots. The LED of an empty slot is off. This is how the application
+  recognizes that there is no battery.
+- Opening the program menu of the charger can replace settings that were written by USB with its default program for
+  Li-ion batteries. Check the settings before you start.
+
 Known from an analysis of firmware 1.27, but not checked with a real charger yet:
 
 - Settings response: trickle time and rest after discharging (bytes 30 and 31), which were always 0 in the test

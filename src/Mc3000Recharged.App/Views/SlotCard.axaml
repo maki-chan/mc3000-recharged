@@ -64,6 +64,7 @@
       <Setter Property="DockPanel.Dock" Value="Top" />
     </Style>
     <Style Selector="ch|Sparkline">
+      <Setter Property="Height" Value="48" />
       <Setter Property="Margin" Value="-4,4,-4,6" />
     </Style>
     <!-- With two cards side by side, the curve moves next to the voltage. So all four cards fit on a small screen. -->
@@ -74,12 +75,20 @@
       <Style Selector="ch|Sparkline">
         <Setter Property="Margin" Value="16,-16,-4,6" />
       </Style>
+      <!-- Leaves room for the text above, without changing the height of the card. -->
+      <Style Selector="ch|Sparkline.old">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Margin" Value="16,0,-4,6" />
+      </Style>
     </ContainerQuery>
     <Style Selector="Grid#Values > TextBlock">
       <Setter Property="Padding" Value="0,2.5" />
     </Style>
     <Style Selector="Grid#Values > TextBlock.strong">
       <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="StackPanel#VoltagePanel.muted > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
     </Style>
     <Style Selector="TextBlock.missing">
       <Setter Property="FontWeight" Value="Normal" />
@@ -112,13 +121,20 @@
           <TextBlock Classes="strong small" VerticalAlignment="Center" Text="{Binding Status}" />
         </StackPanel>
       </DockPanel>
-      <TextBlock Margin="0,4,0,3" Classes="muted small" Text="{Binding Battery}" />
+      <DockPanel Margin="0,4,0,3">
+        <TextBlock DockPanel.Dock="Right"
+                   Classes="muted small"
+                   IsVisible="{Binding IsVoltageOld}"
+                   Text="{DynamicResource Text.LastMeasured}"
+                   ToolTip.Tip="{DynamicResource Text.LastMeasuredReason}" />
+        <TextBlock Classes="muted small" Text="{Binding Battery}" />
+      </DockPanel>
       <DockPanel>
-        <StackPanel Name="VoltagePanel" VerticalAlignment="Top" Orientation="Horizontal" Spacing="4">
+        <StackPanel Name="VoltagePanel" VerticalAlignment="Top" Classes.muted="{Binding IsVoltageMuted}" Orientation="Horizontal" Spacing="4">
           <TextBlock Classes="strong" FontSize="32" LetterSpacing="-0.64" Text="{Binding Voltage}" />
           <TextBlock Margin="0,0,0,5" VerticalAlignment="Bottom" Classes="muted" FontSize="17" FontWeight="Medium" Text="V" />
         </StackPanel>
-        <ch:Sparkline Height="48"
+        <ch:Sparkline Classes.old="{Binding IsVoltageOld}"
                       AutomationProperties.Name="{DynamicResource Text.VoltageCurve}"
                       Curve="{Binding Curve}"
                       Ring="{DynamicResource CardBrush}"

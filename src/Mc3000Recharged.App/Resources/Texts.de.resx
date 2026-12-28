@@ -72,6 +72,9 @@
   <data name="StatusStandby" xml:space="preserve">
     <value>Bereit</value>
   </data>
+  <data name="StatusNoBattery" xml:space="preserve">
+    <value>Kein Akku</value>
+  </data>
   <data name="StatusCharging" xml:space="preserve">
     <value>Lädt</value>
   </data>
@@ -140,6 +143,12 @@
   </data>
   <data name="ChargerLostMessage" xml:space="preserve">
     <value>Die App versucht weiter, sich zu verbinden. Bis dahin zeigt der Monitor die letzten Werte.</value>
+  </data>
+  <data name="LastMeasured" xml:space="preserve">
+    <value>Spannung: letzter Messwert</value>
+  </data>
+  <data name="LastMeasuredReason" xml:space="preserve">
+    <value>Das Ladegerät meldet die aktuelle Spannung dieses Slots nicht. Sein Display zeigt sie an.</value>
   </data>
   <data name="WriteTestTitle" xml:space="preserve">
     <value>Testmodus: Die App kann Einstellungen in dieses Ladegerät schreiben.</value>

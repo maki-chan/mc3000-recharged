@@ -72,6 +72,55 @@ public sealed class SlotViewModelTests
     }
 
     [Fact]
+    public void Update_StandbyWithOldVoltage_MutesVoltageAndPausesCurve()
+    {
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var stopped = Data with { BatteryType = BatteryType.NiMh, Status = SlotStatus.Standby, VoltageMv = 1441, IsLedOn = true };
+
+        slot.Update(CreateReading(stopped));
+        slot.Update(CreateReading(stopped, 1));
+        slot.Update(CreateReading(stopped, 2));
+
+        slot.Voltage.Should().Be("1.44");
+        slot.IsVoltageOld.Should().BeTrue();
+        slot.IsVoltageMuted.Should().BeTrue();
+        slot.Curve.Should().BeNull();
+    }
+
+    [Fact]
+    public void Update_VoltageChangesInStandby_ShowsItNormallyAndContinuesCurve()
+    {
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var stopped = Data with { BatteryType = BatteryType.NiMh, Status = SlotStatus.Standby, VoltageMv = 1441, IsLedOn = true };
+
+        slot.Update(CreateReading(stopped));
+        slot.Update(CreateReading(stopped with { VoltageMv = 1440 }, 1));
+        slot.Update(CreateReading(stopped with { VoltageMv = 1440 }, 2));
+
+        slot.IsVoltageOld.Should().BeFalse();
+        slot.IsVoltageMuted.Should().BeFalse();
+        slot.Curve.Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(nameof(AppLanguage.English), "No battery", "Standby")]
+    [InlineData(nameof(AppLanguage.German), "Kein Akku", "Bereit")]
+    public void Update_BatteryTakenOutAndInserted_ShowsNoVoltage(string language, string empty, string inserted)
+    {
+        var slot = new SlotViewModel(0, new Localizer(Enum.Parse<AppLanguage>(language)), TimeRange.ThreeHours);
+        var stopped = Data with { BatteryType = BatteryType.NiMh, Status = SlotStatus.Standby, VoltageMv = 1441 };
+
+        slot.Update(CreateReading(stopped));
+        slot.Update(CreateReading(stopped, 2));
+        var whileEmpty = (slot.Status, slot.Voltage);
+        slot.Update(CreateReading(stopped with { IsLedOn = true }, 3));
+
+        whileEmpty.Should().Be((empty, "–"));
+        (slot.Status, slot.Voltage).Should().Be((inserted, "–"));
+        slot.IsVoltageOld.Should().BeFalse();
+    }
+
+    [Fact]
     public void Status_BeforeFirstReading_IsWaiting()
     {
         var slot = new SlotViewModel(3, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
@@ -135,7 +184,10 @@ public sealed class SlotViewModelTests
 
     #region Private Methods
 
-    private static SlotReading CreateReading(LiveData data) => new(DateTimeOffset.UnixEpoch, data.Slot, data, null);
+    private static SlotReading CreateReading(LiveData data, int second = 0)
+    {
+        return new SlotReading(DateTimeOffset.UnixEpoch.AddSeconds(second), data.Slot, data, null);
+    }
 
     #endregion
 }

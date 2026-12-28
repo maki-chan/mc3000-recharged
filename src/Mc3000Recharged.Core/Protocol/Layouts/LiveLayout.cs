@@ -36,6 +36,15 @@ internal static class LiveLayout
     /// <summary>The digit after the decimal point of the capacity.</summary>
     internal const int CapacityTenths = 24;
 
+    /// <summary>
+    /// The LEDs of all slots, in the answer for every slot. The lower half has one bit for each red LED, beginning with slot 1, and
+    /// the upper half one for each green LED.
+    /// </summary>
+    internal const int Leds = 27;
+
+    /// <summary>The distance between the bits of the red and the green LED of a slot.</summary>
+    internal const int GreenLedShift = 4;
+
     /// <summary>Removes the top bit of the battery temperature, because its meaning is unknown.</summary>
     internal const int BatteryTemperatureMask = 0x7FFF;
 

@@ -39,6 +39,7 @@ internal static class PacketParser
             ChargerTemperatureC = frame.ReadUInt16(LiveLayout.ChargerTemperature) / TenthsPerUnit,
             EnergyMwh = frame.ReadUInt16(LiveLayout.Energy),
             PowerMw = frame.ReadUInt16(LiveLayout.Power),
+            IsLedOn = IsLedOn(frame[LiveLayout.Leds], frame[ResponseLayout.Slot]),
         };
     }
 
@@ -159,6 +160,8 @@ internal static class PacketParser
 
     /// <summary>No battery can have 0, which an empty slot reports, and sometimes also a slot that has just been started.</summary>
     private static int? ParseResistance(int milliohm) => milliohm is 0 or LiveLayout.ResistanceNotMeasured ? null : milliohm;
+
+    private static bool IsLedOn(byte leds, int slot) => ((leds | (leds >> LiveLayout.GreenLedShift)) & (1 << slot)) != 0;
 
     private static void EnsureResponse(ReadOnlySpan<byte> frame, ChargerCommand command)
     {

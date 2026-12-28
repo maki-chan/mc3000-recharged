@@ -43,5 +43,11 @@ public sealed record LiveData
     /// <summary>A little more than <see cref="CurrentMa"/> times <see cref="VoltageMv"/> while charging.</summary>
     public int PowerMw { get; internal init; }
 
+    /// <summary>
+    /// True if the LED of the slot is red or green. In standby, it alternates between both, and it is off if the slot is empty. The
+    /// charger has no other sign for a missing battery and may still report the old voltage.
+    /// </summary>
+    public bool IsLedOn { get; internal init; }
+
     #endregion
 }

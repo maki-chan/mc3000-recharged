@@ -22,6 +22,7 @@ internal sealed class SlotViewModel : ObservableObject
     #region Fields
 
     private readonly VoltageHistory _history = new();
+    private readonly VoltageTracker _voltage = new();
     private readonly Localizer _localizer;
     private readonly int _slot;
     private LiveData? _data;
@@ -40,11 +41,30 @@ internal sealed class SlotViewModel : ObservableObject
 
     public StatusKind Kind => _data?.Status.Kind ?? StatusKind.Idle;
 
-    public string Status => _data is { } data ? _localizer.Format(data.Status.Text, (byte)data.Status) : _localizer[TextKey.StatusWaiting];
+    public string Status
+    {
+        get
+        {
+            if (_data is not { } data)
+            {
+                return _localizer[TextKey.StatusWaiting];
+            }
+
+            return _voltage.State == VoltageState.NoBattery
+                ? _localizer[TextKey.StatusNoBattery]
+                : _localizer.Format(data.Status.Text, (byte)data.Status);
+        }
+    }
 
     public string Battery => _data?.BatteryType.DisplayName ?? NoValue;
 
-    public string Voltage => Format(_data?.VoltageMv / MilliPerUnit, "F2");
+    public string Voltage => Format(HasVoltage ? _data?.VoltageMv / MilliPerUnit : null, "F2");
+
+    /// <summary>True if the voltage is probably the one from the end of the last program.</summary>
+    public bool IsVoltageOld => _voltage.State == VoltageState.LastMeasured;
+
+    /// <summary>True if the voltage is not shown like a current one.</summary>
+    public bool IsVoltageMuted => _voltage.State != VoltageState.Live;
 
     public string Current => $"{Format(_data?.CurrentMa / MilliPerUnit, "F2")} A";
 
@@ -82,6 +102,8 @@ internal sealed class SlotViewModel : ObservableObject
 
     /// <summary>The battery type and the mode that the slot is set to. Null before the first reading.</summary>
     internal (BatteryType Type, ChargeMode Mode)? Program => _data is { } data ? (data.BatteryType, data.Mode) : null;
+
+    private bool HasVoltage => _voltage.State is VoltageState.Live or VoltageState.LastMeasured;
 
     /// <summary>The latest known temperature of the charger itself.</summary>
     internal decimal? ChargerTemperatureC => _data?.ChargerTemperatureC;
@@ -127,8 +149,10 @@ internal sealed class SlotViewModel : ObservableObject
         }
 
         _data = data;
+        _voltage.Add(reading.Timestamp, data);
 
-        if (_history.Add(reading.Timestamp, data.VoltageMv))
+        // The curve only shows voltages that are current.
+        if (_voltage.State == VoltageState.Live && _history.Add(reading.Timestamp, data.VoltageMv))
         {
             Curve = _history.GetCurve(TimeRange.Duration);
         }

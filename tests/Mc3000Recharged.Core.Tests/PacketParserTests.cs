@@ -46,6 +46,30 @@ public sealed class PacketParserTests
         data.InternalResistanceMilliohm.Should().Be(expected);
     }
 
+    /// <summary>The LEDs are from a real charger with batteries in slots 1, 3 and 4. Later, the one in slot 3 was taken out.</summary>
+    [Theory]
+    [InlineData(0x0D, new[] { true, false, true, true })]
+    [InlineData(0xD0, new[] { true, false, true, true })]
+    [InlineData(0x58, new[] { true, false, true, true })]
+    [InlineData(0x09, new[] { true, false, false, true })]
+    [InlineData(0x90, new[] { true, false, false, true })]
+    public void ParseLive_Leds_AreOnForSlotsWithBattery(byte leds, bool[] expected)
+    {
+        var frames = Enumerable.Range(0, 4).Select(slot =>
+        {
+            var frame = CreateLive();
+            frame[1] = (byte)slot;
+            frame[27] = leds;
+            frame[63] = frame.AsSpan(0, 63).SumModulo256();
+
+            return frame;
+        });
+
+        var areOn = frames.Select(frame => PacketParser.ParseLive(frame).IsLedOn);
+
+        areOn.Should().Equal(expected);
+    }
+
     [Fact]
     public void ParseLive_WrongChecksum_ThrowsProtocolException()
     {

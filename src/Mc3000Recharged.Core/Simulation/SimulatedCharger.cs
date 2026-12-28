@@ -281,7 +281,7 @@ public sealed class SimulatedCharger : ChargerTransport
         }
     }
 
-    private static byte[] CreateLive(SimulatedSlot slot)
+    private byte[] CreateLive(SimulatedSlot slot)
     {
         var batteryTemperature = slot.Battery?.TemperatureC ?? SimulatedBattery.AmbientTemperatureC;
         var chargerTemperature = SimulatedBattery.AmbientTemperatureC + (slot.CurrentMa / MilliamperesPerDegree);
@@ -302,10 +302,21 @@ public sealed class SimulatedCharger : ChargerTransport
         Put(frame, LiveLayout.ChargerTemperature, chargerTemperature * TenthsPerUnit);
         Put(frame, LiveLayout.Energy, slot.EnergyMwh);
         Put(frame, LiveLayout.Power, slot.CurrentMa * slot.VoltageMv / SimulationUnits.MilliPerUnit);
+        frame[LiveLayout.Leds] = CreateLeds();
         frame[LiveLayout.CapacityTenths] = (byte)(slot.CapacityMah * TenthsPerUnit % TenthsPerUnit);
         frame[ResponseLayout.Checksum] = frame.AsSpan(..ResponseLayout.Checksum).SumModulo256();
 
         return frame;
+    }
+
+    /// <summary>Red while a program is running, and green otherwise. The LEDs do not alternate in standby, unlike the real ones.</summary>
+    private byte CreateLeds()
+    {
+        var leds = _slots
+            .Where(slot => slot.Battery is not null)
+            .Sum(slot => 1 << (slot.Status.IsWorking ? slot.Index : slot.Index + LiveLayout.GreenLedShift));
+
+        return (byte)leds;
     }
 
     private static byte[] CreateSettingsResponse(SimulatedSlot slot)
