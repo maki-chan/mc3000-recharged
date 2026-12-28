@@ -38,7 +38,7 @@ Extract the package and start the program. **Starting has only been tried by han
 been used there too.** On Linux and macOS, only an automatic test starts the programs, with the simulated charger.
 
 The programs are not signed with a paid certificate, so the system warns when you start them for the first time. Only
-continue if the checksum of the package is correct, see [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-releases).
+continue if the [checksum of the package](#check-a-download) is correct.
 
 - **Windows:** Choose "More info" and then "Run anyway".
 - **macOS:** Try to open the app once. Then open the system settings, go to "Privacy & Security", and choose "Open Anyway".
@@ -54,6 +54,31 @@ The desktop application shows its version in the settings, and `mc3000-cli --ver
 The commands in the following sections start the programs from the source code. With a downloaded package, write `mc3000`
 instead of `dotnet run --project src/Mc3000Recharged.App --`, and `mc3000-cli` instead of
 `dotnet run --project src/Mc3000Recharged.Cli --`. On macOS, use `open "MC3000 Recharged.app" --args` for the application.
+
+### Check a download
+
+`SHA256SUMS` contains the checksums of all packages of a release, and `SHA256SUMS.asc` its signature. To check them, you need
+[GnuPG](https://gnupg.org/download/) and the [public keys of the maintainer](https://github.com/maki-chan.gpg). Save all files in
+the same folder as the package, and the keys as `maki-chan.gpg`. Then run:
+
+```
+gpg --import maki-chan.gpg
+gpg --verify SHA256SUMS.asc SHA256SUMS
+```
+
+The result must be a good signature, with this fingerprint of the primary key:
+
+```
+3E38 120D F5CE 37DE 9BEF  BB29 0B8B A5D2 0DDC 698D
+```
+
+GnuPG also warns that the key is not certified with a trusted signature. This is normal, as long as you have not certified
+it yourself. Finally, check the package:
+
+- **Windows (PowerShell):** `Get-FileHash <package>` must show the checksum that `SHA256SUMS` lists for the package. Upper and
+  lower case do not matter.
+- **Linux:** `sha256sum --check --ignore-missing SHA256SUMS` must report `OK`.
+- **macOS:** `shasum -a 256 --check --ignore-missing SHA256SUMS` must report `OK`.
 
 ## Build and test
 
