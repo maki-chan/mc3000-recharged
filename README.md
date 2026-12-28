@@ -83,6 +83,8 @@ both during a firmware update.
 - Settings are checked against the limits of the battery type before they are written, and read back afterwards.
 - Every write request is decoded and checked again directly before it is sent, even if it was not created by this
   library. Requests with values outside the limits never reach the USB connection.
+- Before all slots are started, the settings of all four slots are read and checked. If one of them is outside the
+  limits or cannot be checked, as with NiZn and RAM batteries, nothing is started. This also applies to empty slots.
 - If the charger reports a trickle time other than Off, End, or Rest, it is shown as unknown and not written back.
 - Settings are not written while a slot is running, with firmware older than 1.12, or for NiZn and RAM batteries.
 

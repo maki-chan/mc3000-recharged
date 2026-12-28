@@ -104,16 +104,27 @@ public sealed class Mc3000Client : IAsyncDisposable
     }
 
     /// <summary>
-    /// Starts the programs of all slots. No answer to this command is documented, so use the live data to see
-    /// whether the slots have started.
+    /// Reads the settings of all slots and starts their programs if all of them are allowed. The charger does not check
+    /// the voltages itself, and its settings can also be changed without this library. No answer to this command is
+    /// documented, so use the live data to see whether the slots have started.
     /// </summary>
-    public Task StartAllAsync(CancellationToken cancellationToken = default) => SendOnlyAsync(PacketBuilder.StartAll(), cancellationToken);
+    /// <exception cref="StartRejectedException">
+    /// Nothing was started, because a slot has settings that <see cref="SettingsValidator"/> does not allow. This includes
+    /// battery types that cannot be written yet, because their settings cannot be checked reliably.
+    /// </exception>
+    public Task StartAllAsync(CancellationToken cancellationToken = default)
+    {
+        return LockedAsync(() => StartAllCoreAsync(cancellationToken), cancellationToken);
+    }
 
     /// <summary>
     /// Stops the programs of all slots. No answer to this command is documented, so use the live data to see
     /// whether the slots have stopped.
     /// </summary>
-    public Task StopAllAsync(CancellationToken cancellationToken = default) => SendOnlyAsync(PacketBuilder.StopAll(), cancellationToken);
+    public Task StopAllAsync(CancellationToken cancellationToken = default)
+    {
+        return LockedAsync(() => SendOnlyAsync(PacketBuilder.StopAll(), cancellationToken), cancellationToken);
+    }
 
     /// <summary>
     /// Polls the slots in turn until cancelled, with the polling rate of the options. Timeouts and damaged answers are part
@@ -292,16 +303,34 @@ public sealed class Mc3000Client : IAsyncDisposable
                 $"Slot {slot + 1} reports other settings than those that were written.");
     }
 
-    private Task SendOnlyAsync(byte[] request, CancellationToken cancellationToken)
+    private async Task<bool> StartAllCoreAsync(CancellationToken cancellationToken)
     {
-        return LockedAsync(
-            async () =>
-            {
-                await _transport.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var slots = new List<int>();
+        var reasons = new List<string>();
 
-                return true;
-            },
-            cancellationToken);
+        for (var slot = 0; slot < Frame.SlotCount; slot++)
+        {
+            var report = await ReadSettingsCoreAsync(slot, cancellationToken).ConfigureAwait(false);
+            var errors = SettingsValidator.Validate(report.Settings);
+
+            if (errors.Count > 0)
+            {
+                slots.Add(slot);
+                reasons.Add($"Slot {slot + 1}: {string.Join(" ", errors)}");
+            }
+        }
+
+        return slots.Count == 0
+            ? await SendOnlyAsync(PacketBuilder.StartAll(), cancellationToken).ConfigureAwait(false)
+            : throw new StartRejectedException(slots, reasons);
+    }
+
+    /// <summary>Always returns true, only so that it can run as a locked action.</summary>
+    private async Task<bool> SendOnlyAsync(byte[] request, CancellationToken cancellationToken)
+    {
+        await _transport.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+        return true;
     }
 
     /// <summary>

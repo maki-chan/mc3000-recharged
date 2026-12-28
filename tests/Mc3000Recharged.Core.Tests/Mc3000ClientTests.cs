@@ -95,6 +95,37 @@ public sealed class Mc3000ClientTests
     }
 
     [Fact]
+    public async Task StartAllAsync_SettingsNotAllowed_StartsNothing()
+    {
+        var charger = SimulatedCharger.CreateDemo();
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+        await client.StopAllAsync();
+        charger.Insert(1, null, TestData.VectorSettings with { ChargeCutoffMv = 4300 });
+        charger.Insert(3, null, SimulatedCharger.CreateSettings(BatteryType.Ram));
+
+        var act = client.Awaiting(x => x.StartAllAsync());
+
+        var rejection = await act.Should().ThrowExactlyAsync<StartRejectedException>();
+        rejection.Which.Slots.Should().Equal(1, 3);
+        rejection.Which.Message.Should().Contain("Slot 2: Charge cutoff 4300 mV is outside 4000-4250 mV.").And.Contain("Slot 4: ");
+        (await client.ReadLiveAsync(0)).Status.Should().Be(SlotStatus.Standby);
+    }
+
+    [Fact]
+    public async Task StartAllAsync_SettingsNotReadable_StartsNothing()
+    {
+        var charger = SimulatedCharger.CreateDemo();
+        await using var client = await Mc3000Client.ConnectAsync(charger, Fast);
+        await client.StopAllAsync();
+        charger.DropNextResponses(1);
+
+        var act = client.Awaiting(x => x.StartAllAsync());
+
+        await act.Should().ThrowExactlyAsync<ChargerTimeoutException>();
+        (await client.ReadLiveAsync(0)).Status.Should().Be(SlotStatus.Standby);
+    }
+
+    [Fact]
     public async Task UpdateSettingsAsync_OldFirmware_WritesNothing()
     {
         var charger = new SimulatedCharger(new SimulatedChargerOptions { Firmware = new Version(1, 11) });
