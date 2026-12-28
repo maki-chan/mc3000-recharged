@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Mc3000Recharged.App.Controls"
+             xmlns:e="using:Mc3000Recharged.App.Enums"
+             xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+             x:Class="Mc3000Recharged.App.Views.NoticeBar"
+             x:ClassModifier="internal"
+             x:DataType="vm:Notice"
+             AutomationProperties.Name="{Binding Title}">
+
+  <UserControl.Styles>
+    <Style Selector="Border#Bar">
+      <Setter Property="Background" Value="{DynamicResource WarningNoticeBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource OnWarningNoticeBrush}" />
+      <Style Selector="^ c|Icon">
+        <Setter Property="Data" Value="{StaticResource TriangleAlertIcon}" />
+      </Style>
+      <Style Selector="^.error">
+        <Setter Property="Background" Value="{DynamicResource ErrorNoticeBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource OnErrorNoticeBrush}" />
+        <Style Selector="^ c|Icon">
+          <Setter Property="Data" Value="{StaticResource OctagonAlertIcon}" />
+        </Style>
+      </Style>
+    </Style>
+  </UserControl.Styles>
+
+  <!-- The line at the bottom has the color of the window. It can only be seen between two notices. -->
+  <Border Name="Bar"
+          MinHeight="45"
+          Padding="20,6"
+          BorderBrush="{DynamicResource WindowBrush}"
+          BorderThickness="0,0,0,1"
+          Classes.error="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:NoticeKind.Error}}">
+    <DockPanel VerticalAlignment="Center" HorizontalSpacing="10">
+      <c:Icon DockPanel.Dock="Left" VerticalAlignment="Center" Size="18" />
+      <Button DockPanel.Dock="Right"
+              VerticalAlignment="Center"
+              Command="{Binding ActionCommand}"
+              Content="{Binding ActionText}"
+              IsVisible="{Binding ActionText, Converter={x:Static ObjectConverters.IsNotNull}}"
+              Theme="{StaticResource NoticeActionTheme}" />
+
+      <!-- Both texts share a line if there is enough space. -->
+      <WrapPanel VerticalAlignment="Center" ItemSpacing="10">
+        <TextBlock Classes="strong" Text="{Binding Title}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      </WrapPanel>
+    </DockPanel>
+  </Border>
+
+</UserControl>

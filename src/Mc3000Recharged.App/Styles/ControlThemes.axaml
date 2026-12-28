@@ -32,6 +32,34 @@
     </Style>
   </ControlTheme>
 
+  <!-- The button of a notice. It has the color of the text around it, so it fits every kind of notice. -->
+  <ControlTheme x:Key="NoticeActionTheme" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="13,0" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="-3" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="11" />
+      </FocusAdornerTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding Foreground}"
+                BorderThickness="1"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter VerticalAlignment="Center" Content="{TemplateBinding Content}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:pointerover">
+      <Setter Property="Opacity" Value="0.8" />
+    </Style>
+  </ControlTheme>
+
   <!-- A large option with an explanation below its name. -->
   <ControlTheme x:Key="OptionTheme" TargetType="RadioButton">
     <Setter Property="Background" Value="Transparent" />

@@ -99,8 +99,10 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Format numbers with the culture of `Localizer`, never with the one of the system.
 - Take colors only from `Styles/Colors.axaml`, with `DynamicResource`, and define each one for light and dark.
 - Never show a state by color alone. Add an icon or a text.
+- Show a problem that concerns the whole app and lasts for a while as a `Notice`, which is a bar below the header. Add it to the list in `MainViewModel` with the condition under which it is visible. It stays until the condition ends, and does not pulse.
+- Every icon stands for one thing only.
 - Give important actions a visible label. A button with only an icon needs a tooltip and `AutomationProperties.Name`.
-- Icons come from [Lucide](https://lucide.dev). Copy only the paths of the icons that are used to `Styles/Icons.axaml`. Do not add an icon package. Fill a status icon with `IsFilled` if its shape is closed and can still be recognized.
+- Icons come from [Lucide](https://lucide.dev). Copy only the paths of the icons that are used to `Styles/Icons.axaml`. Do not add an icon package. If Lucide has no matching icon, derive it from one of its icons in the same style, and add it to the list at the end of `licenses/Lucide.txt`. Fill a status icon with `IsFilled` if its shape is closed and can still be recognized.
 - Every setting survives a restart. An unknown or damaged value falls back to its default and must not reset the others.
 - Show values that are no longer updated differently from current ones.
 - Move things only briefly when something changes, never all the time, and not at all if the system has switched off animations (`SystemMotion`). Numbers never wait for a movement.

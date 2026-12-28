@@ -12,6 +12,7 @@ internal static class SlotStatusExtensions
 
         internal StatusKind Kind => status switch
         {
+            SlotStatus.Standby => StatusKind.Standby,
             SlotStatus.Charge => StatusKind.Charging,
             SlotStatus.Discharge => StatusKind.Discharging,
             SlotStatus.Rest => StatusKind.Resting,

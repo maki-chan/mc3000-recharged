@@ -27,6 +27,9 @@ internal sealed class MainViewModel : ObservableObject
 
     public IReadOnlyList<Choice> Pages { get; }
 
+    /// <summary>All notices that the app knows, from the most to the least important one. Most of them are not visible.</summary>
+    public IReadOnlyList<Notice> Notices { get; }
+
     public bool IsMonitorPage => _page == AppPage.Monitor;
 
     public string PageTitle => Pages.First(page => page.IsSelected).Text;
@@ -38,6 +41,8 @@ internal sealed class MainViewModel : ObservableObject
     }
 
     public Command OpenSettingsCommand { get; }
+
+    public bool IsSimulated => _monitor.IsSimulated;
 
     public string ConnectionText => _localizer[_monitor.State switch
     {
@@ -92,10 +97,14 @@ internal sealed class MainViewModel : ObservableObject
             CreatePage(AppPage.Recordings, TextKey.Recordings),
             CreatePage(AppPage.Presets, TextKey.Presets),
         ];
+        Notices =
+        [
+            CreateNotice(NoticeKind.Warning, TextKey.ChargerLostTitle, TextKey.ChargerLostMessage, () => monitor.State == ConnectionState.Lost),
+        ];
 
         settings.Changed += (_, _) => Refresh();
         localizer.LanguageChanged += (_, _) => Refresh();
-        monitor.StateChanged += (_, _) => RaiseAllChanged();
+        monitor.StateChanged += (_, _) => Refresh();
 
         // The slots were updated before, because their view model is older and gets the event first.
         monitor.ReadingReceived += (_, _) => RaiseAllChanged();
@@ -110,6 +119,11 @@ internal sealed class MainViewModel : ObservableObject
         return new Choice(() => _localizer[text], () => _page == page, () => ShowPage(page));
     }
 
+    private Notice CreateNotice(NoticeKind kind, TextKey title, TextKey message, Func<bool> isVisible)
+    {
+        return new Notice(kind, () => _localizer[title], () => _localizer[message], isVisible);
+    }
+
     private void ShowPage(AppPage page)
     {
         _page = page;
@@ -121,6 +135,11 @@ internal sealed class MainViewModel : ObservableObject
         foreach (var page in Pages)
         {
             page.Refresh();
+        }
+
+        foreach (var notice in Notices)
+        {
+            notice.Refresh();
         }
 
         RaiseAllChanged();

@@ -91,7 +91,9 @@ internal sealed class SettingsViewModel : ObservableObject
             () => _settings.Change(current => current with { PollingRate = rate }))
         {
             GetHint = () => DescribePollingRate(rate),
-            IsNotRecommended = rate == PollingRate.HighestResolution,
+            GetNotRecommendedReason = rate == PollingRate.HighestResolution
+                ? () => _localizer.Format(TextKey.PollingRateHighestReason, _localizer[PollingRate.HighResolution.Text])
+                : null,
         };
     }
 

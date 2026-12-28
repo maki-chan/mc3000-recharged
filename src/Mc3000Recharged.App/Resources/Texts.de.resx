@@ -138,6 +138,12 @@
   <data name="ConnectionLost" xml:space="preserve">
     <value>Verbindung verloren</value>
   </data>
+  <data name="ChargerLostTitle" xml:space="preserve">
+    <value>Die Verbindung zum Ladegerät ist abgebrochen.</value>
+  </data>
+  <data name="ChargerLostMessage" xml:space="preserve">
+    <value>Die App versucht weiter, sich zu verbinden. Bis dahin zeigt der Monitor die letzten Werte.</value>
+  </data>
   <data name="NoAnswer" xml:space="preserve">
     <value>Slot {0} hat nicht geantwortet</value>
   </data>
@@ -203,6 +209,9 @@
   </data>
   <data name="PollingRateHintOne" xml:space="preserve">
     <value>Alle {0} ms, 1 Wert pro Slot und Sekunde</value>
+  </data>
+  <data name="PollingRateHighestReason" xml:space="preserve">
+    <value>Das Ladegerät mittelt seine Messwerte über gut eine Sekunde. Häufigeres Abfragen macht die Kurve deshalb nur scheinbar genauer, gibt dem Ladegerät aber unnötig mehr zu tun. „{0}“ reicht in aller Regel aus.</value>
   </data>
   <data name="NotRecommended" xml:space="preserve">
     <value>Nicht empfohlen</value>

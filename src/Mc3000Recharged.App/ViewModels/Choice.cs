@@ -13,7 +13,10 @@ internal sealed class Choice(Func<string> text, Func<bool> isSelected, Action se
     public string? Hint => GetHint?.Invoke();
 
     /// <summary>Shows a warning next to the option.</summary>
-    public bool IsNotRecommended { get; init; }
+    public bool IsNotRecommended => GetNotRecommendedReason is not null;
+
+    /// <summary>Explains the warning in a tooltip.</summary>
+    public string? NotRecommendedReason => GetNotRecommendedReason?.Invoke();
 
     /// <summary>Can only be set to true, because another option has to be selected instead of this one.</summary>
     public bool IsSelected
@@ -30,6 +33,9 @@ internal sealed class Choice(Func<string> text, Func<bool> isSelected, Action se
 
     /// <summary>Returns an explanation in the current language.</summary>
     internal Func<string>? GetHint { get; init; }
+
+    /// <summary>Returns in the current language why the option is not recommended. Null if nothing speaks against it.</summary>
+    internal Func<string>? GetNotRecommendedReason { get; init; }
 
     #endregion
 

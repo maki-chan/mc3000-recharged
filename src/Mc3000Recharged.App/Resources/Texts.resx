@@ -138,6 +138,12 @@
   <data name="ConnectionLost" xml:space="preserve">
     <value>Connection lost</value>
   </data>
+  <data name="ChargerLostTitle" xml:space="preserve">
+    <value>The connection to the charger was lost.</value>
+  </data>
+  <data name="ChargerLostMessage" xml:space="preserve">
+    <value>The app keeps trying to reconnect. Until then, the monitor shows the last values.</value>
+  </data>
   <data name="NoAnswer" xml:space="preserve">
     <value>Slot {0} did not answer</value>
   </data>
@@ -203,6 +209,9 @@
   </data>
   <data name="PollingRateHintOne" xml:space="preserve">
     <value>Every {0} ms, 1 value per slot and second</value>
+  </data>
+  <data name="PollingRateHighestReason" xml:space="preserve">
+    <value>The charger averages its readings over a little more than a second. Polling faster only makes the curve look more precise, while giving the charger extra work for no real benefit. {0} is enough in almost all cases.</value>
   </data>
   <data name="NotRecommended" xml:space="preserve">
     <value>Not Recommended</value>

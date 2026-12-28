@@ -30,6 +30,30 @@
         </DataTemplate>
       </Setter>
     </Style>
+    <Style Selector="Border#StatusBar">
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="TextElement.FontSize" Value="12" />
+      <Style Selector="^ StackPanel.item">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="6" />
+      </Style>
+      <Style Selector="^ c|Icon">
+        <Setter Property="Size" Value="15" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style Selector="^ TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style Selector="^ c|Icon#ConnectionIcon">
+        <Setter Property="Data" Value="{StaticResource UsbOffIcon}" />
+      </Style>
+      <Style Selector="^ c|Icon#ConnectionIcon.connected">
+        <Setter Property="Data" Value="{StaticResource UsbIcon}" />
+      </Style>
+      <Style Selector="^ c|Icon#ConnectionIcon.connected.simulated">
+        <Setter Property="Data" Value="{StaticResource FlaskConicalIcon}" />
+      </Style>
+    </Style>
   </Window.Styles>
 
   <Panel>
@@ -76,22 +100,44 @@
         </DockPanel>
       </Border>
 
-      <Border DockPanel.Dock="Bottom"
+      <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Notices}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:Notice">
+            <v:NoticeBar IsVisible="{Binding IsVisible}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Name="StatusBar"
+              DockPanel.Dock="Bottom"
               Height="30"
               Padding="20,0"
               BorderBrush="{DynamicResource LineBrush}"
               BorderThickness="0,1,0,0">
-        <DockPanel VerticalAlignment="Center" TextElement.FontSize="12">
-          <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding PollingRateText}" />
+        <DockPanel VerticalAlignment="Center">
+          <StackPanel DockPanel.Dock="Right" Classes="item">
+            <c:Icon Data="{StaticResource GaugeIcon}" />
+            <TextBlock Text="{Binding PollingRateText}" />
+          </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="22">
-            <TextBlock Classes="muted" Text="{Binding ConnectionText}" />
-            <TextBlock Classes="muted" IsVisible="{Binding FirmwareText, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding FirmwareText}" />
-            <TextBlock Classes="muted"
-                       IsVisible="{Binding ChargerTemperatureText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                       Text="{Binding ChargerTemperatureText}" />
-            <TextBlock Foreground="{DynamicResource WarningBrush}"
-                       IsVisible="{Binding WarningText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                       Text="{Binding WarningText}" />
+            <StackPanel Classes="item">
+              <c:Icon Name="ConnectionIcon" Classes.connected="{Binding Monitor.IsConnected}" Classes.simulated="{Binding IsSimulated}" />
+              <TextBlock Text="{Binding ConnectionText}" />
+            </StackPanel>
+            <StackPanel Classes="item" IsVisible="{Binding FirmwareText, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <c:Icon Data="{StaticResource CpuIcon}" />
+              <TextBlock Text="{Binding FirmwareText}" />
+            </StackPanel>
+            <StackPanel Classes="item" IsVisible="{Binding ChargerTemperatureText, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <c:Icon Data="{StaticResource ThermometerIcon}" />
+              <TextBlock Text="{Binding ChargerTemperatureText}" />
+            </StackPanel>
+            <StackPanel Classes="item"
+                        IsVisible="{Binding WarningText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        TextElement.Foreground="{DynamicResource WarningBrush}">
+              <c:Icon Data="{StaticResource TriangleAlertIcon}" />
+              <TextBlock Text="{Binding WarningText}" />
+            </StackPanel>
           </StackPanel>
         </DockPanel>
       </Border>

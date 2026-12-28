@@ -54,4 +54,14 @@
     <Setter Property="CornerRadius" Value="8" />
   </Style>
 
+  <Style Selector="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="MaxWidth" Value="340" />
+    <Setter Property="Padding" Value="11,8" />
+  </Style>
+
 </Styles>

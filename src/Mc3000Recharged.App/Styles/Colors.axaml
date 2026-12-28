@@ -19,6 +19,10 @@
       <SolidColorBrush x:Key="FinishedBrush" Color="#1c7440" />
       <SolidColorBrush x:Key="ErrorBrush" Color="#b42318" />
       <SolidColorBrush x:Key="WarningBrush" Color="#9a4a08" />
+      <SolidColorBrush x:Key="WarningNoticeBrush" Color="#fbdf9d" />
+      <SolidColorBrush x:Key="OnWarningNoticeBrush" Color="#4a2c00" />
+      <SolidColorBrush x:Key="ErrorNoticeBrush" Color="#fbd0ca" />
+      <SolidColorBrush x:Key="OnErrorNoticeBrush" Color="#5c130c" />
       <SolidColorBrush x:Key="Slot1Brush" Color="#1b7fd8" />
       <SolidColorBrush x:Key="Slot2Brush" Color="#d06514" />
       <SolidColorBrush x:Key="Slot3Brush" Color="#1a6323" />
@@ -39,6 +43,10 @@
       <SolidColorBrush x:Key="FinishedBrush" Color="#66cc8f" />
       <SolidColorBrush x:Key="ErrorBrush" Color="#f98a80" />
       <SolidColorBrush x:Key="WarningBrush" Color="#f0a368" />
+      <SolidColorBrush x:Key="WarningNoticeBrush" Color="#5a3c08" />
+      <SolidColorBrush x:Key="OnWarningNoticeBrush" Color="#ffe6b0" />
+      <SolidColorBrush x:Key="ErrorNoticeBrush" Color="#6b1e17" />
+      <SolidColorBrush x:Key="OnErrorNoticeBrush" Color="#ffdcd7" />
       <SolidColorBrush x:Key="Slot1Brush" Color="#356ddc" />
       <SolidColorBrush x:Key="Slot2Brush" Color="#f06e20" />
       <SolidColorBrush x:Key="Slot3Brush" Color="#23b298" />

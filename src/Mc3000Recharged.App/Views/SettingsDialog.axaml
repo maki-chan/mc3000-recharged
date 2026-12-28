@@ -15,14 +15,22 @@
 
   <UserControl.DataTemplates>
     <DataTemplate x:DataType="vm:Choice">
-      <RadioButton Theme="{StaticResource OptionTheme}" AutomationProperties.Name="{Binding Text}" IsChecked="{Binding IsSelected}">
+      <RadioButton Theme="{StaticResource OptionTheme}"
+                   AutomationProperties.HelpText="{Binding NotRecommendedReason}"
+                   AutomationProperties.Name="{Binding Text}"
+                   IsChecked="{Binding IsSelected}">
         <DockPanel>
+          <!-- Without a background, the tooltip would not open between the icon and the text. -->
           <StackPanel DockPanel.Dock="Right"
                       VerticalAlignment="Center"
+                      Background="Transparent"
+                      Cursor="Help"
                       IsVisible="{Binding IsNotRecommended}"
                       Orientation="Horizontal"
                       Spacing="5"
-                      TextElement.Foreground="{DynamicResource WarningBrush}">
+                      TextElement.Foreground="{DynamicResource WarningBrush}"
+                      ToolTip.Placement="Bottom"
+                      ToolTip.Tip="{Binding NotRecommendedReason}">
             <c:Icon VerticalAlignment="Center" Data="{StaticResource TriangleAlertIcon}" />
             <TextBlock Classes="strong small" Text="{DynamicResource Text.NotRecommended}" />
           </StackPanel>

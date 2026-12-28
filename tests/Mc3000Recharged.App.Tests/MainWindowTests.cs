@@ -183,6 +183,27 @@ public sealed class MainWindowTests
     }
 
     [Fact]
+    public Task SettingsDialog_HighestResolution_ExplainsWhyItIsNotRecommended()
+    {
+        return RunAsync(new TestConnector { IsPluggedIn = false }, (session, window) =>
+        {
+            session.MainViewModel.OpenSettingsCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Click(window, FindRadioButtons(window).Single(x => x.Name == "ConnectionCategory"));
+
+            var tips = window.GetVisualDescendants()
+                .OfType<StackPanel>()
+                .Where(panel => panel.IsEffectivelyVisible)
+                .Select(ToolTip.GetTip)
+                .OfType<string>();
+
+            tips.Should().ContainSingle().Which.Should().Contain("averages").And.EndWith("High Resolution is enough in almost all cases.");
+
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public Task Monitor_PollingRateChanged_GoesOnWithSameCharger()
     {
         var connector = new TestConnector();
@@ -238,6 +259,52 @@ public sealed class MainWindowTests
             session.MainViewModel.ChargerTemperatureText.Should().BeNull();
             session.MainViewModel.Monitor.IsConnected.Should().BeFalse();
             session.MainViewModel.Monitor.HasCharger.Should().BeTrue();
+        });
+    }
+
+    [Theory]
+    [InlineData(true, false, "UsbIcon")]
+    [InlineData(false, false, "UsbOffIcon")]
+    [InlineData(true, true, "FlaskConicalIcon")]
+    public Task StatusBar_EachConnection_HasOwnIcon(bool isPluggedIn, bool isSimulated, string expected)
+    {
+        var connector = new TestConnector { IsPluggedIn = isPluggedIn, IsSimulated = isSimulated };
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            await TestApp.WaitUntilAsync(() => connector.Attempts > 0 && session.MainViewModel.Monitor.IsConnected == isPluggedIn);
+
+            var icon = window.GetVisualDescendants().OfType<Icon>().Single(x => x.Name == "ConnectionIcon");
+
+            icon.Data.Should().NotBeNull().And.BeSameAs(window.FindResource(expected));
+        });
+    }
+
+    [Fact]
+    public Task Notice_ConnectionLost_StaysOnEveryPageUntilConnectedAgain()
+    {
+        const string title = "The connection to the charger was lost.";
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            await WaitForValuesAsync(window);
+            var before = FindTexts(window);
+
+            connector.Unplug();
+            await TestApp.WaitUntilAsync(() => session.Monitor.State == ConnectionState.Lost);
+            var whileLost = FindTexts(window);
+            session.MainViewModel.Pages[1].IsSelected = true;
+            Dispatcher.UIThread.RunJobs();
+            var onOtherPage = FindTexts(window);
+            connector.IsPluggedIn = true;
+            await TestApp.WaitUntilAsync(() => session.Monitor.State == ConnectionState.Connected);
+            var after = FindTexts(window);
+
+            before.Should().NotContain(title);
+            whileLost.Should().Contain(title);
+            onOtherPage.Should().Contain(title);
+            after.Should().NotContain(title);
         });
     }
 

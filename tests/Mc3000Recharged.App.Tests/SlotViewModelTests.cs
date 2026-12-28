@@ -101,6 +101,16 @@ public sealed class SlotViewModelTests
     }
 
     [Fact]
+    public void Kind_Standby_DiffersFromUnknownStatus()
+    {
+        var standby = SlotStatus.Standby.Kind;
+        var unknown = ((SlotStatus)77).Kind;
+
+        standby.Should().Be(StatusKind.Standby);
+        unknown.Should().Be(StatusKind.Idle);
+    }
+
+    [Fact]
     public void Kind_ErrorStatus_IsError()
     {
         var kinds = Enum.GetValues<SlotStatus>().Where(status => status.IsError).Select(status => status.Kind);
