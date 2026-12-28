@@ -93,7 +93,33 @@ public sealed class ChargerMonitorTests
             connector.Charger.DropNextResponses(int.MaxValue);
             await TestApp.WaitUntilAsync(() => monitor.State == ConnectionState.Lost);
 
-            missing.Should().Be(8);
+            missing.Should().Be(20);
+        });
+    }
+
+    [Fact]
+    public Task RunAsync_ChargerPausesWhileStarting_StaysConnected()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async monitor =>
+        {
+            var states = new List<ConnectionState>();
+            var missing = 0;
+            var answersAfterwards = 0;
+            await TestApp.WaitUntilAsync(() => monitor.State == ConnectionState.Connected);
+            monitor.StateChanged += (_, _) => states.Add(monitor.State);
+            monitor.ReadingReceived += (_, reading) =>
+            {
+                missing += reading.Data is null ? 1 : 0;
+                answersAfterwards += reading.Data is not null && missing > 0 ? 1 : 0;
+            };
+
+            connector.Charger.DropNextResponses(13);
+            await TestApp.WaitUntilAsync(() => answersAfterwards > 0);
+
+            missing.Should().Be(13);
+            states.Should().BeEmpty();
         });
     }
 

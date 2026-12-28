@@ -18,10 +18,11 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
     #region Constants
 
     /// <summary>
-    /// Two rounds through all slots. A charger that is connected but no longer answers must not look as if its values were
-    /// current.
+    /// Five rounds through all slots. Without any answer, they take about 10 seconds at every polling rate, because each request
+    /// waits 500 ms for its answer, which is longer than the time between two polls. A real charger hardly answered for 6 seconds
+    /// when a program was started. This does not delay noticing an unplugged charger, because the USB connection itself fails then.
     /// </summary>
-    private const int MaximumMissingAnswers = 2 * Mc3000Client.SlotCount;
+    private const int MaximumMissingAnswers = 5 * Mc3000Client.SlotCount;
 
     #endregion
 
