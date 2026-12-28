@@ -142,7 +142,8 @@ internal abstract class SettingField : ObservableObject
     /// <summary>Says what the charger has stored instead of the value that was written. Null if both are the same.</summary>
     internal string? DescribeDeviation(int slot, SlotSettings wanted, SlotSettings stored)
     {
-        return wanted.Get(Setting) == stored.Get(Setting)
+        // The same number is a deviation too if its unit is another one.
+        return wanted.Get(Setting) == stored.Get(Setting) && Describe(wanted) == Describe(stored)
             ? null
             : Localizer.Format(TextKey.Deviation, slot + 1, Localizer[Setting.Text], Describe(stored), Describe(wanted));
     }

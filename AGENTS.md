@@ -41,6 +41,7 @@ Inside `Core`:
 - `Protocol` turns bytes into values and back. Byte positions are named in `Protocol/Layouts`.
 - `Transport` sends and receives packets of 64 bytes, one request at a time.
 - `Client` is the public way to use a charger.
+- The charger sends and stores temperatures in the unit that is set in its menu, °C or °F. Temperatures in `LiveData` are always in °C. The cut temperature in `SlotSettings` stays in the unit of the charger and is only valid together with `TemperatureUnit`. Never write it without that unit, and take its limits from `BatteryLimits.CutTemperatureFor`. If the unit is changed at the charger, it resets the settings of all slots. The app then does not start a slot with a battery before the user has seen its settings again.
 - `Simulation` behaves like a charger and speaks the same protocol.
 
 Inside `App`:

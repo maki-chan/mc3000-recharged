@@ -39,7 +39,7 @@ internal static class SlotSettingsExtensions
                 SlotSetting.TrickleCurrent => settings.TrickleCurrentMa,
                 SlotSetting.TrickleTime => (int)settings.TrickleTime,
                 SlotSetting.RestartVoltage => settings.RestartVoltageMv,
-                SlotSetting.CutOffTemperature => settings.CutTemperatureC,
+                SlotSetting.CutOffTemperature => settings.CutTemperature,
                 SlotSetting.TimeLimit => settings.CutTimeMinutes,
                 _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Unknown setting."),
             };
@@ -70,7 +70,7 @@ internal static class SlotSettingsExtensions
                 SlotSetting.TrickleCurrent => settings with { TrickleCurrentMa = value },
                 SlotSetting.TrickleTime => settings with { TrickleTime = (TrickleTime)value },
                 SlotSetting.RestartVoltage => settings with { RestartVoltageMv = value },
-                SlotSetting.CutOffTemperature => settings with { CutTemperatureC = value },
+                SlotSetting.CutOffTemperature => settings with { CutTemperature = value },
                 SlotSetting.TimeLimit => settings with { CutTimeMinutes = value },
                 _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Unknown setting."),
             };
@@ -105,8 +105,8 @@ internal static class SlotSettingsExtensions
                 SlotSetting.TrickleCurrent => new AllowedRange(
                     0, BatteryLimits.MaximumTrickleCurrentMa, Step: BatteryLimits.TrickleCurrentStepMa),
                 SlotSetting.RestartVoltage => CreateRange(limits.Restart) with { AllowsZero = true },
-                SlotSetting.CutOffTemperature => new AllowedRange(
-                    BatteryLimits.MinimumCutTemperatureC, BatteryLimits.MaximumCutTemperatureC),
+                SlotSetting.CutOffTemperature when Enum.IsDefined(settings.TemperatureUnit) =>
+                    CreateRange(BatteryLimits.CutTemperatureFor(settings.TemperatureUnit)),
                 SlotSetting.TimeLimit => new AllowedRange(0, BatteryLimits.MaximumCutTimeMinutes),
                 _ => null,
             };

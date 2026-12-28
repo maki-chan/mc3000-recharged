@@ -16,6 +16,9 @@ public abstract class ChargerTransport : IChargerTransport
     /// <summary>Far more than the client ever leaves unread. The oldest reports are dropped first.</summary>
     private const int MaximumPendingResponses = 64;
 
+    /// <summary>Not a unit of the charger, so nothing can be written.</summary>
+    private const TemperatureUnit UnknownUnit = (TemperatureUnit)byte.MaxValue;
+
     #endregion
 
     #region Fields
@@ -25,6 +28,12 @@ public abstract class ChargerTransport : IChargerTransport
 
     private readonly TransportAccess _access;
     private int _closed;
+
+    /// <summary>
+    /// The unit in the latest report that names it. It decides what the cut temperature in a write request means, and must not depend
+    /// on what the sender believes.
+    /// </summary>
+    private volatile TemperatureUnit _temperatureUnit = UnknownUnit;
 
     #endregion
 
@@ -91,7 +100,7 @@ public abstract class ChargerTransport : IChargerTransport
     {
         // Check and send the same private copy. The caller could change its buffer at any time.
         var copy = frame.ToArray();
-        CommandGuard.EnsureAllowed(copy, _access);
+        CommandGuard.EnsureAllowed(copy, _access, _temperatureUnit);
         cancellationToken.ThrowIfCancellationRequested();
 
         if (!IsConnected)
@@ -112,7 +121,11 @@ public abstract class ChargerTransport : IChargerTransport
     private protected virtual ValueTask DisposeCoreAsync() => ValueTask.CompletedTask;
 
     /// <summary>Hands a received report to the reader.</summary>
-    private protected void Deliver(byte[] frame) => _responses.Writer.TryWrite(frame);
+    private protected void Deliver(byte[] frame)
+    {
+        _temperatureUnit = PacketParser.FindTemperatureUnit(frame) ?? _temperatureUnit;
+        _responses.Writer.TryWrite(frame);
+    }
 
     /// <summary>Marks the connection as lost and wakes up everyone who waits for a response.</summary>
     private protected void ReportDisconnected(Exception? reason) => Close(notify: true, reason);

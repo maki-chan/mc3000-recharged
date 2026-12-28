@@ -2,6 +2,8 @@ using System.Globalization;
 using Mc3000Recharged.App.Editing;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
+using Mc3000Recharged.App.Localization;
+using Mc3000Recharged.App.ViewModels;
 using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Protocol;
 using Mc3000Recharged.Core.Simulation;
@@ -45,6 +47,44 @@ public sealed class SettingsDraftTests
         draft.Change(SlotSetting.ChargeCurrent, LiIon.ChargeCurrentMa);
 
         draft.ChangeCount.Should().Be(0);
+    }
+
+    [Fact]
+    public void Load_OtherTemperatureUnit_DropsAllChanges()
+    {
+        var draft = Create(LiIon);
+        draft.Change(SlotSetting.CutOffTemperature, 65);
+        draft.Change(SlotSetting.ChargeCurrent, 800);
+        var fahrenheit = LiIon with { CutTemperature = 113, TemperatureUnit = TemperatureUnit.Fahrenheit };
+
+        draft.Load(new Dictionary<int, SlotSettings> { [0] = fahrenheit });
+
+        draft.TemperatureUnit.Should().Be(TemperatureUnit.Fahrenheit);
+        draft.Wanted.Single().Settings.Should().Be(fahrenheit);
+    }
+
+    [Fact]
+    public void Change_SlotsReadInDifferentUnits_AppliesTemperatureOnlyInItsUnit()
+    {
+        var draft = Create(LiIon with { CutTemperature = 113, TemperatureUnit = TemperatureUnit.Fahrenheit }, LiIon);
+
+        draft.Change(SlotSetting.CutOffTemperature, 75);
+
+        draft.Wanted.Select(slot => (slot.Settings.CutTemperature, slot.Settings.TemperatureUnit))
+            .Should().Equal((75, TemperatureUnit.Fahrenheit), (45, TemperatureUnit.Celsius));
+    }
+
+    [Fact]
+    public void DescribeDeviation_SameNumberInOtherUnit_NamesBothUnits()
+    {
+        var localizer = new Localizer(AppLanguage.English);
+        var field = new NumberField(SlotSetting.CutOffTemperature, Create(LiIon), localizer, canEdit: true, changed: () => { });
+
+        var deviation = field.DescribeDeviation(0, LiIon, LiIon with { TemperatureUnit = TemperatureUnit.Fahrenheit });
+        var none = field.DescribeDeviation(0, LiIon, LiIon);
+
+        deviation.Should().Be("Slot 1, Cut-off temperature: 45 °F instead of 45 °C");
+        none.Should().BeNull();
     }
 
     [Fact]
@@ -176,7 +216,7 @@ public sealed class SettingsDraftTests
     [InlineData("99999999999", null)]
     public void TryParse_Volts_UnderstandsBothSeparators(string text, int? expected)
     {
-        var isNumber = SlotSetting.ChargeEndVoltage.ValueFormat.TryParse(text, out var value);
+        var isNumber = SlotSetting.ChargeEndVoltage.GetFormat(TemperatureUnit.Celsius).TryParse(text, out var value);
 
         isNumber.Should().Be(expected is not null);
         (isNumber ? value : (int?)null).Should().Be(expected);
@@ -188,7 +228,7 @@ public sealed class SettingsDraftTests
     [InlineData("2,300", null)]
     public void TryParse_Capacity_RefusesSeparators(string text, int? expected)
     {
-        var isNumber = SlotSetting.CapacityLimit.ValueFormat.TryParse(text, out var value);
+        var isNumber = SlotSetting.CapacityLimit.GetFormat(TemperatureUnit.Celsius).TryParse(text, out var value);
 
         (isNumber ? value : (int?)null).Should().Be(expected);
     }
@@ -196,7 +236,7 @@ public sealed class SettingsDraftTests
     [Fact]
     public void Format_Volts_HidesNoDigit()
     {
-        var format = SlotSetting.ChargeEndVoltage.ValueFormat;
+        var format = SlotSetting.ChargeEndVoltage.GetFormat(TemperatureUnit.Celsius);
 
         var texts = new[] { 4200, 4205 }.Select(value => format.Format(value, CultureInfo.GetCultureInfo("de-DE")));
 

@@ -52,7 +52,7 @@ internal static class PacketBuilder
         frame[WriteLayout.DeltaPeak] = (byte)settings.DeltaPeakMv;
         frame[WriteLayout.TrickleCurrent] = (byte)(settings.TrickleCurrentMa / BatteryLimits.TrickleCurrentStepMa);
         frame[WriteLayout.TrickleTime] = (byte)settings.TrickleTime;
-        frame[WriteLayout.CutTemperature] = (byte)settings.CutTemperatureC;
+        frame[WriteLayout.CutTemperature] = (byte)settings.CutTemperature;
         frame.WriteUInt16(WriteLayout.CutTime, settings.CutTimeMinutes);
         frame.WriteUInt16(WriteLayout.RestartVoltage, settings.RestartVoltageMv);
 

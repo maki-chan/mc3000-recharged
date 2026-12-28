@@ -71,7 +71,7 @@ internal sealed class SlotViewModel : ObservableObject
 
     public string Capacity => $"{Format(_data?.CapacityMah, "N0")} mAh";
 
-    public string Temperature => $"{Format(_data?.BatteryTemperatureC, "F1")} °C";
+    public string Temperature => $"{Format(ShownTemperature, "F1")} {TemperatureUnit.Symbol}";
 
     /// <summary>The charger measures the resistance only sometimes.</summary>
     public string Resistance => $"{Format(_data?.InternalResistanceMilliohm, "N0")} mΩ";
@@ -123,8 +123,15 @@ internal sealed class SlotViewModel : ObservableObject
     /// <summary>True if the slot reports in its latest answer that the connection to its battery was interrupted.</summary>
     internal bool HasBatteryBreak => !HasError && _data is { Status: SlotStatus.BatteryBreak };
 
-    /// <summary>The battery type and the mode that the slot is set to. Null before the first reading.</summary>
-    internal (BatteryType Type, ChargeMode Mode)? Program => _data is { } data ? (data.BatteryType, data.Mode) : null;
+    /// <summary>What the slot is set to. Null before the first reading.</summary>
+    internal (BatteryType Type, ChargeMode Mode, TemperatureUnit Unit)? Program => _data is { } data
+        ? (data.BatteryType, data.Mode, data.TemperatureUnit)
+        : null;
+
+    /// <summary>The unit that the charger was set to at the last reading.</summary>
+    internal TemperatureUnit TemperatureUnit => _data?.TemperatureUnit ?? TemperatureUnit.Celsius;
+
+    private decimal? ShownTemperature => _data is { } data ? TemperatureUnit.FromCelsius(data.BatteryTemperatureC) : null;
 
     private bool HasVoltage => _voltage.State is VoltageState.Live or VoltageState.LastMeasured;
 

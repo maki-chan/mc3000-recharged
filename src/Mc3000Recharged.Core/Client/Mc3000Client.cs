@@ -22,9 +22,16 @@ public sealed class Mc3000Client : IAsyncDisposable
 
     #region Fields
 
+    /// <summary>How long the client relies on the temperature unit. Someone can change it at the charger at any time.</summary>
+    private static readonly TimeSpan TemperatureUnitLifetime = TimeSpan.FromSeconds(1);
+
     private readonly IChargerTransport _transport;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private SystemInfo? _deviceInfo;
+    private TemperatureUnit _temperatureUnit;
+
+    /// <summary>When the charger last reported its temperature unit.</summary>
+    private long _unitReadAt;
 
     /// <summary>When the last command to start was sent. Null if a command to stop was sent afterwards.</summary>
     private long? _startSentAt;
@@ -79,11 +86,15 @@ public sealed class Mc3000Client : IAsyncDisposable
         return ConnectAsync((IChargerTransport)transport, options, cancellationToken);
     }
 
+    /// <summary>
+    /// Reads the current measurements of a slot. If someone changes the temperature unit at the charger, the temperatures can be wrong
+    /// for up to a second, because the charger does not send the unit together with them.
+    /// </summary>
     public Task<LiveData> ReadLiveAsync(int slot, CancellationToken cancellationToken = default)
     {
         Frame.EnsureSlot(slot);
 
-        return LockedAsync(() => ReadLiveCoreAsync(slot, cancellationToken), cancellationToken);
+        return LockedAsync(() => ReadLiveWithUnitAsync(slot, cancellationToken), cancellationToken);
     }
 
     public Task<SlotSettingsReport> ReadSettingsAsync(int slot, CancellationToken cancellationToken = default)
@@ -95,7 +106,7 @@ public sealed class Mc3000Client : IAsyncDisposable
 
     /// <summary>
     /// Reads the settings of a slot, changes and validates them, writes them, and reads them back. Nothing else is
-    /// sent to the charger in between.
+    /// sent to the charger in between. The cut temperature is in the unit that the charger is set to.
     /// </summary>
     /// <param name="slot">Zero-based slot index.</param>
     /// <param name="change">Returns the new settings for the current ones. Must not call this client.</param>
@@ -266,15 +277,36 @@ public sealed class Mc3000Client : IAsyncDisposable
             response => response[ResponseLayout.Command] == (byte)ChargerCommand.ReadSystem,
             cancellationToken).ConfigureAwait(false);
 
-        return PacketParser.ParseSystem(frame);
+        var info = PacketParser.ParseSystem(frame);
+        SetTemperatureUnit(info.TemperatureUnit);
+
+        return info;
     }
 
+    /// <summary>
+    /// The live data do not name their unit, so it is read again from time to time. If this fails, there is no live data either,
+    /// because a temperature in the wrong unit would look like a real one.
+    /// </summary>
+    private async Task<LiveData> ReadLiveWithUnitAsync(int slot, CancellationToken cancellationToken)
+    {
+        if (Options.TimeProvider.GetElapsedTime(_unitReadAt) >= TemperatureUnitLifetime)
+        {
+            await ReadSystemCoreAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await ReadLiveCoreAsync(slot, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Sends only one request. The temperatures may be in the wrong unit if it was changed at the charger, so this is only for checks
+    /// that do not need them. In particular, stopping never has to wait for the unit.
+    /// </summary>
     private async Task<LiveData> ReadLiveCoreAsync(int slot, CancellationToken cancellationToken)
     {
         var frame = await ExchangeAsync(
             PacketBuilder.ReadLive(slot), IsAnswer(ChargerCommand.ReadLive, slot), cancellationToken).ConfigureAwait(false);
 
-        return PacketParser.ParseLive(frame);
+        return PacketParser.ParseLive(frame, _temperatureUnit);
     }
 
     private async Task<SlotSettingsReport> ReadSettingsCoreAsync(int slot, CancellationToken cancellationToken)
@@ -282,7 +314,16 @@ public sealed class Mc3000Client : IAsyncDisposable
         var frame = await ExchangeAsync(
             PacketBuilder.ReadSettings(slot), IsAnswer(ChargerCommand.ReadSettings, slot), cancellationToken).ConfigureAwait(false);
 
-        return PacketParser.ParseSettings(frame);
+        var report = PacketParser.ParseSettings(frame);
+        SetTemperatureUnit(report.Settings.TemperatureUnit);
+
+        return report;
+    }
+
+    private void SetTemperatureUnit(TemperatureUnit unit)
+    {
+        _temperatureUnit = unit;
+        _unitReadAt = Options.TimeProvider.GetTimestamp();
     }
 
     private async Task<SlotSettings> UpdateSettingsCoreAsync(
@@ -305,6 +346,15 @@ public sealed class Mc3000Client : IAsyncDisposable
 
         var wanted = change(current.Settings);
         SettingsValidator.EnsureValid(wanted);
+
+        // If the unit is changed at the charger after this, the settings that are read back have another unit than the wanted ones.
+        if (wanted.TemperatureUnit != current.Settings.TemperatureUnit)
+        {
+            var chargerUnit = current.Settings.TemperatureUnit.Symbol;
+
+            throw new SettingsRejectedException(
+                [$"The charger is set to {chargerUnit}, but the cut temperature is in {wanted.TemperatureUnit.Symbol}."]);
+        }
 
         if (wanted == current.Settings)
         {

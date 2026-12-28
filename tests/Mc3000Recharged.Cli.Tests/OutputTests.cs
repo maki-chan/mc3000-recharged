@@ -30,6 +30,7 @@ public sealed class OutputTests
         run.ExitCode.Should().Be(ExitCode.Success);
         run.Out.Should().MatchRegex(@"Device type\s+100083");
         run.Out.Should().MatchRegex(@"Firmware\s+1\.25");
+        run.Out.Should().MatchRegex(@"Temperature unit\s+°C");
         run.Out.Should().MatchRegex(@"Can be written\s+yes");
         run.Error.Should().BeEmpty();
     }
@@ -47,6 +48,36 @@ public sealed class OutputTests
         run.Error.Trim().Should().Be("Warning: Settings can only be written with firmware 1.12 or newer.");
     }
 
+    [Theory]
+    [InlineData("info", @"Temperature unit\s+°F")]
+    [InlineData("settings", @"Cut temperature\s+113 °F\s+113 °F\s+113 °F\s+113 °F")]
+    [InlineData("slots", @"(?m)^1\s.*\s73\.4 °F\s")]
+    [InlineData("monitor --duration 1", @"Slot 1: .* 73\.4 °F ")]
+    public async Task Output_Fahrenheit_ShowsUnitOfCharger(string arguments, string pattern)
+    {
+        var connector = new FakeConnector();
+        connector.Charger.Insert(0, null);
+        connector.Charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
+
+        var run = await CliRun.RedirectedAsync(arguments, connector);
+
+        run.Out.Should().MatchRegex(pattern);
+    }
+
+    [Theory]
+    [InlineData("slots", @"(?m)^1\s.*\s-4\.6 °C\s")]
+    [InlineData("monitor --duration 1", @"Slot 1: .* -4\.6 °C ")]
+    public async Task Output_Frost_ShowsTemperatureBelowZero(string arguments, string pattern)
+    {
+        var connector = new FakeConnector();
+        connector.Charger.Insert(0, null);
+        connector.Charger.AmbientTemperatureC = -4.6;
+
+        var run = await CliRun.RedirectedAsync(arguments, connector);
+
+        run.Out.Should().MatchRegex(pattern);
+    }
+
     [Fact]
     public async Task Slots_AllSlots_ShowsOneRowPerSlot()
     {
@@ -54,7 +85,7 @@ public sealed class OutputTests
         var lines = run.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         lines.Should().HaveCount(5);
-        lines[0].Should().MatchRegex(@"^Slot\s+Battery\s+Status\s+Time\s+V\s+A\s+mAh\s+°C\s+mΩ$");
+        lines[0].Should().MatchRegex(@"^Slot\s+Battery\s+Status\s+Time\s+V\s+A\s+mAh\s+Temp\.\s+mΩ$");
         lines[1].Should().MatchRegex(@"^1\s+LiIon\s+Charge\s+00:00:0\d\s+3\.7\d\d\s+1\.000\s");
         lines[4].Should().StartWith("4");
     }

@@ -30,6 +30,12 @@ public sealed record LiveData
 
     public decimal CapacityMah { get; internal init; }
 
+    /// <summary>
+    /// The unit that the charger is set to. The temperatures here are always in °C. Use
+    /// <see cref="TemperatureUnitExtensions.FromCelsius"/> to show them like the charger does.
+    /// </summary>
+    public TemperatureUnit TemperatureUnit { get; internal init; }
+
     public decimal BatteryTemperatureC { get; internal init; }
 
     /// <summary>Null if there is no measurement, for example because the slot is empty or a program has only just started.</summary>

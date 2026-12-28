@@ -56,7 +56,17 @@ public sealed record SlotSettings
     /// </summary>
     public TrickleTime TrickleTime { get; init; }
 
-    public int CutTemperatureC { get; init; }
+    /// <summary>
+    /// The charger stops a slot if its battery gets warmer. In whole degrees of the <see cref="TemperatureUnit"/>, exactly as the
+    /// charger stores it.
+    /// </summary>
+    public int CutTemperature { get; init; }
+
+    /// <summary>
+    /// The unit that the charger is set to. It belongs to the charger, so it cannot be changed by writing. As a part of the settings,
+    /// it makes sure that 45 °C and 45 °F never count as the same.
+    /// </summary>
+    public TemperatureUnit TemperatureUnit { get; init; }
 
     public int CutTimeMinutes { get; init; }
 

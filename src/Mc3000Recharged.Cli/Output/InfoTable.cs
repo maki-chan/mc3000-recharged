@@ -1,3 +1,4 @@
+using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Protocol;
 using Spectre.Console;
 
@@ -15,6 +16,7 @@ internal static class InfoTable
         Add("Firmware", info.Firmware.ToString());
         Add("Hardware", $"{info.Hardware} (raw)");
         Add("Minimum input", $"{info.MinimumInput} (raw)");
+        Add("Temperature unit", info.TemperatureUnit.Symbol);
         Add("Can be written", info.SupportsWriting ? "yes" : "no", info.SupportsWriting ? Theme.Success : Theme.Warning);
 
         return table;

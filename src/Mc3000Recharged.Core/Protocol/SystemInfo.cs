@@ -1,3 +1,5 @@
+using Mc3000Recharged.Core.Enums;
+
 namespace Mc3000Recharged.Core.Protocol;
 
 /// <summary>Device information and global settings.</summary>
@@ -31,7 +33,7 @@ public sealed record SystemInfo
 
     public byte UserInterfaceMode { get; internal init; }
 
-    public byte TemperatureUnit { get; internal init; }
+    public TemperatureUnit TemperatureUnit { get; internal init; }
 
     public byte Beep { get; internal init; }
 

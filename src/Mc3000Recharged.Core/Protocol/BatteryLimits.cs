@@ -22,13 +22,20 @@ public sealed record BatteryLimits(
     public const int MaximumDeltaPeakMv = 20;
     public const int MaximumTrickleCurrentMa = 300;
     public const int TrickleCurrentStepMa = 10;
-    public const int MinimumCutTemperatureC = 20;
-    public const int MaximumCutTemperatureC = 80;
     public const int MaximumCutTimeMinutes = 1440;
 
     #endregion
 
     #region Fields
+
+    /// <summary>
+    /// The menu of firmware 1.27 allows 20 to 70 °C, or 68 to 158 °F. Below that, which it shows as OFF, the charger does not check the
+    /// temperature of the battery at all.
+    /// </summary>
+    private static readonly ValueRange CutTemperatureC = new(20, 45, 70);
+
+    /// <summary>The same limits as <see cref="CutTemperatureC"/>.</summary>
+    private static readonly ValueRange CutTemperatureF = new(68, 113, 158);
 
     private static readonly BatteryLimits Nickel = new(
         new(1470, 1650, 1800), new(100, 900, 1100), null, new(1300, 1350, 1450), 2000);
@@ -56,6 +63,18 @@ public sealed record BatteryLimits(
         return All.TryGetValue(type, out var limits)
             ? limits
             : throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown battery type.");
+    }
+
+    /// <summary>The range for the cut temperature, which is the same for all battery types.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The unit is unknown.</exception>
+    public static ValueRange CutTemperatureFor(TemperatureUnit unit)
+    {
+        return unit switch
+        {
+            TemperatureUnit.Celsius => CutTemperatureC,
+            TemperatureUnit.Fahrenheit => CutTemperatureF,
+            _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "Unknown temperature unit."),
+        };
     }
 
     /// <summary>The range for the charge cutoff field, which holds the storage voltage in storage mode.</summary>
