@@ -22,7 +22,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | --- | --- |
 | `src/Mc3000Recharged.Core` | Protocol, limits, USB connection, client and simulated charger. No dependency on a user interface |
 | `src/Mc3000Recharged.Cli` | Command line program, which connects read-only |
-| `src/Mc3000Recharged.App` | Desktop app with Avalonia, which shows the live values and changes settings. Starting and stopping only work with the simulated charger, and writing to a real one needs the test mode (`--allow-writing`) |
+| `src/Mc3000Recharged.App` | Desktop app with Avalonia, which shows the live values and changes settings. With a real charger, writing, starting and stopping need the test mode (`--allow-writing`) |
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the app, which run its windows without a screen |
@@ -45,7 +45,7 @@ Inside `App`:
 
 - `AppSession` creates and connects all parts. There is no package for dependency injection or MVVM.
 - `Connection` connects to the charger and reads it in the background. `ChargerMonitor` is the only class that uses the charger, also for writing, starting and stopping. It keeps trying to connect while there is no charger or after the connection was lost.
-- `IChargerConnector.Access` decides what a connection may change, and `CommandGuard` in the library enforces it. A real charger is read-only, unless the app was started with `--allow-writing`. Then, settings can be written, but starting and stopping stays refused. Never change that without the explicit approval of the person you work for.
+- `IChargerConnector.Access` decides what a connection may change, and `CommandGuard` in the library enforces it. A real charger is read-only, unless the app was started with `--allow-writing`. Then, settings can be written, and the slots can be started and stopped. Never change that without the explicit approval of the person you work for.
 - The charger does not answer requests to start and stop. `ProgramControlViewModel` watches the slots for the effect, and does not allow starting until the state is clear. Stopping must stay possible in case of doubt. Never repeat these requests automatically, because a second stop opens the setup menu of the charger.
 - `Editing` holds the changes to the settings of the selected slots until they are written. Settings that differ between the slots are "mixed" and are only written if the user has set a new value.
 - `Settings` stores the settings of the app in a JSON file in the user's folder for application data.

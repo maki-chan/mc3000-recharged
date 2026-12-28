@@ -324,7 +324,7 @@ public sealed class SlotSettingsTests
             FindTexts(sidebar).Should().Contain(["Slot 1", "1.00 A", "Read-only for now"]).And.NotContain("Write to slot 1");
             editors.Should().BeEmpty();
             buttons.Should().HaveCount(2).And.OnlyContain(button => !button.IsEffectivelyEnabled);
-            monitor.ProgramControl.StartExplanation.Should().Contain("cannot start or stop a real charger yet");
+            monitor.ProgramControl.StartExplanation.Should().Contain("only reads from this charger");
             monitor.ProgramControl.StopExplanation.Should().Be(monitor.ProgramControl.StartExplanation);
             connector.Charger.WriteCount.Should().Be(0);
             monitor.Slots[0].IsRunning.Should().BeTrue();
@@ -332,7 +332,7 @@ public sealed class SlotSettingsTests
     }
 
     [Fact]
-    public Task Write_RealChargerInTestMode_WritesButCannotStartOrStop()
+    public Task Write_RealChargerInTestMode_WritesStartsAndStops()
     {
         // The simulator only stands in for the real charger here.
         var connector = new TestConnector { IsSimulated = false, AllowsWriting = true };
@@ -340,27 +340,28 @@ public sealed class SlotSettingsTests
         return RunAsync(connector, async (session, window) =>
         {
             var monitor = session.MainViewModel.Monitor;
-            var settings = SimulatedCharger.CreateSettings(BatteryType.LiIon);
-            connector.Charger.Insert(1, null, settings);
+            var settings = SimulatedCharger.CreateSettings(BatteryType.Eneloop);
+            connector.Charger.Insert(1, CreateBattery(), settings);
             await TestApp.WaitUntilAsync(() => !monitor.Slots[1].IsRunning);
             await SelectAsync(session, 1);
 
             Find(monitor.SlotSettings, "Charge current").Text = "0.8";
             await WriteAsync(session);
             var stored = await ReadAsync(session, 1);
-            monitor.ProgramControl.StopAllCommand.Execute(null);
+            var texts = FindTexts(window);
+            var footer = monitor.SlotSettings.FooterText;
+            var isStartOfferedWhileOthersRun = monitor.SlotSettings.IsStartOffered;
+            await StopAsync(session);
+            var isStartOffered = monitor.SlotSettings.IsStartOffered;
             monitor.ProgramControl.StartAllCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
+            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.IsRunning));
 
             stored.Should().Equal(settings with { ChargeCurrentMa = 800 });
-            connector.Charger.WriteCount.Should().Be(1);
-            FindTexts(window).Should().Contain("Test mode: the app can write settings to this charger.");
-            monitor.SlotSettings.FooterText.Should().StartWith("The charger reports exactly these values.");
-            monitor.SlotSettings.IsStartOffered.Should().BeFalse();
-            monitor.ProgramControl.CanStart.Should().BeFalse();
-            monitor.ProgramControl.CanStop.Should().BeFalse();
-            monitor.Slots[0].IsRunning.Should().BeTrue();
-            monitor.Slots[1].IsRunning.Should().BeFalse();
+            texts.Should().Contain("Test mode: the app can write to, start and stop this charger.");
+            footer.Should().Be(
+                "The charger reports exactly these values. Compare them with its display before you start. Start all runs every slot, not just 2.");
+            isStartOfferedWhileOthersRun.Should().BeFalse();
+            isStartOffered.Should().BeTrue();
         });
     }
 

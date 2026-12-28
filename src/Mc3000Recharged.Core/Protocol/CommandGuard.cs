@@ -19,8 +19,7 @@ internal static class CommandGuard
         return (ChargerCommand)command switch
         {
             ChargerCommand.ReadLive or ChargerCommand.ReadSettings or ChargerCommand.ReadSystem => true,
-            ChargerCommand.WriteSettings => access is TransportAccess.WriteSettings or TransportAccess.ReadWrite,
-            ChargerCommand.StartAll or ChargerCommand.StopAll => access == TransportAccess.ReadWrite,
+            ChargerCommand.WriteSettings or ChargerCommand.StartAll or ChargerCommand.StopAll => access == TransportAccess.ReadWrite,
             _ => false,
         };
     }

@@ -131,7 +131,7 @@ internal sealed class ProgramControlViewModel : ObservableObject
     {
         get
         {
-            if (!_monitor.CanControl)
+            if (!_monitor.CanWrite)
             {
                 return _localizer[TextKey.ReadOnlyControlHint];
             }

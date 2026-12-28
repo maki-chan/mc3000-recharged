@@ -19,7 +19,7 @@ internal sealed class TestConnector : IChargerConnector
 
     public bool IsSimulated { get; init; } = true;
 
-    /// <summary>The same as in the app: only the simulated charger can be started, and a real one only be written in the test mode.</summary>
+    /// <summary>The same as in the app: a real charger can only be read, except in the test mode.</summary>
     public TransportAccess Access => IsSimulated ? TransportAccess.ReadWrite : new UsbChargerConnector(AllowsWriting).Access;
 
     /// <summary>The test mode for a real charger.</summary>

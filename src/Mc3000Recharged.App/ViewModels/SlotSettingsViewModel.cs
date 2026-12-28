@@ -148,8 +148,8 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     public bool CanDiscard => IsReady && (_draft.ChangeCount > 0 || HasInvalidValues);
 
-    /// <summary>True after the settings were written, if the app may also start this charger and no other slot is running.</summary>
-    public bool IsStartOffered => IsWriteConfirmed && _monitor.CanControl && !ProgramControl.IsRunning;
+    /// <summary>True after the settings were written, if no other slot is running.</summary>
+    public bool IsStartOffered => IsWriteConfirmed && !ProgramControl.IsRunning;
 
     /// <summary>True if there are buttons to write and to discard.</summary>
     public bool IsWriteOffered => CanEdit && !IsStartOffered;
@@ -297,14 +297,11 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     private string DescribeStart()
     {
-        if (!_monitor.CanControl)
-        {
-            return _localizer[TextKey.CompareWithDisplay];
-        }
-
-        return Selection.Count < _slots.Count
+        var text = Selection.Count < _slots.Count
             ? _localizer.Format(TextKey.StartsOtherSlots, _localizer.ListSlots(Selection))
             : _localizer[TextKey.StartsAllSlots];
+
+        return _monitor.IsSimulated ? text : $"{_localizer[TextKey.CompareWithDisplay]} {text}";
     }
 
     private string DescribeChanges()

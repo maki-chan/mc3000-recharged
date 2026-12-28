@@ -8,13 +8,12 @@ A modern monitoring and settings application for the SkyRC MC3000 battery charge
 
 ## Status
 
-Early development. The desktop application shows the live values and the settings of a charger. Starting and stopping
-only work with the simulated charger so far. With a real charger, the application only reads, unless you start it in
-the test mode for writing settings.
+Early development. The desktop application shows the live values and the settings of a charger. With a real charger, it
+only reads, unless you start it in the test mode, which can also write settings, and start and stop the slots.
 
-**All tests with a real charger used the same one (firmware 1.27) and three NiMH batteries. While it charged them for
-a minute and a half, the live values of one slot matched its display. Writing settings has been tried only a few
-times. Starting and stopping by USB have never been tested with a real charger.**
+**All tests with a real charger used the same one (firmware 1.27) and NiMH batteries. While it charged three of them for
+a minute and a half, the live values of one slot matched its display. Writing settings, starting, and stopping by USB
+have been tried only a few times.**
 
 | Project | Purpose |
 | --- | --- |
@@ -51,19 +50,30 @@ then, but are dimmed. The battery type is the one that is set for the slot, beca
 The second command uses the simulated charger. `--speed` makes it run faster, and the time axis of the curves with it.
 Language, appearance, polling rate, and time range are stored on this computer and kept after a restart.
 
-### Test mode for writing settings
+### Test mode for writing, starting and stopping
 
 ```
 dotnet run --project src/Mc3000Recharged.App -- --allow-writing
 ```
 
-This allows the application to write settings to a real charger. So far, this has been tried only a few times: The
-application wrote settings for NiMH batteries to all four slots, they were correct when read again later, and three
-slots were started at the charger. A notice shows that the test mode is on, and it ends with the application. Starting
-and stopping stays locked. After each write, the application reads the settings back, compares every value, and lists
-those that differ. Also compare them with the display of the charger before you start anything there. According to
-firmware 1.27, the charger does not check the voltages itself. If it refuses other values, it resets the slot to the
-factory settings, but still reports success.
+This allows the application to write settings to a real charger, and to start and stop its slots. Writing has been tried
+only a few times so far: The application wrote settings for NiMH batteries to all four slots, they were correct when
+read again later, and three slots were started at the charger. Starting and stopping with the application has been tried
+only a few times too, with NiMH batteries, and both worked. A notice shows that the test mode is on, and it ends with the
+application.
+
+After each write, the application reads the settings back, compares every value, and lists those that differ. Also
+compare them with the display of the charger before you start anything. According to firmware 1.27, the charger does not
+check the voltages itself. If it refuses other values, it resets the slot to the factory settings, but still reports
+success. **The default program of the charger is for Li-ion batteries and charges to 4.2 V, which is dangerous for NiMH
+batteries. Never start before the battery type of every slot with a battery is correct.**
+
+The charger does not answer the commands to start and stop. The application therefore watches the slots, and says so if
+they do not report the effect within 10 seconds. It never repeats a command by itself. Until every slot has answered and
+the effect is visible, the slots cannot be started, but always be stopped. The same applies after connecting and while
+answers are missing. If no slot is running after all, stopping may then open the setup menu of the charger. **During the
+first seconds after a start, the charger may not react to USB, and stopping has not been tried then. Use its own buttons in
+this case.**
 
 ### Settings of the slots
 
@@ -102,8 +112,8 @@ both during a firmware update.
 
 - Only six known commands can be sent. Everything else, including firmware updates, is refused before it reaches
   the USB connection. The command line program, and the desktop application with a real charger,
-  are further limited to the three commands that read data. The test mode of the desktop application
-  only adds the command that writes settings.
+  are further limited to the three commands that read data. Only the test mode of the desktop application
+  adds the commands that write settings, start, and stop.
 - Settings are checked against the limits of the battery type before they are written, and read back afterwards.
 - Every write request is decoded and checked again directly before it is sent, even if it was not created by this
   library. Requests with values outside the limits never reach the USB connection.
@@ -132,6 +142,9 @@ Tests with NiMH batteries have also shown:
   recognizes that there is no battery.
 - Error 133 went away by itself after about 16 seconds, and the slot was in standby again. This was measured once. Whether
   other errors do the same is unknown.
+- The commands to start and stop work. The setup menu stayed closed when running slots were stopped. While all slots were
+  running, the command to start had no visible effect. After a battery was inserted while other slots were running, the
+  command to start also started its slot. Each of this was tried only once or twice.
 - Opening the program menu of the charger can replace settings that were written by USB with its default program for
   Li-ion batteries. Check the settings before you start.
 
@@ -147,7 +160,8 @@ Known from an analysis of firmware 1.27, but not checked with a real charger yet
 
 Still unknown:
 
-- The answers to the start and stop commands
+- Whether the charger accepts the command to stop during the first seconds after a start, when it hardly answers
+- Whether the charger answers the commands to start and stop. According to firmware 1.27, it does not.
 
 ## License
 

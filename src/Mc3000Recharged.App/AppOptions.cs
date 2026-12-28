@@ -6,7 +6,7 @@ namespace Mc3000Recharged.App;
 /// <summary>What the app was started with. Unknown arguments are ignored, because there is no console to report them on.</summary>
 /// <param name="Simulate">Uses the simulated charger instead of a real one.</param>
 /// <param name="Speed">How fast the simulated charger runs.</param>
-/// <param name="AllowsWriting">Test mode: settings can be written to a real charger. It has no effect on the simulated one.</param>
+/// <param name="AllowsWriting">Test mode: a real charger can be written to, started and stopped. It has no effect on the simulated one.</param>
 internal sealed record AppOptions(bool Simulate, double Speed, bool AllowsWriting)
 {
     #region Constants

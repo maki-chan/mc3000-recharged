@@ -6,7 +6,7 @@ using Mc3000Recharged.Core.Transport;
 namespace Mc3000Recharged.App.Connection;
 
 /// <summary>Connects to the first MC3000 that is found at a USB port.</summary>
-/// <param name="allowsWriting">True for the test mode, in which the app can change settings.</param>
+/// <param name="allowsWriting">True for the test mode, in which the app can change settings, and start and stop the slots.</param>
 internal sealed class UsbChargerConnector(bool allowsWriting) : IChargerConnector
 {
     #region Properties
@@ -14,10 +14,10 @@ internal sealed class UsbChargerConnector(bool allowsWriting) : IChargerConnecto
     public bool IsSimulated => false;
 
     /// <summary>
-    /// Read-only, unless the user has asked for the test mode. The app can never start or stop slots, not even by mistake, because
-    /// this has not been tested with a real charger.
+    /// Without the test mode, the app can never write, start or stop anything, not even by mistake, because this has hardly been
+    /// tested with a real charger.
     /// </summary>
-    public TransportAccess Access => allowsWriting ? TransportAccess.WriteSettings : TransportAccess.ReadOnly;
+    public TransportAccess Access => allowsWriting ? TransportAccess.ReadWrite : TransportAccess.ReadOnly;
 
     #endregion
 

@@ -151,10 +151,10 @@
     <value>Das Ladegerät meldet die aktuelle Spannung dieses Slots nicht. Sein Display zeigt sie an.</value>
   </data>
   <data name="WriteTestTitle" xml:space="preserve">
-    <value>Testmodus: Die App kann Einstellungen in dieses Ladegerät schreiben.</value>
+    <value>Testmodus: Die App kann dieses Ladegerät einstellen, starten und stoppen.</value>
   </data>
   <data name="WriteTestMessage" xml:space="preserve">
-    <value>Vergleiche die Werte nach jedem Schreiben mit dem Display. Starten und Stoppen bleibt gesperrt.</value>
+    <value>Vergleiche die Einstellungen vor jedem Start mit dem Display und lass das Ladegerät nicht unbeaufsichtigt.</value>
   </data>
   <data name="NoAnswer" xml:space="preserve">
     <value>Slot {0} hat nicht geantwortet</value>
@@ -313,7 +313,7 @@
     <value>Einstellungen anzeigen</value>
   </data>
   <data name="ReadOnlyControlHint" xml:space="preserve">
-    <value>Die App kann ein echtes Ladegerät noch nicht starten oder stoppen, weil das nicht getestet ist. Verwende die Tasten am Ladegerät.</value>
+    <value>Die App liest dieses Ladegerät nur aus, weil das Starten und Stoppen kaum getestet ist. Verwende die Tasten am Ladegerät.</value>
   </data>
   <data name="AppliesToOne" xml:space="preserve">
     <value>Änderungen gelten für diesen Slot</value>

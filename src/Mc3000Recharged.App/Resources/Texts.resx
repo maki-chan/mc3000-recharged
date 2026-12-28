@@ -151,10 +151,10 @@
     <value>The charger does not report the current voltage of this slot. Its display shows it.</value>
   </data>
   <data name="WriteTestTitle" xml:space="preserve">
-    <value>Test mode: the app can write settings to this charger.</value>
+    <value>Test mode: the app can write to, start and stop this charger.</value>
   </data>
   <data name="WriteTestMessage" xml:space="preserve">
-    <value>Compare the values with its display after each write. Starting and stopping stays locked.</value>
+    <value>Compare the settings with its display before each start, and do not leave it unattended.</value>
   </data>
   <data name="NoAnswer" xml:space="preserve">
     <value>Slot {0} did not answer</value>
@@ -313,7 +313,7 @@
     <value>Show settings</value>
   </data>
   <data name="ReadOnlyControlHint" xml:space="preserve">
-    <value>The app cannot start or stop a real charger yet, because this has not been tested. Use the buttons on the charger.</value>
+    <value>The app only reads from this charger, because starting and stopping has hardly been tested. Use the buttons on the charger.</value>
   </data>
   <data name="AppliesToOne" xml:space="preserve">
     <value>Changes apply to this slot</value>

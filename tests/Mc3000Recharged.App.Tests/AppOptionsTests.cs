@@ -60,7 +60,7 @@ public sealed class AppOptionsTests
     [InlineData("", TransportAccess.ReadOnly)]
     [InlineData("--allow", TransportAccess.ReadOnly)]
     [InlineData("--speed --allow-writing-not", TransportAccess.ReadOnly)]
-    [InlineData("--allow-writing", TransportAccess.WriteSettings)]
+    [InlineData("--allow-writing", TransportAccess.ReadWrite)]
     public void Access_RealCharger_IsReadOnlyWithoutTheExactOption(string arguments, TransportAccess expected)
     {
         var connector = AppOptions.Parse(arguments.Split(' ')).CreateConnector();

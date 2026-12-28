@@ -58,11 +58,10 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
 
     internal bool IsSimulated => connector.IsSimulated;
 
-    /// <summary>False if the app may not change the settings of this kind of charger, whether it is connected or not.</summary>
-    internal bool CanWrite => connector.Access is TransportAccess.WriteSettings or TransportAccess.ReadWrite;
-
-    /// <summary>False if the app may not start or stop this kind of charger, whether it is connected or not.</summary>
-    internal bool CanControl => connector.Access == TransportAccess.ReadWrite;
+    /// <summary>
+    /// False if the app may neither change the settings of this kind of charger nor start or stop it, whether it is connected or not.
+    /// </summary>
+    internal bool CanWrite => connector.Access == TransportAccess.ReadWrite;
 
     /// <summary>Known as soon as the charger was connected once.</summary>
     internal Version? Firmware { get; private set; }
@@ -124,12 +123,12 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
     /// <exception cref="ChargerException">Nothing was started.</exception>
     internal async Task StartAllAsync(IReadOnlyDictionary<int, SlotSettings> expected)
     {
-        await GetClient(CanControl).StartAllAsync(expected);
+        await GetClient(CanWrite).StartAllAsync(expected);
     }
 
     /// <exception cref="StopRejectedException">No slot is running. Nothing was sent.</exception>
     /// <exception cref="ChargerException">It is unknown whether the charger has accepted the request.</exception>
-    internal async Task StopAllAsync() => await GetClient(CanControl).StopAllAsync();
+    internal async Task StopAllAsync() => await GetClient(CanWrite).StopAllAsync();
 
     #endregion
 
