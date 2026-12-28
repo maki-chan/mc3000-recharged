@@ -294,13 +294,19 @@ public sealed class Mc3000Client : IAsyncDisposable
         catch (ChargerException exception)
         {
             throw new SettingsNotVerifiedException(
-                $"It is unknown whether the settings of slot {slot + 1} were stored. {exception.Message}", exception);
+                $"It is unknown whether the settings of slot {slot + 1} were stored. {exception.Message}", exception)
+            {
+                Wanted = wanted,
+            };
         }
 
         return stored == wanted
             ? stored
-            : throw new SettingsNotVerifiedException(
-                $"Slot {slot + 1} reports other settings than those that were written.");
+            : throw new SettingsNotVerifiedException($"Slot {slot + 1} reports other settings than those that were written.")
+            {
+                Wanted = wanted,
+                Stored = stored,
+            };
     }
 
     private async Task<bool> StartAllCoreAsync(CancellationToken cancellationToken)

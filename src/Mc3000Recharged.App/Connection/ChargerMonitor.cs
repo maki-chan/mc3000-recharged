@@ -57,8 +57,11 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
 
     internal bool IsSimulated => connector.IsSimulated;
 
-    /// <summary>False if the app may only read from this kind of charger, whether it is connected or not.</summary>
-    internal bool CanWrite => connector.Access == TransportAccess.ReadWrite;
+    /// <summary>False if the app may not change the settings of this kind of charger, whether it is connected or not.</summary>
+    internal bool CanWrite => connector.Access is TransportAccess.WriteSettings or TransportAccess.ReadWrite;
+
+    /// <summary>False if the app may not start or stop this kind of charger, whether it is connected or not.</summary>
+    internal bool CanControl => connector.Access == TransportAccess.ReadWrite;
 
     /// <summary>Known as soon as the charger was connected once.</summary>
     internal Version? Firmware { get; private set; }
@@ -111,15 +114,15 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
     /// <exception cref="ChargerException">Nothing was written.</exception>
     internal async Task WriteSettingsAsync(int slot, SlotSettings expected, SlotSettings wanted)
     {
-        await GetWritableClient().UpdateSettingsAsync(slot, current => current == expected ? wanted : throw new SettingsChangedException());
+        await GetClient(CanWrite).UpdateSettingsAsync(slot, current => current == expected ? wanted : throw new SettingsChangedException());
     }
 
     /// <exception cref="StartRejectedException">A slot has settings that are not allowed.</exception>
     /// <exception cref="ChargerException">Nothing was started.</exception>
-    internal async Task StartAllAsync() => await GetWritableClient().StartAllAsync();
+    internal async Task StartAllAsync() => await GetClient(CanControl).StartAllAsync();
 
     /// <exception cref="ChargerException">The request could not be sent.</exception>
-    internal async Task StopAllAsync() => await GetWritableClient().StopAllAsync();
+    internal async Task StopAllAsync() => await GetClient(CanControl).StopAllAsync();
 
     #endregion
 
@@ -196,10 +199,10 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
 
     private Mc3000Client GetClient() => _client ?? throw new ChargerDisconnectedException();
 
-    /// <summary>The connection refuses to write as well. This only makes a mistake in the app visible at once.</summary>
-    private Mc3000Client GetWritableClient()
+    /// <summary>The connection refuses forbidden commands as well. This only makes a mistake in the app visible at once.</summary>
+    private Mc3000Client GetClient(bool isAllowed)
     {
-        return CanWrite ? GetClient() : throw new InvalidOperationException("The app may only read from this charger.");
+        return isAllowed ? GetClient() : throw new InvalidOperationException("The app may not do this with this charger.");
     }
 
     private DateTimeOffset GetChargerTime(DateTimeOffset time)

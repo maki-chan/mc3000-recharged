@@ -8,8 +8,9 @@ A modern monitoring and settings application for the SkyRC MC3000 battery charge
 
 ## Status
 
-Early development. The desktop application shows the live values and the settings of a charger. Changing settings,
-starting, and stopping only work with the simulated charger so far. With a real charger, the application only reads.
+Early development. The desktop application shows the live values and the settings of a charger. Starting and stopping
+only work with the simulated charger so far. With a real charger, the application only reads, unless you start it in
+the test mode for writing settings.
 
 **Reading by USB has been tested with one real charger (firmware 1.27) and three idle NiMH batteries, whose voltages
 matched the display of the charger. Running programs, writing settings, and starting or stopping slots have never been
@@ -19,7 +20,7 @@ tested with a real charger.**
 | --- | --- |
 | `src/Mc3000Recharged.Core` | Protocol, USB connection, client, and simulated charger |
 | `src/Mc3000Recharged.Cli` | Command line program that only reads |
-| `src/Mc3000Recharged.App` | Desktop application that only reads from a real charger |
+| `src/Mc3000Recharged.App` | Desktop application that only reads from a real charger, except in its test mode |
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library, which only use the simulated charger |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program, also without a real charger |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the desktop application, also without a real charger |
@@ -50,9 +51,23 @@ then, but are dimmed. The battery type is the one that is set for the slot, beca
 The second command uses the simulated charger. `--speed` makes it run faster, and the time axis of the curves with it.
 Language, appearance, polling rate, and time range are stored on this computer and kept after a restart.
 
+### Test mode for writing settings
+
+```
+dotnet run --project src/Mc3000Recharged.App -- --allow-writing
+```
+
+This allows the application to write settings to a real charger, **which has never been tested**. A notice shows that
+the test mode is on, and it ends with the application. Starting and stopping stays locked. After each write, the
+application reads the settings back, compares every value, and lists those that differ. Also compare them with the
+display of the charger before you start anything there. According to firmware 1.27, the charger does not check the
+voltages itself. If it refuses other values, it resets the slot to the factory settings, but still reports success.
+
+### Settings of the slots
+
 Click one or more slots to see their settings at the side. If the slots differ, a setting is shown as mixed and stays
-as it is until you enter a new value. With the simulated charger, the changes can be written to all selected slots at
-once. Writing does not start anything. The charger can only start and stop all four slots together.
+as it is until you enter a new value. With the simulated charger or in the test mode, the changes can be written to all
+selected slots at once. Writing does not start anything. The charger can only start and stop all four slots together.
 
 ## Command line
 
@@ -85,7 +100,8 @@ both during a firmware update.
 
 - Only six known commands can be sent. Everything else, including firmware updates, is refused before it reaches
   the USB connection. The command line program, and the desktop application with a real charger,
-  are further limited to the three commands that read data.
+  are further limited to the three commands that read data. The test mode of the desktop application
+  only adds the command that writes settings.
 - Settings are checked against the limits of the battery type before they are written, and read back afterwards.
 - Every write request is decoded and checked again directly before it is sent, even if it was not created by this
   library. Requests with values outside the limits never reach the USB connection.

@@ -295,6 +295,7 @@ public sealed class SlotSettingsTests
             await WriteAsync(session);
 
             sidebar.FooterTitle.Should().Be("Uncertain: Slot 1");
+            sidebar.FooterDetails.Should().Be("Slot 1, Charge current: 1.00 A instead of 0.80 A");
             sidebar.IsStartOffered.Should().BeFalse();
             sidebar.CanWrite.Should().BeTrue();
         });
@@ -326,6 +327,63 @@ public sealed class SlotSettingsTests
             monitor.ProgramControl.Explanation.Should().Contain("cannot start or stop a real charger yet");
             connector.Charger.WriteCount.Should().Be(0);
             monitor.Slots[0].IsRunning.Should().BeTrue();
+        });
+    }
+
+    [Fact]
+    public Task Write_RealChargerInTestMode_WritesButCannotStartOrStop()
+    {
+        // The simulator only stands in for the real charger here.
+        var connector = new TestConnector { IsSimulated = false, AllowsWriting = true };
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            var monitor = session.MainViewModel.Monitor;
+            var settings = SimulatedCharger.CreateSettings(BatteryType.LiIon);
+            connector.Charger.Insert(1, null, settings);
+            await TestApp.WaitUntilAsync(() => !monitor.Slots[1].IsRunning);
+            await SelectAsync(session, 1);
+
+            Find(monitor.SlotSettings, "Charge current").Text = "0.8";
+            await WriteAsync(session);
+            var stored = await ReadAsync(session, 1);
+            monitor.ProgramControl.StopAllCommand.Execute(null);
+            monitor.ProgramControl.StartAllCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            stored.Should().Equal(settings with { ChargeCurrentMa = 800 });
+            connector.Charger.WriteCount.Should().Be(1);
+            FindTexts(window).Should().Contain("Test mode: the app can write settings to this charger.");
+            monitor.SlotSettings.FooterText.Should().StartWith("The charger reports exactly these values.");
+            monitor.SlotSettings.IsStartOffered.Should().BeFalse();
+            monitor.ProgramControl.CanStart.Should().BeFalse();
+            monitor.ProgramControl.CanStop.Should().BeFalse();
+            monitor.Slots[0].IsRunning.Should().BeTrue();
+            monitor.Slots[1].IsRunning.Should().BeFalse();
+        });
+    }
+
+    [Fact]
+    public Task Write_ConnectionLostAfterwards_IsNoLongerConfirmed()
+    {
+        var connector = new TestConnector { IsSimulated = false, AllowsWriting = true };
+
+        return RunAsync(connector, async (session, _) =>
+        {
+            var sidebar = session.MainViewModel.Monitor.SlotSettings;
+            connector.Charger.Insert(1, null, SimulatedCharger.CreateSettings(BatteryType.LiIon));
+            await TestApp.WaitUntilAsync(() => !session.MainViewModel.Monitor.Slots[1].IsRunning);
+            await SelectAsync(session, 1);
+            Find(sidebar, "Charge current").Text = "0.8";
+            await WriteAsync(session);
+            var whileConnected = sidebar.FooterKind;
+
+            connector.Unplug();
+            await TestApp.WaitUntilAsync(() => session.Monitor.State == ConnectionState.Lost);
+            var afterwards = sidebar.FooterKind;
+
+            whileConnected.Should().Be(FooterKind.Success);
+            afterwards.Should().Be(FooterKind.Information);
         });
     }
 

@@ -18,6 +18,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     #region Constants
 
     private const int SlotsCalledBoth = 2;
+    private const string LineSeparator = "\n";
 
     #endregion
 
@@ -41,6 +42,9 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     /// <summary>The slots of the last write that did not work, and the most important reason.</summary>
     private (IReadOnlyList<int> Slots, ChargerException Reason)? _failure;
+
+    /// <summary>The slots that reported other settings after the last write than those that were written.</summary>
+    private IReadOnlyList<(int Slot, SlotSettings Wanted, SlotSettings Stored)> _deviations = [];
 
     #endregion
 
@@ -105,7 +109,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
                 return FooterKind.ReadOnly;
             }
 
-            if (IsStartOffered)
+            if (IsWriteConfirmed)
             {
                 return FooterKind.Success;
             }
@@ -117,6 +121,13 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     public string? FooterTitle => GetFooter().Title;
 
     public string? FooterText => GetFooter().Text;
+
+    /// <summary>One line for each value that the charger has not stored as it was written. Null if there is none.</summary>
+    public string? FooterDetails => _deviations.Count == 0
+        ? null
+        : string.Join(
+            LineSeparator,
+            _deviations.SelectMany(x => _fields.Select(setting => setting.DescribeDeviation(x.Slot, x.Wanted, x.Stored)).OfType<string>()));
 
     public string WriteText => Selection.Count == 1
         ? _localizer.Format(TextKey.WriteToSlot, Selection[0] + 1)
@@ -133,8 +144,8 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     public bool CanDiscard => IsReady && (_draft.ChangeCount > 0 || HasInvalidValues);
 
-    /// <summary>True after the settings were written, until something is running or changed.</summary>
-    public bool IsStartOffered => _isWritten && _draft.ChangeCount == 0 && !HasInvalidValues && !ProgramControl.IsRunning;
+    /// <summary>True after the settings were written, if the app may also start this charger.</summary>
+    public bool IsStartOffered => IsWriteConfirmed && _monitor.CanControl;
 
     /// <summary>True if there are buttons to write and to discard.</summary>
     public bool IsWriteOffered => CanEdit && !IsStartOffered;
@@ -146,6 +157,12 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     public Command DiscardCommand { get; }
 
     public Command WriteCommand { get; }
+
+    /// <summary>True after the settings were written and read back, until something is running or changed.</summary>
+    private bool IsWriteConfirmed => _isWritten && _draft.ChangeCount == 0 && !HasInvalidValues && !HasStarted;
+
+    /// <summary>If the app cannot start the slots itself, the others may be running all the time and do not matter.</summary>
+    private bool HasStarted => _monitor.CanControl ? ProgramControl.IsRunning : RunningSlots.Count > 0;
 
     private IReadOnlyList<int> Selection => FindSlots(slot => _slots[slot].IsSelected);
 
@@ -258,7 +275,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
             return (_localizer[TextKey.RunningTitle], _localizer.Format(TextKey.RunningMessage, _localizer.NameSlots(running)));
         }
 
-        return IsStartOffered ? (_localizer[TextKey.WrittenTitle], DescribeStart()) : (null, DescribeChanges());
+        return IsWriteConfirmed ? (_localizer[TextKey.WrittenTitle], DescribeStart()) : (null, DescribeChanges());
     }
 
     private (string? Title, string? Text) DescribeFailure(IReadOnlyList<int> slots, ChargerException reason)
@@ -276,6 +293,11 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     private string DescribeStart()
     {
+        if (!_monitor.CanControl)
+        {
+            return _localizer[TextKey.CompareWithDisplay];
+        }
+
         return Selection.Count < _slots.Count
             ? _localizer.Format(TextKey.StartsOtherSlots, _localizer.ListSlots(Selection))
             : _localizer[TextKey.StartsAllSlots];
@@ -319,6 +341,8 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     private void OnStateChanged()
     {
         // The settings may have changed without a connection, or belong to another charger.
+        _isWritten = false;
+
         if (_monitor.State == ConnectionState.Connected && Selection.Count > 0)
         {
             Load();
@@ -347,7 +371,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     private void OnProgramControlChanged()
     {
-        if (ProgramControl.IsRunning)
+        if (HasStarted)
         {
             _isWritten = false;
         }
@@ -366,6 +390,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     {
         _isWritten = false;
         _failure = null;
+        _deviations = [];
     }
 
     private void Discard()
@@ -451,6 +476,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         ForgetResult();
         Refresh();
         var failedSlots = new List<int>();
+        var deviations = new List<(int Slot, SlotSettings Wanted, SlotSettings Stored)>();
         ChargerException? reason = null;
 
         // The selection can change while the settings are being written.
@@ -466,6 +492,11 @@ internal sealed class SlotSettingsViewModel : ObservableObject
             catch (ChargerException exception)
             {
                 failedSlots.Add(slot);
+
+                if (exception is SettingsNotVerifiedException { Wanted: { } sent, Stored: { } stored })
+                {
+                    deviations.Add((slot, sent, stored));
+                }
 
                 // An uncertain result is more important than settings that were certainly not written.
                 reason = reason is null || exception is SettingsNotVerifiedException ? exception : reason;
@@ -483,6 +514,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         else
         {
             _failure = (failedSlots, reason);
+            _deviations = deviations;
         }
 
         await LoadAsync();

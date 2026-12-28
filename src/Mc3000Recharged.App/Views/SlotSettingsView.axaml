@@ -78,6 +78,11 @@
                          Text="{Binding FooterTitle}"
                          TextWrapping="Wrap" />
               <TextBlock Classes="muted small" Text="{Binding FooterText}" TextWrapping="Wrap" />
+
+              <!-- After a reset to the factory settings, almost all values can differ. -->
+              <ScrollViewer MaxHeight="120" IsVisible="{Binding FooterDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Name="FooterDetails" Classes="small" Text="{Binding FooterDetails}" TextWrapping="Wrap" />
+              </ScrollViewer>
             </StackPanel>
           </DockPanel>
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsWriteOffered}">

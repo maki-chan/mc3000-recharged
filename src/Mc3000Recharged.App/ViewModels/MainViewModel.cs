@@ -111,6 +111,7 @@ internal sealed class MainViewModel : ObservableObject
                 ActionCommand = new Command(ShowRejectedSlots),
             },
             CreateNotice(NoticeKind.Warning, TextKey.NotStartedTitle, TextKey.StartFailedMessage, () => control.HasStartFailed),
+            CreateNotice(NoticeKind.Warning, TextKey.WriteTestTitle, TextKey.WriteTestMessage, () => monitor is { IsSimulated: false, CanWrite: true }),
         ];
 
         settings.Changed += (_, _) => Refresh();

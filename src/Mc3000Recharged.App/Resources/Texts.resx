@@ -141,6 +141,12 @@
   <data name="ChargerLostMessage" xml:space="preserve">
     <value>The app keeps trying to reconnect. Until then, the monitor shows the last values.</value>
   </data>
+  <data name="WriteTestTitle" xml:space="preserve">
+    <value>Test mode: the app can write settings to this charger.</value>
+  </data>
+  <data name="WriteTestMessage" xml:space="preserve">
+    <value>Compare the values with its display after each write. Starting and stopping stays locked.</value>
+  </data>
   <data name="NoAnswer" xml:space="preserve">
     <value>Slot {0} did not answer</value>
   </data>
@@ -453,6 +459,9 @@
   <data name="StartsAllSlots" xml:space="preserve">
     <value>Start all runs all slots.</value>
   </data>
+  <data name="CompareWithDisplay" xml:space="preserve">
+    <value>The charger reports exactly these values. Compare them with its display before you start.</value>
+  </data>
   <data name="ReadOnlyTitle" xml:space="preserve">
     <value>Read-only for now</value>
   </data>
@@ -497,6 +506,9 @@
   </data>
   <data name="UncertainMessage" xml:space="preserve">
     <value>The charger may not have stored the settings correctly. Check the values before you start.</value>
+  </data>
+  <data name="Deviation" xml:space="preserve">
+    <value>Slot {0}, {1}: {2} instead of {3}</value>
   </data>
   <data name="SettingsNotRead" xml:space="preserve">
     <value>The settings could not be read.</value>

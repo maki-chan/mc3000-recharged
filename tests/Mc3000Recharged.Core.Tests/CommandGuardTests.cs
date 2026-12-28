@@ -27,6 +27,14 @@ public sealed class CommandGuardTests
     }
 
     [Fact]
+    public void IsAllowed_WriteSettingsAccess_AllowsNeitherStartingNorStopping()
+    {
+        var allowed = Enumerable.Range(0, 256).Where(command => CommandGuard.IsAllowed((byte)command, TransportAccess.WriteSettings));
+
+        allowed.Should().Equal(0x11, 0x55, 0x5A, 0x5F);
+    }
+
+    [Fact]
     public async Task SendAsync_FirmwareUpdateCommand_IsRefused()
     {
         await using var charger = new SimulatedCharger();

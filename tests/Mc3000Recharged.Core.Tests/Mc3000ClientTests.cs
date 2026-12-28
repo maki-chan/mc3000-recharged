@@ -191,7 +191,24 @@ public sealed class Mc3000ClientTests
 
         var act = client.Awaiting(x => x.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 }));
 
-        await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>().WithMessage("Slot 1 reports other settings*");
+        var failure = await act.Should().ThrowExactlyAsync<SettingsNotVerifiedException>().WithMessage("Slot 1 reports other settings*");
+        (failure.Which.Wanted?.Cycles).Should().Be(2);
+        (failure.Which.Stored?.Cycles).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task UpdateSettingsAsync_WriteSettingsAccess_WritesButCannotStartOrStop()
+    {
+        var charger = new SimulatedCharger(new SimulatedChargerOptions { Access = TransportAccess.WriteSettings });
+        await using var client = await Mc3000Client.ConnectAsync(charger);
+
+        var stored = await client.UpdateSettingsAsync(0, settings => settings with { Cycles = 2 });
+        var start = client.Awaiting(x => x.StartAllAsync());
+        var stop = client.Awaiting(x => x.StopAllAsync());
+
+        stored.Cycles.Should().Be(2);
+        (await start.Should().ThrowExactlyAsync<CommandNotAllowedException>()).Which.Command.Should().Be(0x05);
+        (await stop.Should().ThrowExactlyAsync<CommandNotAllowedException>()).Which.Command.Should().Be(0xFE);
     }
 
     [Fact]

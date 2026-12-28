@@ -38,7 +38,7 @@ public sealed class AppOptionsTests
     {
         var options = AppOptions.Parse(arguments.Split(' '));
 
-        options.Should().Be(new AppOptions(true, speed));
+        options.Should().Be(new AppOptions(true, speed, AllowsWriting: false));
     }
 
     [Fact]
@@ -55,12 +55,17 @@ public sealed class AppOptionsTests
         started.Status.IsWorking.Should().BeTrue();
     }
 
-    [Fact]
-    public void Access_RealCharger_IsReadOnly()
+    [Theory]
+    [InlineData("", TransportAccess.ReadOnly)]
+    [InlineData("--allow", TransportAccess.ReadOnly)]
+    [InlineData("--speed --allow-writing-not", TransportAccess.ReadOnly)]
+    [InlineData("--allow-writing", TransportAccess.WriteSettings)]
+    public void Access_RealCharger_IsReadOnlyWithoutTheExactOption(string arguments, TransportAccess expected)
     {
-        var access = new UsbChargerConnector().Access;
+        var connector = AppOptions.Parse(arguments.Split(' ')).CreateConnector();
 
-        access.Should().Be(TransportAccess.ReadOnly);
+        connector.IsSimulated.Should().BeFalse();
+        connector.Access.Should().Be(expected);
     }
 
     #endregion

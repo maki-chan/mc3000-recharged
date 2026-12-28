@@ -23,7 +23,7 @@ internal sealed class ProgramControlViewModel : ObservableObject
     public bool IsRunning => _slots.Any(slot => slot.IsRunning);
 
     /// <summary>Does not depend on anything else, so that stopping is always possible.</summary>
-    public bool CanStop => _monitor is { CanWrite: true, State: ConnectionState.Connected };
+    public bool CanStop => _monitor is { CanControl: true, State: ConnectionState.Connected };
 
     public bool CanStart => CanStop && !_isStarting;
 
@@ -32,7 +32,7 @@ internal sealed class ProgramControlViewModel : ObservableObject
     {
         get
         {
-            if (!_monitor.CanWrite)
+            if (!_monitor.CanControl)
             {
                 return _localizer[TextKey.ReadOnlyControlHint];
             }

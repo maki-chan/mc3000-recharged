@@ -141,6 +141,12 @@
   <data name="ChargerLostMessage" xml:space="preserve">
     <value>Die App versucht weiter, sich zu verbinden. Bis dahin zeigt der Monitor die letzten Werte.</value>
   </data>
+  <data name="WriteTestTitle" xml:space="preserve">
+    <value>Testmodus: Die App kann Einstellungen in dieses Ladegerät schreiben.</value>
+  </data>
+  <data name="WriteTestMessage" xml:space="preserve">
+    <value>Vergleiche die Werte nach jedem Schreiben mit dem Display. Starten und Stoppen bleibt gesperrt.</value>
+  </data>
   <data name="NoAnswer" xml:space="preserve">
     <value>Slot {0} hat nicht geantwortet</value>
   </data>
@@ -453,6 +459,9 @@
   <data name="StartsAllSlots" xml:space="preserve">
     <value>„Alle starten“ startet alle Slots.</value>
   </data>
+  <data name="CompareWithDisplay" xml:space="preserve">
+    <value>Das Ladegerät meldet genau diese Werte. Vergleiche sie vor dem Start mit seinem Display.</value>
+  </data>
   <data name="ReadOnlyTitle" xml:space="preserve">
     <value>Vorerst nur lesen</value>
   </data>
@@ -497,6 +506,9 @@
   </data>
   <data name="UncertainMessage" xml:space="preserve">
     <value>Das Ladegerät hat die Einstellungen vielleicht nicht richtig gespeichert. Prüfe die Werte vor dem Start.</value>
+  </data>
+  <data name="Deviation" xml:space="preserve">
+    <value>Slot {0}, {1}: {2} statt {3}</value>
   </data>
   <data name="SettingsNotRead" xml:space="preserve">
     <value>Die Einstellungen konnten nicht gelesen werden.</value>

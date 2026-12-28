@@ -22,7 +22,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | --- | --- |
 | `src/Mc3000Recharged.Core` | Protocol, limits, USB connection, client and simulated charger. No dependency on a user interface |
 | `src/Mc3000Recharged.Cli` | Command line program, which connects read-only |
-| `src/Mc3000Recharged.App` | Desktop app with Avalonia, which shows the live values and changes settings. Writing, starting and stopping only work with the simulated charger |
+| `src/Mc3000Recharged.App` | Desktop app with Avalonia, which shows the live values and changes settings. Starting and stopping only work with the simulated charger, and writing to a real one needs the test mode (`--allow-writing`) |
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the app, which run its windows without a screen |
@@ -45,7 +45,7 @@ Inside `App`:
 
 - `AppSession` creates and connects all parts. There is no package for dependency injection or MVVM.
 - `Connection` connects to the charger and reads it in the background. `ChargerMonitor` is the only class that uses the charger, also for writing, starting and stopping. It keeps trying to connect while there is no charger or after the connection was lost.
-- `IChargerConnector.Access` decides whether a connection may change anything. It is read-only for a real charger. Never change that without the explicit approval of the person you work for.
+- `IChargerConnector.Access` decides what a connection may change, and `CommandGuard` in the library enforces it. A real charger is read-only, unless the app was started with `--allow-writing`. Then, settings can be written, but starting and stopping stays refused. Never change that without the explicit approval of the person you work for.
 - `Editing` holds the changes to the settings of the selected slots until they are written. Settings that differ between the slots are "mixed" and are only written if the user has set a new value.
 - `Settings` stores the settings of the app in a JSON file in the user's folder for application data.
 - `Localization` and `Resources` hold the texts, `Charts` the history and the small curves.
@@ -63,7 +63,7 @@ dotnet run --project src/Mc3000Recharged.Cli -- monitor --simulate --speed 60
 dotnet run --project src/Mc3000Recharged.App -- --simulate --speed 60
 ```
 
-- Without `--simulate`, the command line program and the app connect to a real charger. The app does so by itself as soon as it finds one, so always start it with `--simulate` unless a real charger is wanted.
+- Without `--simulate`, the command line program and the app connect to a real charger. The app does so by itself as soon as it finds one, so always start it with `--simulate` unless a real charger is wanted. Never use `--allow-writing` yourself without the explicit approval of the person you work for.
 - Set the environment variable `AVALONIA_TELEMETRY_OPTOUT=1` before you build. Otherwise, the build tools of Avalonia send usage data.
 - Run a single test class with `dotnet test --filter FullyQualifiedName~PacketParserTests`.
 - `pwsh build/Create-Package.ps1 -Runtime win-x64` creates the release package in `artifacts/packages`. The runtime must match the system it runs on.
