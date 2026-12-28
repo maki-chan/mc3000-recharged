@@ -237,6 +237,12 @@ Still unknown:
 
 - Whether the charger accepts the command to stop during the first seconds after a start, when it hardly answers
 
+## Use of AI
+
+Large parts of the code, the tests, and the documentation were written with Claude, an AI tool by Anthropic. The maintainer
+decides what is built, and reviews the changes before they are committed. Each commit that an AI tool helped to create names it
+in a `Co-Authored-By` line. The rules for contributions are in [CONTRIBUTING.md](CONTRIBUTING.md#use-of-ai).
+
 ## Security
 
 Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
