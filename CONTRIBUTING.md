@@ -105,6 +105,13 @@ Only the maintainer creates releases:
 
 5. Add `SHA256SUMS.asc` to the draft, write the notes and publish the release.
 
+Usually, only the latest version gets fixes. If an older one needs a fix after all, for example 0.1 while `main` is already at 0.2:
+
+1. Fix the problem on `main` first, with a pull request as usual.
+2. Create the branch `release/0.1` from the last tag of this version, unless it exists already.
+3. Copy the fix with `git cherry-pick -x --gpg-sign <commit>` to a branch of its own, and open a pull request to `release/0.1`.
+4. Create the tag, for example `v0.1.1`, on `release/0.1`. Do not mark this release as the latest one.
+
 To check a download, run `gpg --verify SHA256SUMS.asc SHA256SUMS` and compare the checksum of the package with the one in `SHA256SUMS`.
 
 ## Use of AI

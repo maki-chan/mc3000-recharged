@@ -123,6 +123,7 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Never store signing keys or other secrets in the repository or on GitHub. The maintainer signs the checksums on their own device.
 - Pin every action in a workflow to a full commit hash, with its version in a comment behind it. Give each job only the permissions it needs.
 - The rules for `main` require the jobs of `ci.yml` by name. If you rename one or change the systems, tell the person you work for, because the rules on GitHub have to change too.
+- Tags belong on `main`. Only fixes for an older version are tagged on a branch such as `release/0.1`, after the same fix is on `main`.
 
 ## Dependencies and sources
 
