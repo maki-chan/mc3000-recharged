@@ -28,12 +28,13 @@ public sealed record BatteryLimits(
 
     #region Fields
 
-    private static readonly ValueRange CutTemperatureC = new(20, 45, 80);
-
     /// <summary>
-    /// The menu of firmware 1.27 allows 68 to 158 °F. Below that, which it shows as OFF, the charger does not check the temperature of
-    /// the battery at all.
+    /// The menu of firmware 1.27 allows 20 to 70 °C, or 68 to 158 °F. Below that, which it shows as OFF, the charger does not check the
+    /// temperature of the battery at all.
     /// </summary>
+    private static readonly ValueRange CutTemperatureC = new(20, 45, 70);
+
+    /// <summary>The same limits as <see cref="CutTemperatureC"/>.</summary>
     private static readonly ValueRange CutTemperatureF = new(68, 113, 158);
 
     private static readonly BatteryLimits Nickel = new(

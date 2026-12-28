@@ -193,6 +193,8 @@ both during a firmware update.
 - Temperatures are shown and written in the unit that is set at the charger, °C or °F. The unit is read again before each
   write and each start, and nothing is written or started if it is unknown. A temperature that was entered in another unit is
   not written.
+- The cut-off temperature can be 20 to 70 °C or 68 to 158 °F, like in the menu of the charger. Nothing is started if a slot has
+  another one.
 - Settings are not written while a slot is running, with firmware older than 1.12, or for NiZn and RAM batteries.
 
 ## Unconfirmed parts of the protocol

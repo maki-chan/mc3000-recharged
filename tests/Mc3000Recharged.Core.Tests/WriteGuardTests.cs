@@ -103,7 +103,7 @@ public sealed class WriteGuardTests
     [InlineData(DeltaPeak, 21)]
     [InlineData(Trickle, 31)]
     [InlineData(CutTemperature, 19)]
-    [InlineData(CutTemperature, 81)]
+    [InlineData(CutTemperature, 71)]
     public Task SendAsync_ByteOutsideLimits_IsRefused(int offset, byte value)
     {
         var frame = PatchByte(CreateVector(), offset, value);
