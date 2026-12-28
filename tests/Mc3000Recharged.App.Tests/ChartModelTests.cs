@@ -1,7 +1,9 @@
+using System.Globalization;
 using Avalonia;
 using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Tests.Support;
+using Mc3000Recharged.Core.Enums;
 using SkiaSharp;
 
 namespace Mc3000Recharged.App.Tests;
@@ -264,9 +266,70 @@ public sealed class ChartModelTests
         delay.Should().BeNull();
     }
 
+    [Fact]
+    public void CreateFrame_UnitChangedAtCharger_OnlyChangesTheAxis()
+    {
+        Read(20, 1, 1);
+        _model.BeginDrag(Quantity.Temperature, 1);
+        _model.Drag(Quantity.Temperature, 0.5);
+        _model.EndDrag(Quantity.Temperature);
+        var celsius = CreateFrame();
+
+        AddWithUnit(TemperatureUnit.Fahrenheit);
+        var fahrenheit = CreateFrame();
+        var areMoving = _model.GetDelay(fahrenheit, Step) == TimeSpan.Zero;
+        AddWithUnit(TemperatureUnit.Celsius);
+        var again = CreateFrame();
+
+        // The readings are 27.5 °C, which are 81.5 °F.
+        celsius.Ranges[Quantity.Temperature].Highest.Should().BeApproximately(120, 1e-6);
+        fahrenheit.TemperatureUnit.Should().Be(TemperatureUnit.Fahrenheit);
+        fahrenheit.Ranges[Quantity.Temperature].Should().Be(new AxisRange(0, 120, 20));
+        fahrenheit.LooksLike(celsius, Step).Should().BeFalse();
+        fahrenheit.Reduce(Quantity.Temperature).End.GetValueOrDefault().Y
+            .Should().BeApproximately((float)(fahrenheit.Plot.Bottom - (fahrenheit.Plot.Height * 81.5 / 120)), 0.01f);
+        areMoving.Should().BeFalse();
+        _model.IsAutomatic.Should().BeTrue();
+        again.Ranges[Quantity.Temperature].Should().Be(new AxisRange(0, 60, 10));
+    }
+
+    [Fact]
+    public void History_SlotWithOtherUnit_ShowsItsUnitAtOnce()
+    {
+        Read(20, 1, 1);
+        CreateFrame();
+        var other = new SlotHistory();
+        other.Add(DateTimeOffset.UnixEpoch, ChartData.CreateData(1400) with { TemperatureUnit = TemperatureUnit.Fahrenheit }, VoltageState.Live);
+
+        _model.History = other;
+
+        CreateFrame().TemperatureUnit.Should().Be(TemperatureUnit.Fahrenheit);
+        CreateFrame().Ranges[Quantity.Temperature].Should().Be(new AxisRange(0, 120, 20));
+    }
+
+    [Theory]
+    [InlineData(27.5f, nameof(TemperatureUnit.Celsius), "27.5 °C")]
+    [InlineData(27.5f, nameof(TemperatureUnit.Fahrenheit), "81.5 °F")]
+    [InlineData(23.2f, nameof(TemperatureUnit.Fahrenheit), "73.7 °F")]
+    [InlineData(-4.6f, nameof(TemperatureUnit.Fahrenheit), "23.8 °F")]
+    [InlineData(null, nameof(TemperatureUnit.Fahrenheit), "– °F")]
+    public void FormatValue_Temperature_LooksLikeOnTheCharger(float? celsius, string unit, string expected)
+    {
+        var text = Quantity.Temperature.FormatValue(celsius, CultureInfo.InvariantCulture, Enum.Parse<TemperatureUnit>(unit));
+
+        text.Should().Be(expected);
+    }
+
     #endregion
 
     #region Private Methods
+
+    private void AddWithUnit(TemperatureUnit unit)
+    {
+        _second++;
+        _history.Add(DateTimeOffset.UnixEpoch.AddSeconds(_second), ChartData.CreateData(1400) with { TemperatureUnit = unit }, VoltageState.Live);
+        _clock.Advance(1);
+    }
 
     /// <summary>Adds readings at regular times.</summary>
     /// <param name="count">The number of readings.</param>

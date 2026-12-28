@@ -28,6 +28,8 @@ internal sealed class ChartValueAxis(Quantity quantity, Edge edge) : YAxisBase
 
     public override Edge Edge => edge;
 
+    internal string Unit { get; set; } = string.Empty;
+
     internal SKColor LineColor { get; set; }
 
     internal SKColor TextColor { get; set; }
@@ -76,7 +78,7 @@ internal sealed class ChartValueAxis(Quantity quantity, Edge edge) : YAxisBase
     {
         using var font = ChartFonts.CreateSemiBold();
         paint.Color = UnitColor;
-        canvas.DrawText(quantity.Unit, center, bottom - UnitHeight, SKTextAlign.Center, font, paint);
+        canvas.DrawText(Unit, center, bottom - UnitHeight, SKTextAlign.Center, font, paint);
 
         using var dashes = quantity.CreateDashEffect();
         paint.Color = LineColor;

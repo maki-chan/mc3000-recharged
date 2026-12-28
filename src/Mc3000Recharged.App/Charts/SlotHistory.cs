@@ -1,4 +1,5 @@
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Protocol;
 
 namespace Mc3000Recharged.App.Charts;
@@ -60,6 +61,9 @@ internal sealed class SlotHistory
     /// <summary>False if there was never a battery in the slot.</summary>
     internal bool HasValues { get; private set; }
 
+    /// <summary>The unit that the charger was set to at the latest reading. The temperatures here are always in °C.</summary>
+    internal TemperatureUnit TemperatureUnit { get; private set; }
+
     internal ValueSeries this[Quantity quantity] => _series[quantity];
 
     #endregion
@@ -85,6 +89,7 @@ internal sealed class SlotHistory
             }
 
             _isInterrupted = false;
+            TemperatureUnit = data.TemperatureUnit;
 
             if (Count > 0)
             {

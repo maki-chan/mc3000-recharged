@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Avalonia;
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.Core.Enums;
 
 namespace Mc3000Recharged.App.Charts;
 
@@ -12,7 +13,8 @@ namespace Mc3000Recharged.App.Charts;
 /// <param name="History">The readings.</param>
 /// <param name="Start">The time at the left edge in seconds.</param>
 /// <param name="End">The time at the right edge in seconds.</param>
-/// <param name="Ranges">The axis of each visible quantity.</param>
+/// <param name="Ranges">The axis of each visible quantity, in the unit that is written above it.</param>
+/// <param name="TemperatureUnit">The unit of the axis for the temperature. The readings are always in °C.</param>
 /// <param name="Head">The time up to which the curves are drawn, in seconds.</param>
 /// <param name="Count">The number of rows of the history to draw.</param>
 /// <param name="PreviousCount">The number of rows that were drawn before the latest reading.</param>
@@ -26,6 +28,7 @@ internal sealed record ChartFrame(
     double Start,
     double End,
     IReadOnlyDictionary<Quantity, AxisRange> Ranges,
+    TemperatureUnit TemperatureUnit,
     double Head,
     int Count,
     int PreviousCount,
@@ -67,11 +70,20 @@ internal sealed record ChartFrame(
 
     #region Internal Methods
 
+    /// <summary>Returns where to draw the readings of a visible quantity.</summary>
     internal PlotArea GetArea(Quantity quantity)
     {
         var range = Ranges[quantity];
 
-        return new PlotArea((float)Plot.Left, (float)Plot.Top, (float)Plot.Right, (float)Plot.Bottom, Start, End, range.Lowest, range.Highest);
+        return new PlotArea(
+            (float)Plot.Left,
+            (float)Plot.Top,
+            (float)Plot.Right,
+            (float)Plot.Bottom,
+            Start,
+            End,
+            quantity.FromAxis(range.Lowest, TemperatureUnit),
+            quantity.FromAxis(range.Highest, TemperatureUnit));
     }
 
     /// <summary>Returns the width inside the axes. It is not positive if there is no room.</summary>
@@ -116,6 +128,7 @@ internal sealed record ChartFrame(
             && ReferenceEquals(Colors, other.Colors)
             && ReferenceEquals(Texts, other.Texts)
             && Size == other.Size
+            && TemperatureUnit == other.TemperatureUnit
             && Ranges.Count == other.Ranges.Count
             && Ranges.All(range => other.Ranges.TryGetValue(range.Key, out var axis) && axis == range.Value)
             && IsNear(GetX(other.Start), Plot.Left, tolerance)

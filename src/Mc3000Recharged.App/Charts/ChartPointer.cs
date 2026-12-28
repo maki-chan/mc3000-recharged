@@ -108,7 +108,7 @@ internal sealed class ChartPointer : Control
             .Select(row => (
                 row.Quantity,
                 Name: CreateText(frame.Texts.Names[row.Quantity], culture, "TextBrush", FontWeight.Normal),
-                Value: CreateText(row.Quantity.FormatValue(row.Value, culture), culture, "TextBrush", FontWeight.SemiBold)))
+                Value: CreateText(row.Quantity.FormatValue(row.Value, culture, frame.TemperatureUnit), culture, "TextBrush", FontWeight.SemiBold)))
             .ToArray();
         var nameWidth = rows.Select(row => row.Name.Width).DefaultIfEmpty().Max();
         var valueWidth = rows.Select(row => row.Value.Width).DefaultIfEmpty().Max();

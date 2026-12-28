@@ -82,6 +82,7 @@ internal sealed class ChartPlot
         foreach (var (quantity, axis) in _valueAxes)
         {
             axis.IsVisible = frame.Ranges.TryGetValue(quantity, out var range);
+            axis.Unit = quantity.GetUnit(frame.TemperatureUnit);
             axis.LineColor = frame.Colors.Quantities[quantity];
             axis.TextColor = frame.Colors.MutedText;
             axis.UnitColor = frame.Colors.Text;

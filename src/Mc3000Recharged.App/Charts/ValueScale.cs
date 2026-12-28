@@ -1,4 +1,5 @@
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.Core.Enums;
 
 namespace Mc3000Recharged.App.Charts;
 
@@ -33,7 +34,7 @@ internal sealed class ValueScale(Quantity quantity)
     private AxisRange? _dragStart;
 
     private double _dragPosition;
-    private AxisRange _automatic = CreateRange(0, quantity == Quantity.Voltage ? 1 : GetMinimumStep(quantity));
+    private AxisRange _automatic = CreateRange(0, quantity == Quantity.Voltage ? 1 : GetMinimumStep(quantity, TemperatureUnit.Celsius));
 
     #endregion
 
@@ -43,6 +44,20 @@ internal sealed class ValueScale(Quantity quantity)
 
     internal bool IsAutomatic => Manual is null;
 
+    /// <summary>The unit of the axis if it shows the temperature. Another one makes the axis automatic again.</summary>
+    internal TemperatureUnit TemperatureUnit
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                Reset();
+            }
+        }
+    }
+
     /// <summary>Set by the user.</summary>
     private AxisRange? Manual { get; set; }
 
@@ -50,7 +65,7 @@ internal sealed class ValueScale(Quantity quantity)
 
     #region Internal Methods
 
-    /// <summary>Fits the axis to the visible values.</summary>
+    /// <summary>Fits the axis to the visible values, which are in the unit of the axis.</summary>
     internal void Fit(double lowest, double highest)
     {
         // A little more than a round step, so that it is rounded up to the next one.
@@ -64,7 +79,7 @@ internal sealed class ValueScale(Quantity quantity)
             highest = Math.Max(highest, 0);
         }
 
-        var step = RoundUp(Math.Max((highest - lowest) / StepCount, GetMinimumStep(quantity)), factors);
+        var step = RoundUp(Math.Max((highest - lowest) / StepCount, GetMinimumStep(quantity, TemperatureUnit)), factors);
         var range = CreateRange(RoundDown(lowest, step), step);
 
         // The lower edge is a round value, so the highest value may not fit any more.
@@ -99,7 +114,7 @@ internal sealed class ValueScale(Quantity quantity)
         var direction = _dragPosition < centerPosition ? -1 : 1;
         var before = Math.Max((_dragPosition - centerPosition) * direction, MinimumDragDistance);
         var after = Math.Max((position - centerPosition) * direction, MinimumDragDistance);
-        var span = Math.Clamp(start.Span * before / after, GetMinimumStep(quantity), _automatic.Span * MaximumStretch);
+        var span = Math.Clamp(start.Span * before / after, GetMinimumStep(quantity, TemperatureUnit), _automatic.Span * MaximumStretch);
         var factor = span / start.Span;
         var lowest = center + ((start.Lowest - center) * factor);
         var highest = center + ((start.Highest - center) * factor);
@@ -124,19 +139,20 @@ internal sealed class ValueScale(Quantity quantity)
     private static AxisRange CreateRange(double lowest, double step) => new(lowest, lowest + (StepCount * step), step);
 
     /// <summary>The smallest step of the automatic range. Without it, the noise of a constant value would fill the whole height.</summary>
-    private static double GetMinimumStep(Quantity quantity)
+    private static double GetMinimumStep(Quantity quantity, TemperatureUnit temperatureUnit)
     {
         const double volts = 0.01;
         const double amperes = 0.05;
         const double milliampereHours = 10;
-        const double degrees = 10;
+        const double celsius = 10;
+        const double fahrenheit = 20;
 
         return quantity switch
         {
             Quantity.Voltage => volts,
             Quantity.Current => amperes,
             Quantity.Capacity => milliampereHours,
-            Quantity.Temperature => degrees,
+            Quantity.Temperature => temperatureUnit == TemperatureUnit.Fahrenheit ? fahrenheit : celsius,
             _ => throw new ArgumentOutOfRangeException(nameof(quantity), quantity, "Not a single quantity."),
         };
     }

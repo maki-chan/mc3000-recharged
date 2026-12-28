@@ -11,6 +11,7 @@ using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.Tests.Support;
 using Mc3000Recharged.App.ViewModels;
 using Mc3000Recharged.App.Views;
+using Mc3000Recharged.Core.Enums;
 using SkiaSharp;
 
 namespace Mc3000Recharged.App.Tests;
@@ -255,6 +256,32 @@ public sealed class SlotChartTests
         });
     }
 
+    [Fact]
+    public Task Chart_FahrenheitChosenAtCharger_ShowsItWhileOpen()
+    {
+        var connector = new TestConnector();
+
+        return RunAsync(connector, async (session, window) =>
+        {
+            Open(session, 0);
+            var chart = FindChart(window);
+            window.CaptureRenderedFrame();
+            var before = chart.Frame?.TemperatureUnit;
+
+            connector.Charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
+            await TestApp.WaitUntilAsync(() =>
+            {
+                window.CaptureRenderedFrame();
+
+                return chart.Frame?.TemperatureUnit == TemperatureUnit.Fahrenheit;
+            });
+
+            before.Should().Be(TemperatureUnit.Celsius);
+            chart.Frame?.Ranges[Quantity.Temperature].Highest.Should().Be(120);
+            FindTexts(window).Should().Contain("°F").And.NotContain("°C");
+        });
+    }
+
     [Theory]
     [InlineData(nameof(AppTheme.Light))]
     [InlineData(nameof(AppTheme.Dark))]
@@ -347,13 +374,14 @@ public sealed class SlotChartTests
         });
     }
 
-    private static Task RunAsync(Func<AppSession, MainWindow, Task> test)
+    private static Task RunAsync(Func<AppSession, MainWindow, Task> test) => RunAsync(new TestConnector(), test);
+
+    private static Task RunAsync(TestConnector connector, Func<AppSession, MainWindow, Task> test)
     {
         return TestApp.RunAsync(async () =>
         {
             using var folder = new TemporaryFolder();
             using var stop = new CancellationTokenSource();
-            var connector = new TestConnector();
             var session = new AppSession(new SettingsStore(folder.SettingsFile), connector);
             ((RechargedApp?)Application.Current)?.Attach(session);
             var window = new MainWindow { DataContext = session.MainViewModel };

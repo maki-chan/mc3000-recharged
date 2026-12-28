@@ -1,6 +1,7 @@
 using System.Globalization;
 using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.Core.Enums;
 using ScottPlot;
 
 namespace Mc3000Recharged.App.Tests;
@@ -37,6 +38,21 @@ public sealed class ValueScaleTests
     public void Fit_Temperature_GoesBelowZeroIfNecessary(double lowest, double highest, double expectedLowest, double expectedHighest)
     {
         var scale = new ValueScale(Quantity.Temperature);
+
+        scale.Fit(lowest, highest);
+
+        scale.Range.Lowest.Should().BeApproximately(expectedLowest, 1e-9);
+        scale.Range.Highest.Should().BeApproximately(expectedHighest, 1e-9);
+    }
+
+    [Theory]
+    [InlineData(73, 106, 0, 120)]
+    [InlineData(73, 142, 0, 180)]
+    [InlineData(10, 77, 0, 120)]
+    [InlineData(-4, 77, -20, 100)]
+    public void Fit_Fahrenheit_BeginsAtZeroUnlessItIsColder(double lowest, double highest, double expectedLowest, double expectedHighest)
+    {
+        var scale = new ValueScale(Quantity.Temperature) { TemperatureUnit = TemperatureUnit.Fahrenheit };
 
         scale.Fit(lowest, highest);
 

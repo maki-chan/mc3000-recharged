@@ -51,6 +51,7 @@ internal sealed class ChartModel
             field.Changed += OnHistoryChanged;
             _live.Show(value);
             _shown.Clear();
+            ApplyTemperatureUnit();
             Reset();
         }
     } = new();
@@ -154,6 +155,7 @@ internal sealed class ChartModel
                 _time.Start,
                 _time.End,
                 Visible.ToDictionary(quantity => quantity, quantity => _ranges[quantity].Range),
+                _scales[Quantity.Temperature].TemperatureUnit,
                 _live.Head,
                 _live.Count,
                 _live.PreviousCount,
@@ -325,7 +327,8 @@ internal sealed class ChartModel
 
             if (!block.IsEmpty)
             {
-                _scales[quantity].Fit(block.Lowest, block.Highest);
+                var scale = _scales[quantity];
+                scale.Fit(quantity.ToAxis(block.Lowest, scale.TemperatureUnit), quantity.ToAxis(block.Highest, scale.TemperatureUnit));
             }
         }
     }
@@ -367,8 +370,23 @@ internal sealed class ChartModel
         return float.IsNaN(rise) ? 0 : rise;
     }
 
+    /// <summary>Shows the temperature in the unit of the charger, which can be changed there at any time.</summary>
+    private void ApplyTemperatureUnit()
+    {
+        var scale = _scales[Quantity.Temperature];
+
+        if (scale.TemperatureUnit != History.TemperatureUnit)
+        {
+            scale.TemperatureUnit = History.TemperatureUnit;
+
+            // The old range has another unit, so the axis cannot move to the new one.
+            _shown.Remove(Quantity.Temperature);
+        }
+    }
+
     private void OnHistoryChanged(object? sender, EventArgs e)
     {
+        ApplyTemperatureUnit();
         var now = Now;
         _live.MeasureInterval(now);
 

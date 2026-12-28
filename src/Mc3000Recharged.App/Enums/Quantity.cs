@@ -1,3 +1,4 @@
+using Mc3000Recharged.Core.Enums;
 using SkiaSharp;
 
 namespace Mc3000Recharged.App.Enums;
@@ -21,6 +22,8 @@ internal static class QuantityExtensions
 
     private const double FineResolution = 0.001;
     private const double CoarseResolution = 0.1;
+    private const double FahrenheitAtZeroCelsius = 32;
+    private const double FahrenheitPerCelsius = 1.8;
 
     #endregion
 
@@ -50,16 +53,7 @@ internal static class QuantityExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(quantity), quantity, "Not a single quantity."),
         };
 
-        internal string Unit => quantity switch
-        {
-            Quantity.Voltage => "V",
-            Quantity.Current => "A",
-            Quantity.Capacity => "mAh",
-            Quantity.Temperature => "°C",
-            _ => throw new ArgumentOutOfRangeException(nameof(quantity), quantity, "Not a single quantity."),
-        };
-
-        /// <summary>The smallest possible difference between two values of the charger.</summary>
+        /// <summary>The smallest possible difference between two values of the charger. For temperatures in °C.</summary>
         internal double Resolution => quantity is Quantity.Voltage or Quantity.Current ? FineResolution : CoarseResolution;
 
         /// <summary>How the value is written next to its unit, with the same precision everywhere.</summary>
@@ -86,10 +80,41 @@ internal static class QuantityExtensions
 
         #region Internal Methods
 
-        /// <summary>Returns the value together with its unit.</summary>
-        internal string FormatValue(float? value, IFormatProvider culture)
+        /// <param name="temperatureUnit">The unit that the charger is set to.</param>
+        internal string GetUnit(TemperatureUnit temperatureUnit) => quantity switch
         {
-            return $"{value?.ToString(quantity.NumberFormat, culture) ?? "–"} {quantity.Unit}";
+            Quantity.Voltage => "V",
+            Quantity.Current => "A",
+            Quantity.Capacity => "mAh",
+            Quantity.Temperature => temperatureUnit.Symbol,
+            _ => throw new ArgumentOutOfRangeException(nameof(quantity), quantity, "Not a single quantity."),
+        };
+
+        /// <summary>Converts a value of the history to the unit of its axis. All temperatures in the history are in °C.</summary>
+        internal double ToAxis(double value, TemperatureUnit temperatureUnit)
+        {
+            return quantity == Quantity.Temperature && temperatureUnit == TemperatureUnit.Fahrenheit
+                ? (value * FahrenheitPerCelsius) + FahrenheitAtZeroCelsius
+                : value;
+        }
+
+        /// <summary>The opposite of <see cref="ToAxis"/>.</summary>
+        internal double FromAxis(double value, TemperatureUnit temperatureUnit)
+        {
+            return quantity == Quantity.Temperature && temperatureUnit == TemperatureUnit.Fahrenheit
+                ? (value - FahrenheitAtZeroCelsius) / FahrenheitPerCelsius
+                : value;
+        }
+
+        /// <summary>Returns a value of the history together with its unit, in the same way as the charger shows it.</summary>
+        internal string FormatValue(float? value, IFormatProvider culture, TemperatureUnit temperatureUnit)
+        {
+            // A float is not exactly the value of the charger, which only has one decimal.
+            var number = quantity == Quantity.Temperature && value is { } celsius
+                ? temperatureUnit.FromCelsius(Math.Round((decimal)celsius, 1)).ToString(quantity.NumberFormat, culture)
+                : value?.ToString(quantity.NumberFormat, culture);
+
+            return $"{number ?? "–"} {quantity.GetUnit(temperatureUnit)}";
         }
 
         /// <summary>Returns null for a solid line. The caller has to dispose the effect.</summary>
