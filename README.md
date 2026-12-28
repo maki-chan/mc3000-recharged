@@ -26,16 +26,27 @@ have been tried only a few times.**
 
 ## Download and start
 
-Each release has two packages for Windows (x64), Linux (x64), and macOS (Apple chips). They contain everything they need, so
-.NET does not have to be installed.
+Each release has two packages for each of these systems. They contain everything they need, so .NET does not have to be
+installed.
+
+| System | End of the package name |
+| --- | --- |
+| Windows, usual processors from Intel and AMD | `win-x64` |
+| Windows, ARM processors | `win-arm64` |
+| Linux, usual processors from Intel and AMD | `linux-x64` |
+| Linux, ARM processors, for example a Raspberry Pi with a 64-bit system | `linux-arm64` |
+| macOS, Apple chips | `osx-arm64` |
+
+Versions up to 0.1.0-beta.4 have no packages for Windows and Linux with ARM processors.
 
 | Package | Program |
 | --- | --- |
 | `mc3000-recharged-…` | `mc3000`, the desktop application. On macOS, it is called `MC3000 Recharged.app` |
 | `mc3000-cli-…` | `mc3000-cli`, the command line program. In version 0.1.0-beta.1, it was still called `mc3000` |
 
-Extract the package and start the program. **Starting has only been tried by hand on Windows, and a real charger has only
-been used there too.** On Linux and macOS, only an automatic test starts the programs, with the simulated charger.
+Extract the package and start the program. **Starting has only been tried by hand on Windows with an x64 processor, and a
+real charger has only been used there too.** On all other systems, only an automatic test starts the programs, with the
+simulated charger. Nobody has tried them on a Raspberry Pi yet.
 
 The programs are not signed with a paid certificate, so the system warns when you start them for the first time. Only
 continue if the [checksum of the package](#check-a-download) is correct.
