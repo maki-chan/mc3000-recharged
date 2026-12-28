@@ -30,7 +30,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `build/Create-Package.ps1` | Builds, tries out and packs the app (`mc3000`) and the command line program (`mc3000-cli`) for one system. `Info.plist` describes the app for macOS |
 | `build/Check-Coverage.ps1` | Runs all tests and checks how much of the code they reach |
 | `build/Show-MutationReport.ps1` | Lists the changes that no test noticed, from the report of Stryker, and checks the score |
-| `build/Inspect-Code.ps1` | Checks the code with the inspections of Rider, using InspectCode from `dotnet-tools.json` |
+| `build/Inspect-Code.ps1` | Checks the code with the inspections of Rider, using InspectCode from `.config/dotnet-tools.json` |
 | `docs/coding-style.md` | Rules for code and tests |
 | `licenses` | License texts of the packages, fonts and icons that are part of the released programs: `app` and `cli` for one of them, `shared` for both |
 | `.github/workflows` | `ci.yml` builds, tests and inspects every pull request, and `main` after each merge, `mutation.yml` checks the tests of the library with Stryker once a week, `package.yml` builds the packages, also when started by hand, `release.yml` turns a version tag into a release draft |
