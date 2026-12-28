@@ -115,7 +115,7 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Every setting survives a restart. An unknown or damaged value falls back to its default and must not reset the others.
 - Show values that are no longer updated differently from current ones.
 - Move things only briefly when something changes, never all the time, and not at all if the system has switched off animations (`SystemMotion`). Numbers never wait for a movement.
-- Tests of windows use `TestApp` and a temporary folder. They must never read or write the settings of the user.
+- Tests of windows use `TestApp` and a temporary folder. They must never read or write the settings of the user. `TestApp` also decides whether animations are on and counts two clicks at the same position as a double-click, so that the tests do not depend on the system or the speed of the computer.
 - Check a visible change in the running app, in light and dark and in both languages.
 
 ## Versions, workflows and releases

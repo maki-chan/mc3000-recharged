@@ -314,6 +314,23 @@ public sealed class SlotChartTests
         });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Chart_NewReadings_OnlyMoveSmoothlyIfAnimationsAreOn(bool isMotionReduced)
+    {
+        return RunAsync(new TestConnector(), async (session, window) =>
+        {
+            var page = Open(session, 0);
+            var count = page.Slot.Readings.Count;
+
+            await TestApp.WaitUntilAsync(() => page.Slot.Readings.Count > count);
+
+            page.Chart.IsAnimated.Should().Be(!isMotionReduced);
+            FindChart(window).Frame.Should().NotBeNull();
+        }, isMotionReduced);
+    }
+
     [Fact]
     public Task Chart_FahrenheitChosenAtCharger_ShowsItWhileOpen()
     {
@@ -434,7 +451,7 @@ public sealed class SlotChartTests
 
     private static Task RunAsync(Func<AppSession, MainWindow, Task> test) => RunAsync(new TestConnector(), test);
 
-    private static Task RunAsync(TestConnector connector, Func<AppSession, MainWindow, Task> test)
+    private static Task RunAsync(TestConnector connector, Func<AppSession, MainWindow, Task> test, bool isMotionReduced = false)
     {
         return TestApp.RunAsync(async () =>
         {
@@ -458,7 +475,7 @@ public sealed class SlotChartTests
                 await monitoring;
                 window.Close();
             }
-        });
+        }, isMotionReduced);
     }
 
     private static SlotChartViewModel Open(AppSession session, int slot)

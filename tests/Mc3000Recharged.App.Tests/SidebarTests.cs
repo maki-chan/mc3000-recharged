@@ -130,8 +130,10 @@ public sealed class SidebarTests
         });
     }
 
-    [Fact]
-    public Task Panel_Opened_EndsAtTheRightEdgeNextToTheCards()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Panel_Opened_EndsAtTheRightEdgeNextToTheCards(bool isMotionReduced)
     {
         return RunAsync(async (monitor, window) =>
         {
@@ -145,15 +147,17 @@ public sealed class SidebarTests
             await WaitForFramesAsync(window, () => FindOffset(panel) == 0);
 
             wasVisible.Should().BeFalse();
-            offsetAtStart.Should().Be(SystemMotion.IsReduced ? 0 : panel.Width);
+            offsetAtStart.Should().Be(isMotionReduced ? 0 : panel.Width);
             GetBounds(panel, window).Right.Should().Be(window.Bounds.Width);
             FindCards(window).Select(card => card.Bounds).Should().Equal(cardsAtStart);
             FindCards(window).Should().OnlyContain(card => GetBounds(card, window).Right <= GetBounds(panel, window).Left);
-        });
+        }, isMotionReduced);
     }
 
-    [Fact]
-    public Task Panel_Closed_KeepsItsContentButCannotBeUsed()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Panel_Closed_KeepsItsContentWhileMovingButCannotBeUsed(bool isMotionReduced)
     {
         return RunAsync(async (monitor, window) =>
         {
@@ -173,11 +177,13 @@ public sealed class SidebarTests
             await WaitForFramesAsync(window, () => !panel.IsVisible);
 
             hadFocus.Should().BeTrue();
-            isVisible.Should().Be(!SystemMotion.IsReduced);
-            texts.Should().Contain(SystemMotion.IsReduced ? [] : ["Slot 1", "Changes apply to this slot", "Charge current"]);
+            isVisible.Should().Be(!isMotionReduced);
+            texts.Contains("Charge current").Should().Be(!isMotionReduced);
+            texts.Contains("Slot 1").Should().Be(!isMotionReduced);
+            texts.Contains("Changes apply to this slot").Should().Be(!isMotionReduced);
             isUsable.Should().BeFalse();
             hasFocus.Should().BeFalse();
-        });
+        }, isMotionReduced);
     }
 
     [Fact]
@@ -203,7 +209,7 @@ public sealed class SidebarTests
 
     #region Private Methods
 
-    private static Task RunAsync(Func<MonitorViewModel, MainWindow, Task> test)
+    private static Task RunAsync(Func<MonitorViewModel, MainWindow, Task> test, bool isMotionReduced = false)
     {
         return TestApp.RunAsync(async () =>
         {
@@ -227,7 +233,7 @@ public sealed class SidebarTests
                 await monitoring;
                 window.Close();
             }
-        });
+        }, isMotionReduced);
     }
 
     private static async Task OpenAsync(MonitorViewModel monitor, MainWindow window)
