@@ -38,10 +38,20 @@ jobs:
           read -r verified reason < <(gh api "repos/$GITHUB_REPOSITORY/git/tags/$tag_id" --jq '"\(.verification.verified) \(.verification.reason)"')
           [[ "$verified" == true ]] || fail "GitHub cannot verify the signature of the tag: $reason."
 
-          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
-          [[ "$status" == identical || "$status" == behind ]] || fail "The tagged commit is not part of main."
+          version="${GITHUB_REF_NAME#v}"
 
-          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          is_part_of() {
+            local status
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/${1//\//%2F}...$GITHUB_SHA" --jq .status) || return 1
+            [[ "$status" == identical || "$status" == behind ]]
+          }
+
+          # Fixes for an older version are on a branch such as release/0.1.
+          numbers="${version%%-*}"
+          release_branch="release/${numbers%.*}"
+          is_part_of main || is_part_of "$release_branch" || fail "The tagged commit is neither part of main nor of $release_branch."
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   package:
     name: Package

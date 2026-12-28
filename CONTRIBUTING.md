@@ -4,7 +4,7 @@ Thanks for your interest in improving MC3000 Recharged, an unofficial, open-sour
 
 ## Reporting bugs
 
-Search the existing issues first. If your problem is new, open an issue with steps to reproduce it, what you expected and what happened instead. Please include:
+Report vulnerabilities privately, see [SECURITY.md](SECURITY.md). For everything else, search the existing issues first. If your problem is new, open an issue with steps to reproduce it, what you expected and what happened instead. Please include:
 
 - the app version or commit
 - your operating system and its version
@@ -17,12 +17,16 @@ Open an issue and discuss the idea before you write code. This avoids work on ch
 
 ## Pull requests
 
-- Keep each pull request to a single topic.
-- Write clear commit messages that say what changed and why.
-- Add or update tests where possible, and make sure `dotnet test` passes.
-- Describe how you tested the change.
+`main` is the branch for development. It only changes through pull requests, also for the maintainer:
 
-GitHub builds and tests every push and pull request on Windows and Linux. macOS is only tested for releases, because it is expensive while the repository is private.
+1. Create a short-lived branch from `main`, in your fork if you cannot push to this repository. Name it after its topic, for example `feature/recordings` or `fix/lost-connection`.
+2. Keep the branch to a single topic, and each commit too. Write clear commit messages that say what changed and why.
+3. Add or update tests where possible, and run the checks below.
+4. Open a pull request to `main` and describe how you tested the change.
+
+GitHub builds and tests every pull request on Windows, Linux and macOS, and `main` again after the merge. All checks must succeed.
+
+Pull requests are merged with a merge commit, never squashed or rebased. This keeps your commits and their signatures as they are, so tidy them up before the merge. If `main` has changed in the meantime and there are conflicts, rebase your branch. Delete the branch after the merge.
 
 ## Checks before a pull request
 
@@ -70,7 +74,9 @@ The rules for code and tests are in [docs/coding-style.md](docs/coding-style.md)
 
 ## Signed commits
 
-All commits must be signed and show as "Verified" on GitHub. GPG, SSH and S/MIME signatures are all fine. See GitHub's guide on [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+All commits must be signed and show as "Verified" on GitHub, also those in pull requests. Otherwise, the pull request cannot be merged. GPG, SSH and S/MIME signatures are all fine. See GitHub's guide on [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+
+If you forgot it, `git rebase --force-rebase --gpg-sign origin/main` signs all commits of your branch. Push it with `git push --force-with-lease` afterwards.
 
 ## Dependencies
 
@@ -99,7 +105,14 @@ Only the maintainer creates releases:
 
 5. Add `SHA256SUMS.asc` to the draft, write the notes and publish the release.
 
-To check a download, run `gpg --verify SHA256SUMS.asc SHA256SUMS` and compare the checksum of the package with the one in `SHA256SUMS`.
+Usually, only the latest version gets fixes. If an older one needs a fix after all, for example 0.1 while `main` is already at 0.2:
+
+1. Fix the problem on `main` first, with a pull request as usual.
+2. Create the branch `release/0.1` from the last tag of this version, unless it exists already.
+3. Copy the fix with `git cherry-pick -x --gpg-sign <commit>` to a branch of its own, and open a pull request to `release/0.1`.
+4. Create the tag, for example `v0.1.1`, on `release/0.1`. Do not mark this release as the latest one.
+
+How users check a download is described in the [README](README.md#check-a-download). If the signing key changes, update the fingerprint there.
 
 ## Use of AI
 
