@@ -4,16 +4,19 @@ namespace Mc3000Recharged.App.Charts;
 
 /// <summary>
 /// The charger rounds its values, for example to 1 mV. So a slowly changing value would look like stairs when the user zooms in. This
-/// draws the smoothest curve that is still close to all values: the longer a part is almost straight, the stiffer the curve is there. It
-/// never leaves the typical value of a few readings by more than two steps of the charger or two pixels, and larger changes stay as sharp
-/// as they are.
+/// draws the smoothest curve that is still close to all values: the longer a part is almost straight, the stiffer the curve is there. How
+/// far it may leave the values depends on how unsteady they are. A jump stays as sharp as it is, and the curve has no dents that are not
+/// in the values.
 /// </summary>
 internal sealed class CurveSmoother
 {
     #region Constants
 
-    /// <summary>How far the shape of the curve depends on its surroundings, in pixels.</summary>
-    internal const double Reach = 400;
+    /// <summary>How far the shape of the curve visibly depends on its surroundings, in pixels.</summary>
+    internal const double Reach = 900;
+
+    /// <summary>From this height on, in steps, the values are so unsteady that single ones do not count any more.</summary>
+    internal const double UnsteadyHeight = 0.3;
 
     /// <summary>A constant value gets a point at least every few pixels, so that the curve can bend there.</summary>
     private const double PointDistance = 4;
@@ -45,6 +48,30 @@ internal sealed class CurveSmoother
     /// </summary>
     private const double MaximumNoise = 2.02;
 
+    /// <summary>The same for steady values, which are only rounded. A straight line is up to one step away from the values.</summary>
+    private const double MinimumNoise = 1.25;
+
+    /// <summary>How far the curve may leave steady values, in steps. A little more than half of one, because they are rounded.</summary>
+    private const double MinimumTolerance = 0.6;
+
+    /// <summary>How much further the curve may leave unsteady values, compared to their unsteadiness.</summary>
+    private const double TolerancePerNoise = 8;
+
+    /// <summary>From this difference between a line and the values on, compared to the noise, the values may not belong to the line any more.</summary>
+    private const double FadeStart = 0.8;
+
+    /// <summary>
+    /// How much larger the difference has to get until the values certainly do not belong to the line. With a sharp limit, the curve would
+    /// jump when the user zooms a little.
+    /// </summary>
+    private const double FadeWidth = 0.3;
+
+    /// <summary>From this difference between a point and its neighbors on, compared to the noise, the curve has a sharp corner.</summary>
+    private const double CornerHeight = 2;
+
+    /// <summary>A smaller change of a difference cannot be calculated exactly, compared to the noise.</summary>
+    private const double MinimumChange = 0.001;
+
     /// <summary>
     /// A single value may be this many steps away from the ones around it, because the last digit is not steady. That must not cause a
     /// corner or a jump in the curve.
@@ -54,11 +81,20 @@ internal sealed class CurveSmoother
     /// <summary>The number of values before and after a point that decide about its typical value.</summary>
     private const int TypicalNeighbors = 2;
 
-    /// <summary>From this distance to a value on, in steps, the curve is pulled towards it.</summary>
+    /// <summary>From this distance to a value on, in steps, the curve is always pulled towards it.</summary>
     private const double FreeSteps = 1.25;
 
-    private const int MaximumPulls = 2;
-    private const int PullExponent = 8;
+    /// <summary>The same compared to the largest possible distance.</summary>
+    private const double FreeTolerance = 0.8;
+
+    /// <summary>The curve goes exactly through the last value before a jump and the first one after it, so they count much more.</summary>
+    private const double EdgeWeight = 1e6;
+
+    /// <summary>How much steeper the curve may be than the lines next to a point. With more, it could swing beyond the next point.</summary>
+    private const double MaximumSlopeFactor = 3;
+
+    private const int MaximumPulls = 5;
+    private const int PullExponent = 4;
 
     #endregion
 
@@ -68,9 +104,6 @@ internal sealed class CurveSmoother
 
     /// <summary>The height of the smallest possible change in pixels.</summary>
     private readonly double _step;
-
-    /// <summary>The largest difference between typical values in pixels that is not a real change.</summary>
-    private readonly double _noise;
 
     /// <summary>The largest difference of a single value in pixels that is not a real change.</summary>
     private readonly double _outlier;
@@ -87,6 +120,15 @@ internal sealed class CurveSmoother
     /// <summary>The typical value at each point, without outliers. It is only used to find out where the curve has to bend.</summary>
     private double[] _typical = [];
 
+    /// <summary>The largest difference between typical values at each point in pixels that is not a real change.</summary>
+    private double[] _noise = [];
+
+    /// <summary>The height at each point that the curve has to stay close to.</summary>
+    private double[] _centers = [];
+
+    /// <summary>How far the curve may be away from that height, in pixels.</summary>
+    private double[] _tolerances = [];
+
     #endregion
 
     #region Constructors
@@ -98,7 +140,6 @@ internal sealed class CurveSmoother
     {
         _line = line;
         _step = Math.Max(area.GetY(0) - area.GetY(resolution), MinimumStep);
-        _noise = _step * MaximumNoise;
         _outlier = _step * MaximumOutlier;
         _offset = area.Left - area.GetWidth(area.Start);
         _left = area.GetWidth(area.Start) - Reach;
@@ -172,10 +213,25 @@ internal sealed class CurveSmoother
 
         var last = Math.Max(first, Math.Min(x, _right));
 
-        // Always at the same positions of the curve, no matter which part of it is visible.
-        for (var position = (Math.Floor(first / PointDistance) + 1) * PointDistance; position < last; position += PointDistance)
+        // The distances from both ends only depend on the length, and new points first appear in the middle. If they were at fixed
+        // positions of the picture, the curve would tremble next to a corner while the user zooms.
+        var middle = (first + last) / 2;
+
+        for (var position = first + PointDistance; position < middle; position += PointDistance)
         {
-            if (position - first >= MinimumDistance && last - position >= MinimumDistance)
+            _points.Add((position, y));
+        }
+
+        if (middle - _points[^1].X >= MinimumDistance)
+        {
+            _points.Add((middle, y));
+        }
+
+        for (var number = (int)Math.Ceiling((last - middle) / PointDistance) - 1; number > 0; number--)
+        {
+            var position = last - (number * PointDistance);
+
+            if (position - _points[^1].X >= MinimumDistance)
             {
                 _points.Add((position, y));
             }
@@ -186,9 +242,11 @@ internal sealed class CurveSmoother
 
     private void Draw()
     {
+        var noise = new CurveNoise(_points, _step, _outlier);
         _typical = FindTypicalValues();
-        var stiffness = FindStiffness();
-        var heights = Smooth(stiffness);
+        FindTolerances(noise);
+        var stiffness = FindStiffness(noise);
+        var heights = Smooth(stiffness, noise);
 
         for (var index = 0; index < heights.Length; index++)
         {
@@ -201,6 +259,24 @@ internal sealed class CurveSmoother
         }
 
         _points.Clear();
+    }
+
+    /// <summary>Decides how much the curve may differ from the values.</summary>
+    private void FindTolerances(CurveNoise noise)
+    {
+        _noise = new double[_points.Count];
+        _centers = new double[_points.Count];
+        _tolerances = new double[_points.Count];
+
+        for (var index = 0; index < _noise.Length; index++)
+        {
+            var height = noise.GetHeight(index);
+            _noise[index] = _step * Math.Min(MaximumNoise, MinimumNoise + (TolerancePerNoise * height));
+
+            // The typical value would cut off the end of a rise before a jump.
+            _centers[index] = noise.IsEdge(index) ? _points[index].Y : double.Lerp(_points[index].Y, _typical[index], Math.Min(1, height / UnsteadyHeight));
+            _tolerances[index] = noise.IsEdge(index) ? 0 : _step * Math.Min(MaximumNoise, MinimumTolerance + (TolerancePerNoise * height));
+        }
     }
 
     /// <summary>Draws a long line between two points as a curve that has the same slopes there as its neighbors.</summary>
@@ -239,7 +315,17 @@ internal sealed class CurveSmoother
         var before = _points[index].X - _points[index - 1].X;
         var after = _points[index + 1].X - _points[index].X;
 
-        return ((GetSlope(index - 1) * after) + (GetSlope(index) * before)) / (before + after);
+        var (first, last) = (GetSlope(index - 1), GetSlope(index));
+
+        // The curve turns exactly at the point, not next to it.
+        if (first * last <= 0)
+        {
+            return 0;
+        }
+
+        var highest = MaximumSlopeFactor * Math.Min(Math.Abs(first), Math.Abs(last));
+
+        return Math.Clamp(((first * after) + (last * before)) / (before + after), -highest, highest);
 
         double GetSlope(int start) => (heights[start + 1] - heights[start]) / (_points[start + 1].X - _points[start].X);
     }
@@ -273,40 +359,63 @@ internal sealed class CurveSmoother
     }
 
     /// <summary>Returns how stiff the curve is at each point. At 0, it may have a corner.</summary>
-    private double[] FindStiffness()
+    private double[] FindStiffness(CurveNoise noise)
     {
         var result = new double[_points.Count];
         var reaches = FindReaches();
 
         for (var index = 1; index < _points.Count - 1; index++)
         {
+            if (noise.IsEdge(index))
+            {
+                continue;
+            }
+
             var before = _points[index - 1].X;
             var width = _points[index + 1].X - before;
             var line = double.Lerp(_typical[index - 1], _typical[index + 1], (_points[index].X - before) / width);
-
-            if (Math.Abs(_typical[index] - line) <= _noise)
-            {
-                var stiffness = Math.Max(width / 2 * StiffnessPerDistance, reaches[index] * StiffnessPerReach);
-                result[index] = Math.Min(MaximumStiffness, stiffness);
-            }
+            var stiffness = Math.Max(width / 2 * StiffnessPerDistance, reaches[index] * StiffnessPerReach);
+            result[index] = Math.Clamp(CornerHeight - (Math.Abs(_typical[index] - line) / _noise[index]), 0, 1) * Math.Min(MaximumStiffness, stiffness);
         }
 
         return result;
+    }
+
+    /// <summary>Returns 1 if a difference is only noise, and 0 if it is certainly a real change. In between, it fades.</summary>
+    private static double GetSteadiness(double height, double noise) => Math.Clamp(1 - (((height / noise) - FadeStart) / FadeWidth), 0, 1);
+
+    /// <summary>Returns the average steadiness while a difference changes evenly from one height to another.</summary>
+    private static double GetAverageSteadiness(double first, double last, double noise)
+    {
+        return Math.Abs(last - first) < noise * MinimumChange ? GetSteadiness(last, noise) : (GetArea(last) - GetArea(first)) / (last - first);
+
+        // The area below the steadiness from 0 to a height.
+        double GetArea(double height)
+        {
+            var fade = noise * FadeWidth;
+            var start = noise * FadeStart;
+            var excess = Math.Clamp(height - start, 0, fade);
+
+            return Math.Min(height, start) + excess - (excess * excess / (2 * fade));
+        }
     }
 
     /// <summary>Finds out for each point how far the values around it are on a straight line, apart from their noise.</summary>
     private double[] FindReaches()
     {
         var result = new double[_points.Count];
+        var steadiness = new double[_points.Count];
         var bends = new double[_points.Count];
-        var isEnded = new bool[_points.Count];
+        Array.Fill(steadiness, 1);
         var highest = Math.Min(MaximumStiffness / StiffnessPerReach, (_points[^1].X - _points[0].X) / 2);
         var before = 0d;
 
-        for (var reach = PointDistance; reach <= highest; reach *= ReachFactor)
+        // The last distance is exactly the highest one. Otherwise, the stiffness would jump whenever the part gets long enough for one more.
+        for (var reach = PointDistance; before < highest; reach *= ReachFactor)
         {
-            CompareNeighbors(reach, before, result, bends, isEnded);
-            before = reach;
+            var distance = Math.Min(reach, highest);
+            CompareNeighbors(distance, distance - before, result, bends, steadiness);
+            before = distance;
         }
 
         return result;
@@ -314,35 +423,27 @@ internal sealed class CurveSmoother
 
     /// <summary>Compares each point with the middle between the values on both sides of it.</summary>
     /// <param name="reach">The distance to these values.</param>
-    /// <param name="previousReach">The distance that was compared before.</param>
-    /// <param name="reaches">Gets the largest distance at which each point is on the line.</param>
-    /// <param name="bends">The difference between each point and the line at the previous distance.</param>
-    /// <param name="isEnded">True for the points that are already finished.</param>
-    private void CompareNeighbors(double reach, double previousReach, double[] reaches, double[] bends, bool[] isEnded)
+    /// <param name="width">How much further away they are than the ones that were compared before.</param>
+    /// <param name="reaches">Gets the distance up to which each point is on the line.</param>
+    /// <param name="bends">The difference between each point and the line at the distance before.</param>
+    /// <param name="steadiness">How certain it is that all differences so far are only noise. 0 for the points that are already finished.</param>
+    private void CompareNeighbors(double reach, double width, double[] reaches, double[] bends, double[] steadiness)
     {
         var (first, center, last) = (0, 0, 0);
 
         for (var index = 0; index < _points.Count; index++)
         {
-            if (isEnded[index])
+            if (steadiness[index] <= 0)
             {
                 continue;
             }
 
             // Close to the ends there are no values on one side, so the closest possible place counts.
-            var x = Math.Clamp(_points[index].X, _points[0].X + reach, _points[^1].X - reach);
+            var x = Math.Min(Math.Max(_points[index].X, _points[0].X + reach), _points[^1].X - reach);
             var bend = Math.Abs(FindValue(x, ref center) - ((FindValue(x - reach, ref first) + FindValue(x + reach, ref last)) / 2));
-
-            if (bend <= _noise)
-            {
-                (reaches[index], bends[index]) = (reach, bend);
-            }
-            else
-            {
-                // Between both distances, so that the stiffness does not jump.
-                reaches[index] = double.Lerp(previousReach, reach, (_noise - bends[index]) / (bend - bends[index]));
-                isEnded[index] = true;
-            }
+            reaches[index] += width * Math.Min(steadiness[index], GetAverageSteadiness(bends[index], bend, _noise[index]));
+            steadiness[index] = Math.Min(steadiness[index], GetSteadiness(bend, _noise[index]));
+            bends[index] = bend;
         }
     }
 
@@ -362,13 +463,14 @@ internal sealed class CurveSmoother
     }
 
     /// <summary>Returns the heights of the smooth curve.</summary>
-    private double[] Smooth(double[] stiffness)
+    private double[] Smooth(double[] stiffness, CurveNoise noise)
     {
         var weights = new double[_points.Count];
 
         for (var index = 0; index < weights.Length; index++)
         {
             weights[index] = (_points[Math.Min(index + 1, weights.Length - 1)].X - _points[Math.Max(index - 1, 0)].X) / 2;
+            weights[index] *= noise.IsEdge(index) ? EdgeWeight : 1;
         }
 
         if (weights.Length < 3)
@@ -385,8 +487,10 @@ internal sealed class CurveSmoother
 
         for (var index = 0; index < heights.Length; index++)
         {
-            heights[index] = Math.Clamp(heights[index], _typical[index] - _noise, _typical[index] + _noise);
+            heights[index] = Math.Clamp(heights[index], _centers[index] - _tolerances[index], _centers[index] + _tolerances[index]);
         }
+
+        new DentRemover(_points, _step, noise).Remove(heights, weights);
 
         return heights;
     }
@@ -398,11 +502,13 @@ internal sealed class CurveSmoother
 
         for (var index = 0; index < weights.Length; index++)
         {
-            var distance = Math.Abs(heights[index] - _typical[index]) / (_step * FreeSteps);
+            var free = Math.Min(_tolerances[index] * FreeTolerance, _step * FreeSteps);
+            var distance = Math.Abs(heights[index] - _centers[index]);
 
-            if (distance > 1)
+            // An edge is already as close as possible.
+            if (free > 0 && distance > free)
             {
-                weights[index] *= Math.Pow(distance, PullExponent);
+                weights[index] *= Math.Pow(distance / free, PullExponent);
                 hasChanged = true;
             }
         }

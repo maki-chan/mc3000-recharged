@@ -20,6 +20,8 @@ internal sealed class LineSample : Control
 
     public static readonly StyledProperty<Quantity> QuantityProperty = AvaloniaProperty.Register<LineSample, Quantity>(nameof(Quantity));
 
+    public static readonly StyledProperty<IBrush?> StrokeProperty = AvaloniaProperty.Register<LineSample, IBrush?>(nameof(Stroke));
+
     #endregion
 
     #region Properties
@@ -30,11 +32,18 @@ internal sealed class LineSample : Control
         set => SetValue(QuantityProperty, value);
     }
 
+    /// <summary>The color of the line. Null for the one of the quantity.</summary>
+    public IBrush? Stroke
+    {
+        get => GetValue(StrokeProperty);
+        set => SetValue(StrokeProperty, value);
+    }
+
     #endregion
 
     #region Constructors
 
-    static LineSample() => AffectsRender<LineSample>(QuantityProperty);
+    static LineSample() => AffectsRender<LineSample>(QuantityProperty, StrokeProperty);
 
     public LineSample() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
 
@@ -44,11 +53,9 @@ internal sealed class LineSample : Control
 
     public override void Render(DrawingContext context)
     {
-        if (this.TryFindResource(Quantity.BrushKey, ActualThemeVariant, out var resource) && resource is IBrush brush)
-        {
-            var middle = Bounds.Height / 2;
-            context.DrawLine(CreatePen(Quantity, brush, LineWidth), new Point(0, middle), new Point(Bounds.Width, middle));
-        }
+        var brush = Stroke ?? (this.TryFindResource(Quantity.BrushKey, ActualThemeVariant, out var resource) ? resource as IBrush : null);
+        var middle = Bounds.Height / 2;
+        context.DrawLine(CreatePen(Quantity, brush, LineWidth), new Point(0, middle), new Point(Bounds.Width, middle));
     }
 
     #endregion

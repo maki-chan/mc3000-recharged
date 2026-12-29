@@ -5,7 +5,7 @@ using SkiaSharp;
 
 namespace Mc3000Recharged.App.Charts;
 
-/// <summary>A vertical axis in the color of its curve, with the unit and a sample of the line above it.</summary>
+/// <summary>A vertical axis, with the unit and a sample of the line above it.</summary>
 internal sealed class ChartValueAxis(Quantity quantity, Edge edge) : YAxisBase
 {
     #region Constants
@@ -31,6 +31,9 @@ internal sealed class ChartValueAxis(Quantity quantity, Edge edge) : YAxisBase
     internal string Unit { get; set; } = string.Empty;
 
     internal SKColor LineColor { get; set; }
+
+    /// <summary>For the sample of the line. If each slot has its own color, the sample only shows the kind of the line.</summary>
+    internal SKColor SampleColor { get; set; }
 
     internal SKColor TextColor { get; set; }
 
@@ -81,7 +84,7 @@ internal sealed class ChartValueAxis(Quantity quantity, Edge edge) : YAxisBase
         canvas.DrawText(Unit, center, bottom - UnitHeight, SKTextAlign.Center, font, paint);
 
         using var dashes = quantity.CreateDashEffect();
-        paint.Color = LineColor;
+        paint.Color = SampleColor;
         paint.IsStroke = true;
         paint.StrokeWidth = SampleWidth;
         paint.StrokeCap = SKStrokeCap.Butt;

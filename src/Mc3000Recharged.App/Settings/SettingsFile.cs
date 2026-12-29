@@ -5,4 +5,10 @@ namespace Mc3000Recharged.App.Settings;
 /// setting instead of making the whole file unreadable.
 /// </summary>
 internal sealed record SettingsFile(
-    string? Language, string? Theme, string? PollingRate, string? TimeRange, string? Quantities, string? ChartMemory);
+    string? Language,
+    string? Theme,
+    string? PollingRate,
+    string? TimeRange,
+    string? Quantities,
+    string? OverviewQuantities,
+    string? ChartMemory);

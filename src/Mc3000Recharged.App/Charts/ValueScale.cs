@@ -27,7 +27,7 @@ internal sealed class ValueScale(Quantity quantity)
 
     private static readonly double[] RoundFactors = [1, 2, 5, 10];
 
-    /// <summary>More of them for axes that begin at 0, so that the curves use most of the height.</summary>
+    /// <summary>More of them for axes with a wide range, so that the curves use most of the height.</summary>
     private static readonly double[] FineFactors = [1, 2, 3, 4, 5, 6, 8, 10];
 
     /// <summary>The range at the beginning of a drag. Null if the axis is not dragged.</summary>
@@ -70,7 +70,10 @@ internal sealed class ValueScale(Quantity quantity)
     {
         // A little more than a round step, so that it is rounded up to the next one.
         const double nextStep = 1.01;
-        var factors = RoundFactors;
+
+        // Only different types of batteries are so far apart.
+        const double wideVoltage = 2;
+        var factors = highest - lowest > wideVoltage ? FineFactors : RoundFactors;
 
         if (quantity != Quantity.Voltage)
         {

@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
-using Avalonia.VisualTree;
 
 namespace Mc3000Recharged.App.Controls;
 
@@ -10,15 +9,13 @@ namespace Mc3000Recharged.App.Controls;
 /// Slides its content in from the right edge and out again, unless animations are switched off in the system. Only the panel itself
 /// moves, so nothing has to be arranged again for each frame. It needs a fixed width.
 /// </summary>
-internal sealed class SlidePanel : Decorator
+internal sealed class SlidePanel : MovingDecorator
 {
     #region Fields
 
     public static readonly StyledProperty<bool> IsOpenProperty = AvaloniaProperty.Register<SlidePanel, bool>(nameof(IsOpen));
 
-    private readonly SlideAnimation _animation = new();
     private readonly TranslateTransform _offset = new();
-    private bool _isFrameRequested;
 
     #endregion
 
@@ -62,12 +59,10 @@ internal sealed class SlidePanel : Decorator
             TopLevel.GetTopLevel(this)?.FocusManager.Focus(null);
         }
 
-        // Without a visible window, there are no frames that could end the movement.
-        var hasFrames = this.GetVisualParent()?.IsEffectivelyVisible == true && TopLevel.GetTopLevel(this) is not null;
-        _animation.Move(IsOpen, hasFrames && !SystemMotion.IsReduced);
-        ShowPosition();
-        RequestFrame();
+        Move(IsOpen);
     }
+
+    protected override void OnMoved() => ShowPosition();
 
     #endregion
 
@@ -75,27 +70,8 @@ internal sealed class SlidePanel : Decorator
 
     private void ShowPosition()
     {
-        IsVisible = IsOpen || _animation.IsRunning;
-        _offset.X = _animation.IsRunning ? (1 - _animation.Position) * Width : 0;
-    }
-
-    private void RequestFrame()
-    {
-        if (_isFrameRequested || !_animation.IsRunning || TopLevel.GetTopLevel(this) is not { } topLevel)
-        {
-            return;
-        }
-
-        _isFrameRequested = true;
-        topLevel.RequestAnimationFrame(OnFrame);
-    }
-
-    private void OnFrame(TimeSpan time)
-    {
-        _isFrameRequested = false;
-        _animation.Advance(time);
-        ShowPosition();
-        RequestFrame();
+        IsVisible = IsOpen || Animation.IsRunning;
+        _offset.X = Animation.IsRunning ? (1 - Animation.Position) * Width : 0;
     }
 
     #endregion

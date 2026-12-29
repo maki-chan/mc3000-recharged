@@ -60,11 +60,20 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     /// <summary>True while the last selection is restored.</summary>
     private bool _keepsChanges;
 
+    /// <summary>True if the sidebar had any content when it was hidden, and if the user has not removed the selection since then.</summary>
+    private bool _wasOpenBeforeHiding;
+
     /// <summary>The slots of the last write that did not work, and the most important reason.</summary>
     private (IReadOnlyList<int> Slots, ChargerException Reason)? _failure;
 
     /// <summary>The slots that reported other settings after the last write than those that were written.</summary>
     private IReadOnlyList<(int Slot, SlotSettings Wanted, SlotSettings Stored)> _deviations = [];
+
+    #endregion
+
+    #region Events
+
+    internal event EventHandler? HiddenChanged;
 
     #endregion
 
@@ -184,9 +193,40 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     /// </summary>
     private bool IsWriteConfirmed => _isWritten && _draft.ChangeCount == 0 && !HasInvalidValues && RunningSlots.Count == 0;
 
-    private IReadOnlyList<int> Selection => FindSlots(slot => _slots[slot].IsSelected);
+    /// <summary>
+    /// True if the sidebar is closed although slots are selected. It behaves as if there was no selection then: settings that the user
+    /// cannot see must not count as known before a start. Changes that were not written yet are kept.
+    /// </summary>
+    internal bool IsHidden
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
 
-    private IReadOnlyList<int> RunningSlots => FindSlots(slot => _slots[slot] is { IsSelected: true, IsRunning: true });
+            if (value)
+            {
+                _wasOpenBeforeHiding = IsOpen;
+            }
+
+            field = value;
+            _keepsChanges = _wasOpenBeforeHiding;
+            OnSelectionChanged();
+            _keepsChanges = false;
+            HiddenChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>True if closing the sidebar only hides it, instead of removing the selection.</summary>
+    internal bool KeepsSelection { get; set; }
+
+    /// <summary>The slots whose settings are visible.</summary>
+    private IReadOnlyList<int> Selection => IsHidden ? [] : FindSlots(slot => _slots[slot].IsSelected);
+
+    private IReadOnlyList<int> RunningSlots => [.. Selection.Where(slot => _slots[slot].IsRunning)];
 
     /// <summary>The library does not write to slots with these battery types, not even to change the type.</summary>
     private IReadOnlyList<int> UnsupportedSlots =>
@@ -349,6 +389,13 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     private void Close()
     {
+        if (KeepsSelection)
+        {
+            IsHidden = true;
+
+            return;
+        }
+
         foreach (var slot in _slots)
         {
             slot.IsSelected = false;
@@ -357,6 +404,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     private void OnSelectionChanged()
     {
+        _wasOpenBeforeHiding = _wasOpenBeforeHiding && _slots.Any(slot => slot.IsSelected);
         ForgetResult();
 
         // Not already when it closes, because the user may only be in the middle of a double-click.
@@ -396,7 +444,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         _programs[slot] = program;
 
         // After loading and writing, the settings are current anyway. After a start, the charger hardly answers.
-        if (!_slots[slot].IsSelected || !IsReady)
+        if (!Selection.Contains(slot) || !IsReady)
         {
             return;
         }

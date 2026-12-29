@@ -1,3 +1,4 @@
+using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.App.Localization;
@@ -37,7 +38,7 @@ public sealed class SlotViewModelTests
     public void Update_Reading_FormatsValuesForLanguage(
         string language, string status, string voltage, string current, string capacity, string temperature)
     {
-        var slot = new SlotViewModel(0, new Localizer(Enum.Parse<AppLanguage>(language)), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(Enum.Parse<AppLanguage>(language)), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
 
         slot.Update(CreateReading(Data));
 
@@ -55,7 +56,7 @@ public sealed class SlotViewModelTests
     [Fact]
     public void Update_Fahrenheit_ShowsUnitOfCharger()
     {
-        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
         var before = slot.Temperature;
 
         slot.Update(CreateReading(Data with { TemperatureUnit = TemperatureUnit.Fahrenheit }));
@@ -67,7 +68,7 @@ public sealed class SlotViewModelTests
     [Fact]
     public void Update_Frost_ShowsTemperatureBelowZero()
     {
-        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
 
         slot.Update(CreateReading(Data with { BatteryTemperatureC = -4.6m, ChargerTemperatureC = -10 }));
 
@@ -78,7 +79,7 @@ public sealed class SlotViewModelTests
     [Fact]
     public void Update_NoResistance_ShowsDash()
     {
-        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
 
         slot.Update(CreateReading(Data with { InternalResistanceMilliohm = null }));
 
@@ -89,7 +90,7 @@ public sealed class SlotViewModelTests
     [Fact]
     public void Update_MissingAnswer_KeepsValuesAndReportsError()
     {
-        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
         slot.Update(CreateReading(Data));
 
         slot.Update(new SlotReading(DateTimeOffset.UnixEpoch, 0, null, new ChargerTimeoutException("No answer.")));
@@ -101,7 +102,7 @@ public sealed class SlotViewModelTests
     [Fact]
     public void Update_StandbyWithOldVoltage_MutesVoltageAndPausesCurve()
     {
-        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
         var stopped = Data with { BatteryType = BatteryType.NiMh, Status = SlotStatus.Standby, VoltageMv = 1441, IsLedOn = true };
 
         slot.Update(CreateReading(stopped));
@@ -117,7 +118,7 @@ public sealed class SlotViewModelTests
     [Fact]
     public void Update_VoltageChangesInStandby_ShowsItNormallyAndContinuesCurve()
     {
-        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
         var stopped = Data with { BatteryType = BatteryType.NiMh, Status = SlotStatus.Standby, VoltageMv = 1441, IsLedOn = true };
 
         slot.Update(CreateReading(stopped));
@@ -134,7 +135,7 @@ public sealed class SlotViewModelTests
     [InlineData(nameof(AppLanguage.German), "Kein Akku", "Bereit")]
     public void Update_BatteryTakenOutAndInserted_ShowsNoVoltage(string language, string empty, string inserted)
     {
-        var slot = new SlotViewModel(0, new Localizer(Enum.Parse<AppLanguage>(language)), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(Enum.Parse<AppLanguage>(language)), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
         var stopped = Data with { BatteryType = BatteryType.NiMh, Status = SlotStatus.Standby, VoltageMv = 1441 };
 
         slot.Update(CreateReading(stopped));
@@ -150,7 +151,7 @@ public sealed class SlotViewModelTests
     [Fact]
     public void Status_BeforeFirstReading_IsWaiting()
     {
-        var slot = new SlotViewModel(3, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(3, new Localizer(AppLanguage.English), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
 
         slot.Status.Should().Be("Waiting");
         slot.Voltage.Should().Be("–");
@@ -160,7 +161,7 @@ public sealed class SlotViewModelTests
     [Fact]
     public void Status_UndocumentedCode_ShowsNumber()
     {
-        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
 
         slot.Update(CreateReading(Data with { Status = (SlotStatus)77 }));
 
@@ -173,7 +174,7 @@ public sealed class SlotViewModelTests
     [InlineData(nameof(AppLanguage.German), "Spannung prüfen")]
     public void Status_Code133_ShowsTheSameAsTheRealCharger(string language, string text)
     {
-        var slot = new SlotViewModel(0, new Localizer(Enum.Parse<AppLanguage>(language)), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(Enum.Parse<AppLanguage>(language)), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
 
         slot.Update(CreateReading(Data with { Status = (SlotStatus)133 }));
 

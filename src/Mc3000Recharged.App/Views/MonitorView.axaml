@@ -18,6 +18,15 @@
     <Style Selector="UniformGrid#Cards">
       <Setter Property="Columns" Value="4" />
     </Style>
+    <Style Selector="UniformGrid#Cards.compact v|SlotCard">
+      <Setter Property="IsCompact" Value="True" />
+    </Style>
+    <!-- Otherwise, the line with the values would be too small to read. -->
+    <ContainerQuery Name="Overview" Query="max-width:1060">
+      <Style Selector="UniformGrid#Cards.compact">
+        <Setter Property="Columns" Value="2" />
+      </Style>
+    </ContainerQuery>
     <ContainerQuery Name="Overview" Query="max-width:880">
       <Style Selector="UniformGrid#Cards">
         <Setter Property="Columns" Value="2" />
@@ -30,41 +39,86 @@
       <!-- Makes room for the sidebar at once, so that the cards do not move while it slides over the free area. -->
       <Panel Name="MainArea" Classes.narrow="{Binding SlotSettings.IsOpen}">
         <v:SlotChartView DataContext="{Binding SlotChart}" IsVisible="{Binding IsOpen}" />
-        <ScrollViewer Container.Name="Overview" Container.Sizing="Width" IsVisible="{Binding !SlotChart.IsOpen}">
-          <StackPanel Margin="20,12,20,16" Spacing="10">
-            <DockPanel>
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
-                <TextBlock VerticalAlignment="Center" Classes="muted" Text="{DynamicResource Text.TimeRange}" />
-                <ComboBox MinWidth="130"
-                          AutomationProperties.Name="{DynamicResource Text.TimeRange}"
-                          ItemsSource="{Binding TimeRanges}"
-                          SelectedItem="{Binding SelectedTimeRange}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:Choice">
-                      <TextBlock Text="{Binding Text}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="12">
-                <TextBlock VerticalAlignment="Center" Classes="strong" Text="{Binding SelectionText}" />
-                <Button Classes="link"
-                        Command="{Binding SelectAllCommand}"
-                        Content="{DynamicResource Text.SelectAll}"
-                        IsVisible="{Binding CanSelectMore}" />
-                <Button Classes="link"
-                        Command="{Binding ClearSelectionCommand}"
-                        Content="{DynamicResource Text.ClearSelection}"
-                        IsVisible="{Binding HasSelection}" />
-              </StackPanel>
-            </DockPanel>
-            <UniformGrid Name="Cards" Classes.outdated="{Binding !IsConnected}" ColumnSpacing="12" RowSpacing="12">
-              <v:SlotCard Accent="{DynamicResource Slot1Brush}" DataContext="{Binding Slots[0]}" />
-              <v:SlotCard Accent="{DynamicResource Slot2Brush}" DataContext="{Binding Slots[1]}" />
-              <v:SlotCard Accent="{DynamicResource Slot3Brush}" DataContext="{Binding Slots[2]}" />
-              <v:SlotCard Accent="{DynamicResource Slot4Brush}" DataContext="{Binding Slots[3]}" />
-            </UniformGrid>
-          </StackPanel>
+        <ScrollViewer Name="Overview" Container.Name="Overview" Container.Sizing="Width" IsVisible="{Binding !SlotChart.IsOpen}">
+          <!-- The chart fills the window. If there is not enough room for it, the page can be scrolled. -->
+          <Panel MinHeight="{Binding #Overview.Viewport.Height}">
+            <Grid Margin="20,12,20,16" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+              <!-- Always as high as the button, so that the cards do not move when it appears. -->
+              <DockPanel Height="34">
+                <Button Name="EditSettingsButton"
+                        DockPanel.Dock="Right"
+                        Height="34"
+                        Classes="outlined"
+                        Command="{Binding OverviewChart.EditSettingsCommand}"
+                        IsVisible="{Binding OverviewChart.CanEditSettings}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <c:Icon VerticalAlignment="Center" Data="{StaticResource PencilIcon}" Size="15" />
+                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource Text.EditSettings}" />
+                  </StackPanel>
+                </Button>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <TextBlock VerticalAlignment="Center" Classes="strong" Text="{Binding SelectionText}" />
+                  <Button Classes="link"
+                          Command="{Binding SelectAllCommand}"
+                          Content="{DynamicResource Text.SelectAll}"
+                          IsVisible="{Binding CanSelectMore}" />
+                  <Button Classes="link"
+                          Command="{Binding ClearSelectionCommand}"
+                          Content="{DynamicResource Text.ClearSelection}"
+                          IsVisible="{Binding HasSelection}" />
+                </StackPanel>
+              </DockPanel>
+              <!-- The chart slides up and down with the lower edge of the cards. -->
+              <c:HeightSlider Grid.Row="1" IsCompact="{Binding OverviewChart.IsEnlarged}">
+                <UniformGrid Name="Cards"
+                             Classes.compact="{Binding OverviewChart.IsEnlarged}"
+                             Classes.outdated="{Binding !IsConnected}"
+                             ColumnSpacing="12"
+                             RowSpacing="12">
+                  <v:SlotCard Accent="{DynamicResource Slot1Brush}" DataContext="{Binding Slots[0]}" />
+                  <v:SlotCard Accent="{DynamicResource Slot2Brush}" DataContext="{Binding Slots[1]}" />
+                  <v:SlotCard Accent="{DynamicResource Slot3Brush}" DataContext="{Binding Slots[2]}" />
+                  <v:SlotCard Accent="{DynamicResource Slot4Brush}" DataContext="{Binding Slots[3]}" />
+                </UniformGrid>
+              </c:HeightSlider>
+              <Border Grid.Row="2"
+                      MinHeight="290"
+                      Padding="16,12,16,8"
+                      Background="{DynamicResource CardBrush}"
+                      BorderBrush="{DynamicResource LineBrush}"
+                      BorderThickness="1"
+                      CornerRadius="12">
+                <v:ChartView DataContext="{Binding OverviewChart}">
+                  <v:ChartView.Action>
+                    <Panel>
+                      <Button Name="EnlargeButton"
+                              x:DataType="vm:OverviewChartViewModel"
+                              Height="34"
+                              Classes="outlined"
+                              Command="{Binding EnlargeCommand}"
+                              IsVisible="{Binding !IsEnlarged}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <c:Icon VerticalAlignment="Center" Data="{StaticResource MaximizeIcon}" Size="15" />
+                          <TextBlock VerticalAlignment="Center" Text="{DynamicResource Text.Enlarge}" />
+                        </StackPanel>
+                      </Button>
+                      <Button Name="BackButton"
+                              x:DataType="vm:OverviewChartViewModel"
+                              Height="34"
+                              Classes="outlined"
+                              Command="{Binding CloseCommand}"
+                              IsVisible="{Binding IsEnlarged}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <c:Icon VerticalAlignment="Center" Data="{StaticResource MinimizeIcon}" Size="15" />
+                          <TextBlock VerticalAlignment="Center" Text="{DynamicResource Text.BackToOverview}" />
+                        </StackPanel>
+                      </Button>
+                    </Panel>
+                  </v:ChartView.Action>
+                </v:ChartView>
+              </Border>
+            </Grid>
+          </Panel>
         </ScrollViewer>
       </Panel>
       <c:SlidePanel Width="336" HorizontalAlignment="Right" IsOpen="{Binding SlotSettings.IsOpen}">

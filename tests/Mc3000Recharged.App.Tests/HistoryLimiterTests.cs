@@ -24,7 +24,7 @@ public sealed class HistoryLimiterTests
     [Fact]
     public void Add_LimitReached_KeepsAllSlotsTogetherBelowIt()
     {
-        var histories = Enumerable.Range(0, 4).Select(_ => new SlotHistory()).ToArray();
+        var histories = Enumerable.Range(0, 4).Select(_ => new SlotHistory(new TimeOrigin())).ToArray();
         var limiter = new HistoryLimiter(histories, 2 * Megabyte);
         var highest = 0L;
 
@@ -67,7 +67,7 @@ public sealed class HistoryLimiterTests
     {
         var history = CreateHistory();
 
-        var limiter = new HistoryLimiter([history, new SlotHistory()], 1);
+        var limiter = new HistoryLimiter([history, new SlotHistory(new TimeOrigin())], 1);
         ChartData.Add(history, Count, 1400);
 
         history.Bytes.Should().BeInRange(limiter.MaximumBytes, Megabyte);
@@ -100,7 +100,7 @@ public sealed class HistoryLimiterTests
     [Fact]
     public void Reduce_ThinnedOut_KeepsLongGap()
     {
-        var history = new SlotHistory();
+        var history = new SlotHistory(new TimeOrigin());
 
         for (var index = 0; index < Count; index++)
         {
@@ -124,16 +124,17 @@ public sealed class HistoryLimiterTests
     {
         var history = CreateHistory();
         _ = new HistoryLimiter([history], 3 * Megabyte / 2);
-        var model = new ChartModel(ChartData.Texts) { History = history };
-        var frame = model.CreateFrame(new Size(1000, 600), new ChartColors(default, default, default, new Dictionary<Quantity, SKColor>()));
+        var model = new ChartModel(ChartData.Texts);
+        model.Show([new ChartSlot(0, history)], keepsView: false);
+        var frame = model.CreateFrame(new Size(1000, 600), new ChartColors(default, default, default, default, new Dictionary<Quantity, SKColor>(), []));
 
         var old = model.Read(frame, new Point(frame.GetArea(Quantity.Voltage).GetX(30_000), 300));
         var latest = model.Read(frame, new Point(frame.GetArea(Quantity.Voltage).GetX(Count - 100), 300));
 
         old?.BlockDuration.Should().MatchRegex("^0:(0[1-9]|1[0-7]):[0-5][0-9]$");
-        old?.Values[0].Value.Highest.Should().Be(1.55f);
+        old?.Slots[0].Values[0].Value.Highest.Should().Be(1.55f);
         latest?.BlockDuration.Should().BeNull();
-        latest?.Values[0].Value.Count.Should().Be(1);
+        latest?.Slots[0].Values[0].Value.Count.Should().Be(1);
     }
 
     [Theory]

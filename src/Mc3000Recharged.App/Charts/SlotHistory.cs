@@ -9,7 +9,7 @@ namespace Mc3000Recharged.App.Charts;
 /// standard polling rate. To save memory, old readings can be thinned out: many readings in a row become one block, which only knows
 /// their lowest, highest and average values. It is changed by the thread of the user interface, and drawn by another one.
 /// </summary>
-internal sealed class SlotHistory
+internal sealed class SlotHistory(TimeOrigin origin)
 {
     #region Constants
 
@@ -40,7 +40,6 @@ internal sealed class SlotHistory
     private readonly List<TimeChunk> _times = [];
     private readonly Dictionary<Quantity, ValueSeries> _series = QuantityExtensions.Each.ToDictionary(quantity => quantity, _ => new ValueSeries());
     private long _timeBytes;
-    private DateTimeOffset _start;
 
     /// <summary>The time between the last two readings in seconds. Infinite before the second one.</summary>
     private double _distance = double.PositiveInfinity;
@@ -67,7 +66,7 @@ internal sealed class SlotHistory
     /// <summary>The memory for all readings.</summary>
     internal long Bytes => _timeBytes + _series.Values.Sum(series => series.Bytes);
 
-    /// <summary>The time of the latest reading, in seconds since the first one.</summary>
+    /// <summary>The time of the latest reading, in seconds since the origin.</summary>
     internal double Latest => Count == 0 ? 0 : GetTime(Count - 1);
 
     /// <summary>The index of the row that marks the latest gap between two readings, or -1 if there is none.</summary>
@@ -89,12 +88,7 @@ internal sealed class SlotHistory
     {
         lock (Sync)
         {
-            if (Count == 0)
-            {
-                _start = time;
-            }
-
-            var seconds = (time - _start).TotalSeconds;
+            var seconds = origin.GetSeconds(time);
             var distance = seconds - Latest;
 
             if (_isInterrupted || distance > Math.Max(MaximumDistance, _distance * MaximumDelay))
@@ -120,7 +114,7 @@ internal sealed class SlotHistory
     /// <summary>Leaves a gap before the next reading, because nobody knows what happened in between.</summary>
     internal void Interrupt() => _isInterrupted = Count > 0;
 
-    /// <summary>Returns the time of a reading, in seconds since the first one.</summary>
+    /// <summary>Returns the time of a reading, in seconds since the origin.</summary>
     internal double GetTime(int index) => _times[index >> TimeChunk.SizeBits][index & (TimeChunk.Size - 1)];
 
     /// <summary>Returns the index of the first reading at or after the time, or the number of readings if there is none.</summary>
@@ -173,7 +167,7 @@ internal sealed class SlotHistory
     /// the latest reading.
     /// </summary>
     /// <param name="quantity">What to return.</param>
-    /// <param name="seconds">The time since the first reading.</param>
+    /// <param name="seconds">The time since the origin.</param>
     /// <param name="tolerance">How far away a reading may be if it is next to a gap or at one of the ends, in seconds.</param>
     internal ValueBlock Find(Quantity quantity, double seconds, double tolerance)
     {

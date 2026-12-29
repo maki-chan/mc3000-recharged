@@ -15,9 +15,9 @@ internal sealed class TimeTicks : ITickGenerator
 
     #region Fields
 
-    /// <summary>From one second to a week.</summary>
+    /// <summary>From one second to four weeks.</summary>
     private static readonly int[] Steps =
-        [1, 2, 5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800];
+        [1, 2, 5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800, 1209600, 2419200];
 
     #endregion
 

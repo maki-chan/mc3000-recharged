@@ -16,8 +16,11 @@ internal sealed record AppSettings
 
     internal TimeRange TimeRange { get; init; } = TimeRange.ThreeHours;
 
-    /// <summary>What the large chart shows.</summary>
+    /// <summary>What the large chart of one slot shows.</summary>
     internal Quantity Quantities { get; init; } = Quantity.All;
+
+    /// <summary>What the chart of several slots shows. With all quantities, there would be up to 16 curves.</summary>
+    internal Quantity OverviewQuantities { get; init; } = Quantity.Voltage;
 
     internal ChartMemory ChartMemory { get; init; } = ChartMemory.OneGigabyte;
 

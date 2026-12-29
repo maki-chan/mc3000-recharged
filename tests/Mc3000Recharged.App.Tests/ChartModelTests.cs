@@ -23,10 +23,10 @@ public sealed class ChartModelTests
     private static readonly Size Size = new(1000 + (4 * ChartFrame.AxisWidth), 568);
 
     private static readonly ChartColors Colors = new(
-        SKColors.Black, SKColors.Gray, SKColors.Silver, QuantityExtensions.Each.ToDictionary(quantity => quantity, _ => SKColors.Blue));
+        SKColors.Black, SKColors.Gray, SKColors.Silver, SKColors.White, QuantityExtensions.Each.ToDictionary(quantity => quantity, _ => SKColors.Blue), []);
 
     private readonly TestClock _clock = new();
-    private readonly SlotHistory _history = new();
+    private readonly SlotHistory _history = new(new TimeOrigin());
     private readonly ChartModel _model;
     private double _second;
 
@@ -36,7 +36,8 @@ public sealed class ChartModelTests
 
     public ChartModelTests()
     {
-        _model = new ChartModel(ChartData.Texts, _clock) { History = _history, Range = TimeSpan.FromHours(1), IsAnimated = true };
+        _model = new ChartModel(ChartData.Texts, _clock) { Range = TimeSpan.FromHours(1), IsAnimated = true };
+        _model.Show([new ChartSlot(0, _history)], keepsView: false);
     }
 
     #endregion
@@ -62,7 +63,7 @@ public sealed class ChartModelTests
             for (var frame = 0; frame < frames; frame++)
             {
                 _clock.Advance(interval / frames);
-                heads.Add(CreateFrame().Head);
+                heads.Add(CreateFrame().Slots[0].Head);
                 delays.Add((_history.Latest - heads[^1]) / speed);
             }
         }
@@ -80,7 +81,7 @@ public sealed class ChartModelTests
         _clock.Advance(5);
         var frame = CreateFrame();
 
-        frame.Head.Should().Be(_history.Latest);
+        frame.Slots[0].Head.Should().Be(_history.Latest);
         _model.GetDelay(frame, Step).Should().BeNull();
     }
 
@@ -95,7 +96,7 @@ public sealed class ChartModelTests
         _clock.Advance(5);
         var heights = new List<float> { GetEnd() };
         Add(1, voltage);
-        var before = CreateFrame().Reduce(Quantity.Voltage);
+        var before = CreateFrame().Reduce(_model.Slots[0], Quantity.Voltage);
 
         for (var frame = 0; frame < 110; frame++)
         {
@@ -153,8 +154,8 @@ public sealed class ChartModelTests
         Add(30, 1500);
         var frame = CreateFrame();
 
-        frame.Head.Should().Be(_history.Latest);
-        frame.Reduce(Quantity.Voltage).Parts.Should().HaveCount(2);
+        frame.Slots[0].Head.Should().Be(_history.Latest);
+        frame.Reduce(_model.Slots[0], Quantity.Voltage).Parts.Should().HaveCount(2);
     }
 
     [Fact]
@@ -166,8 +167,8 @@ public sealed class ChartModelTests
         Add(1, 4200);
         var frame = CreateFrame();
 
-        frame.Head.Should().Be(_history.Latest);
-        frame.Blend.Should().Be(1);
+        frame.Slots[0].Head.Should().Be(_history.Latest);
+        frame.Slots[0].Blend.Should().Be(1);
         frame.Ranges[Quantity.Voltage].Highest.Should().BeGreaterThan(4);
         _model.GetDelay(frame, Step).Should().BeNull();
     }
@@ -211,9 +212,9 @@ public sealed class ChartModelTests
         _clock.Advance(5);
 
         dragged.Ranges[Quantity.Capacity].Highest.Should().BeApproximately(before.Ranges[Quantity.Capacity].Highest * 2, 1e-6);
-        dragged.Head.Should().Be(before.Head);
-        released.Head.Should().Be(before.Head);
-        CreateFrame().Head.Should().Be(_history.Latest);
+        dragged.Slots[0].Head.Should().Be(before.Slots[0].Head);
+        released.Slots[0].Head.Should().Be(before.Slots[0].Head);
+        CreateFrame().Slots[0].Head.Should().Be(_history.Latest);
     }
 
     [Fact]
@@ -286,7 +287,7 @@ public sealed class ChartModelTests
         fahrenheit.TemperatureUnit.Should().Be(TemperatureUnit.Fahrenheit);
         fahrenheit.Ranges[Quantity.Temperature].Should().Be(new AxisRange(0, 120, 20));
         fahrenheit.LooksLike(celsius, Step).Should().BeFalse();
-        fahrenheit.Reduce(Quantity.Temperature).End.GetValueOrDefault().Y
+        fahrenheit.Reduce(_model.Slots[0], Quantity.Temperature).End.GetValueOrDefault().Y
             .Should().BeApproximately((float)(fahrenheit.Plot.Bottom - (fahrenheit.Plot.Height * 81.5 / 120)), 0.01f);
         areMoving.Should().BeFalse();
         _model.IsAutomatic.Should().BeTrue();
@@ -298,10 +299,10 @@ public sealed class ChartModelTests
     {
         Read(20, 1, 1);
         CreateFrame();
-        var other = new SlotHistory();
+        var other = new SlotHistory(new TimeOrigin());
         other.Add(DateTimeOffset.UnixEpoch, ChartData.CreateData(1400) with { TemperatureUnit = TemperatureUnit.Fahrenheit }, VoltageState.Live);
 
-        _model.History = other;
+        _model.Show([new ChartSlot(1, other)], keepsView: false);
 
         CreateFrame().TemperatureUnit.Should().Be(TemperatureUnit.Fahrenheit);
         CreateFrame().Ranges[Quantity.Temperature].Should().Be(new AxisRange(0, 120, 20));
@@ -323,9 +324,129 @@ public sealed class ChartModelTests
         text.Should().Be(expected);
     }
 
+    [Fact]
+    public void CreateFrame_SeveralSlots_HaveTheSameAxes()
+    {
+        var other = AddSlot(4100, 100);
+        Read(50, 1, 1);
+
+        var frame = CreateFrame();
+
+        frame.Slots.Select(state => state.Slot.Index).Should().Equal(0, 3);
+        frame.End.Should().BeGreaterThanOrEqualTo(100);
+        frame.Ranges[Quantity.Voltage].Lowest.Should().BeLessThanOrEqualTo(1.4);
+        frame.Ranges[Quantity.Voltage].Highest.Should().BeGreaterThanOrEqualTo(4.1);
+        frame.Reduce(_model.Slots[0], Quantity.Voltage).End?.X.Should().BeApproximately(frame.GetArea(Quantity.Voltage).GetX(frame.Slots[0].Head), 0.01f);
+        frame.Reduce(other, Quantity.Voltage).End?.X.Should().BeApproximately(frame.GetArea(Quantity.Voltage).GetX(100), 0.01f);
+    }
+
+    [Fact]
+    public void Show_OtherSlots_KeepsTheViewOnlyIfRequested()
+    {
+        Read(100, 1, 1);
+        CreateFrame();
+        _model.Zoom(50, 3);
+        var before = CreateFrame();
+
+        AddSlot(4100, 100);
+        var after = CreateFrame();
+        var isAutomatic = _model.IsAutomatic;
+        _model.Show([_model.Slots[1]], keepsView: false);
+
+        (after.Start, after.End).Should().Be((before.Start, before.End));
+        isAutomatic.Should().BeFalse();
+        _model.IsAutomatic.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Show_SlotIsHidden_ItsReadingsDoNotMatter()
+    {
+        var changes = 0;
+        Read(10, 1, 1);
+        AddSlot(4100, 10);
+        _model.Show([_model.Slots[1]], keepsView: true);
+        _model.Changed += (_, _) => changes++;
+
+        Add(1000, 1400);
+
+        changes.Should().Be(0);
+        CreateFrame().Slots.Single().Head.Should().Be(10);
+    }
+
+    [Fact]
+    public void Read_SeveralSlots_ReturnsAllValuesAtThisTime()
+    {
+        AddSlot(4100, 100);
+        _model.Show([.. _model.Slots, new ChartSlot(1, new SlotHistory(new TimeOrigin()))], keepsView: true);
+        Read(51, 1, 1);
+        _clock.Advance(10);
+        var frame = CreateFrame();
+
+        var readout = _model.Read(frame, new Point(frame.GetArea(Quantity.Voltage).GetX(80), frame.Plot.Center.Y));
+
+        // The first slot has no readings any more, and the last one never had any.
+        readout?.Slots.Select(slot => slot.Slot.Index).Should().Equal(0, 3);
+        readout?.Slots[0].Values[0].Value.IsEmpty.Should().BeTrue();
+        readout?.Slots[1].Values[0].Value.Mean.Should().BeApproximately(4.1f, 0.001f);
+    }
+
+    [Fact]
+    public void HighlightedSlot_WithoutCurve_IsIgnored()
+    {
+        AddSlot(4100, 100);
+        Read(10, 1, 1);
+
+        _model.HighlightedSlot = 2;
+        var hidden = CreateFrame();
+        _model.HighlightedSlot = 3;
+        var visible = CreateFrame();
+
+        hidden.HighlightedSlot.Should().BeNull();
+        visible.HighlightedSlot.Should().Be(3);
+        visible.LooksLike(hidden, Step).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(3)]
+    public Task Render_HighlightedSlot_StandsOut(int? highlighted)
+    {
+        // The fonts are part of the app.
+        return TestApp.RunAsync(() =>
+        {
+            var model = new ChartModel(ChartData.Texts, _clock) { HasSlotColors = true, Quantities = Quantity.Voltage };
+            var first = ChartData.CreateHistory(Enumerable.Repeat(1400, 100));
+            var second = ChartData.CreateHistory(Enumerable.Repeat(4100, 100));
+            SKColor[] slots = [SKColors.Red, SKColors.Lime, SKColors.Yellow, SKColors.Blue];
+            model.Show([new ChartSlot(0, first), new ChartSlot(3, second)], keepsView: false);
+            model.HighlightedSlot = highlighted;
+
+            using var surface = SKSurface.Create(new SKImageInfo((int)Size.Width, (int)Size.Height));
+            new ChartPlot().Render(surface.Canvas, model.CreateFrame(Size, Colors with { Slots = slots }));
+            using var image = surface.Snapshot();
+            using var bitmap = SKBitmap.FromImage(image);
+            var pixels = bitmap.Pixels.ToHashSet();
+
+            pixels.Contains(slots[0]).Should().Be(highlighted != 3);
+            pixels.Contains(slots[3]).Should().Be(highlighted != 0);
+
+            return Task.CompletedTask;
+        });
+    }
+
     #endregion
 
     #region Private Methods
+
+    /// <summary>Shows another slot with a constant voltage and one reading per second.</summary>
+    private ChartSlot AddSlot(int voltage, int seconds)
+    {
+        var slot = new ChartSlot(3, ChartData.CreateHistory(Enumerable.Repeat(voltage, seconds + 1)));
+        _model.Show([.. _model.Slots, slot], keepsView: true);
+
+        return slot;
+    }
 
     private void AddWithUnit(TemperatureUnit unit)
     {
@@ -356,7 +477,7 @@ public sealed class ChartModelTests
 
     private ChartFrame CreateFrame() => _model.CreateFrame(Size, Colors);
 
-    private float GetEnd() => CreateFrame().Reduce(Quantity.Voltage).End.GetValueOrDefault().Y;
+    private float GetEnd() => CreateFrame().Reduce(_model.Slots[0], Quantity.Voltage).End.GetValueOrDefault().Y;
 
     #endregion
 }

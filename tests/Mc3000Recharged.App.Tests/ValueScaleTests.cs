@@ -94,7 +94,8 @@ public sealed class ValueScaleTests
     [InlineData(1.325, 1.53, 1.3, 1.6)]
     [InlineData(1.43, 1.431, 1.43, 1.49)]
     [InlineData(1.39, 1.62, 1.35, 1.65)]
-    [InlineData(0.02, 4.2, 0, 6)]
+    [InlineData(0.02, 4.2, 0, 4.8)]
+    [InlineData(1.27, 4.14, 1.2, 4.8)]
     [InlineData(1.99, 7.95, 0, 12)]
     public void Fit_Voltage_FollowsTheValues(double lowest, double highest, double expectedLowest, double expectedHighest)
     {

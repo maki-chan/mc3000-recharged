@@ -2,38 +2,33 @@ using System.Collections.Concurrent;
 using Avalonia;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.Core.Enums;
+using SkiaSharp;
 
 namespace Mc3000Recharged.App.Charts;
 
 /// <summary>
 /// Everything that is needed to draw a chart once. It never changes, because it is created by the thread of the user interface and
-/// drawn by another one. Only the history grows in the meantime.
+/// drawn by another one. Only the histories grow in the meantime.
 /// </summary>
 /// <param name="Size">The size of the whole chart, including the axes.</param>
-/// <param name="History">The readings.</param>
+/// <param name="Slots">The slots with their readings, beginning with the most important one.</param>
 /// <param name="Start">The time at the left edge in seconds.</param>
 /// <param name="End">The time at the right edge in seconds.</param>
 /// <param name="Ranges">The axis of each visible quantity, in the unit that is written above it.</param>
 /// <param name="TemperatureUnit">The unit of the axis for the temperature. The readings are always in °C.</param>
-/// <param name="Head">The time up to which the curves are drawn, in seconds.</param>
-/// <param name="Count">The number of rows of the history to draw.</param>
-/// <param name="PreviousCount">The number of rows that were drawn before the latest reading.</param>
-/// <param name="Blend">From 0, where the curves have the same heights as before the latest reading, to 1.</param>
-/// <param name="LatestValues">The value of each visible quantity at the end of the curves, which is NaN if it is missing.</param>
+/// <param name="HasSlotColors">True if all curves of a slot have its color. Otherwise, each quantity has its own color.</param>
+/// <param name="HighlightedSlot">The index of the slot that stands out from the others, or null.</param>
 /// <param name="Colors">The colors of the current theme.</param>
 /// <param name="Texts">The current language.</param>
 internal sealed record ChartFrame(
     Size Size,
-    SlotHistory History,
+    IReadOnlyList<ChartSlotState> Slots,
     double Start,
     double End,
     IReadOnlyDictionary<Quantity, AxisRange> Ranges,
     TemperatureUnit TemperatureUnit,
-    double Head,
-    int Count,
-    int PreviousCount,
-    double Blend,
-    IReadOnlyDictionary<Quantity, float> LatestValues,
+    bool HasSlotColors,
+    int? HighlightedSlot,
     ChartColors Colors,
     ChartTexts Texts)
 {
@@ -55,16 +50,22 @@ internal sealed record ChartFrame(
     internal static readonly IReadOnlyList<Quantity> RightAxes = [Quantity.Capacity, Quantity.Temperature];
 
     /// <summary>Both threads need the same points.</summary>
-    private readonly ConcurrentDictionary<Quantity, ReducedCurve> _curves = new();
+    private readonly ConcurrentDictionary<(ChartSlot Slot, Quantity Quantity), ReducedCurve> _curves = new();
 
     #endregion
 
     #region Properties
 
+    /// <summary>True if the next frames will have other heights, so that this one only has to look similar.</summary>
+    internal bool IsResizing { get; init; }
+
     /// <summary>The rectangle inside the axes.</summary>
     internal Rect Plot { get; } = GetPlot(Size, Ranges);
 
     internal bool IsDrawable => Plot is { Width: > 0, Height: > 0 };
+
+    /// <summary>The slots that have any curves.</summary>
+    internal IEnumerable<ChartSlot> SlotsWithValues => Slots.Select(state => state.Slot).Where(slot => slot.History.HasValues);
 
     #endregion
 
@@ -94,11 +95,61 @@ internal sealed record ChartFrame(
         return size.Width - left - right;
     }
 
-    /// <summary>Returns the points of the curve of a visible quantity.</summary>
-    internal ReducedCurve Reduce(Quantity quantity) => _curves.GetOrAdd(quantity, CreateCurve);
+    /// <summary>Returns the points of the curve of a visible slot and quantity.</summary>
+    internal ReducedCurve Reduce(ChartSlot slot, Quantity quantity)
+    {
+        return _curves.GetOrAdd((slot, quantity), key =>
+        {
+            lock (key.Slot.History.Sync)
+            {
+                return CreateCurve(key);
+            }
+        });
+    }
+
+    /// <summary>Calculates the points of many curves at the same time.</summary>
+    internal void ReduceAll(IReadOnlyCollection<(ChartSlot Slot, Quantity Quantity)> curves)
+    {
+        var histories = curves.Select(curve => curve.Slot.History).Distinct().ToArray();
+
+        // This thread holds the locks for all others, which only read. The user interface never has more than one of them.
+        foreach (var history in histories)
+        {
+            history.Sync.Enter();
+        }
+
+        try
+        {
+            Parallel.ForEach(curves, curve => _curves.GetOrAdd(curve, CreateCurve));
+        }
+        finally
+        {
+            foreach (var history in histories)
+            {
+                history.Sync.Exit();
+            }
+        }
+    }
+
+    /// <summary>True if the other frame shows the same, but only has another height.</summary>
+    /// <param name="other">What was drawn before.</param>
+    /// <param name="maximum">How many times higher or lower it may be.</param>
+    internal bool IsStretched(ChartFrame other, double maximum)
+    {
+        const double tolerance = 1;
+        var factor = Plot.Height / other.Plot.Height;
+
+        return Size.Width.Equals(other.Size.Width) && factor <= maximum && 1 / factor <= maximum && LooksLike(other with { Size = Size }, tolerance);
+    }
+
+    /// <summary>Returns the color of a curve.</summary>
+    internal SKColor GetColor(ChartSlot slot, Quantity quantity) => HasSlotColors ? Colors.Slots[slot.Index] : Colors.Quantities[quantity];
 
     /// <summary>Returns the time at a horizontal position, which may be outside of the axes.</summary>
     internal double GetSeconds(double x) => Start + ((x - Plot.Left) / Plot.Width * (End - Start));
+
+    /// <summary>Returns the horizontal position of a time, which may be outside of the axes.</summary>
+    internal double GetX(double seconds) => Plot.Left + ((seconds - Start) / (End - Start) * Plot.Width);
 
     /// <summary>Returns the quantity whose vertical axis is at the point, or null if there is none.</summary>
     internal Quantity? FindAxis(Point point)
@@ -124,17 +175,17 @@ internal sealed record ChartFrame(
     /// <param name="tolerance">How far everything may have moved, in pixels.</param>
     internal bool LooksLike(ChartFrame other, double tolerance)
     {
-        return ReferenceEquals(History, other.History)
-            && ReferenceEquals(Colors, other.Colors)
+        return ReferenceEquals(Colors, other.Colors)
             && ReferenceEquals(Texts, other.Texts)
             && Size == other.Size
             && TemperatureUnit == other.TemperatureUnit
+            && HighlightedSlot == other.HighlightedSlot
             && Ranges.Count == other.Ranges.Count
             && Ranges.All(range => other.Ranges.TryGetValue(range.Key, out var axis) && axis == range.Value)
             && IsNear(GetX(other.Start), Plot.Left, tolerance)
             && IsNear(GetX(other.End), Plot.Right, tolerance)
-            && IsNear(GetX(other.Head), GetX(Head), tolerance)
-            && LatestValues.All(value => IsSameHeight(value.Key, value.Value, other.LatestValues[value.Key], tolerance));
+            && Slots.Count == other.Slots.Count
+            && Slots.Zip(other.Slots, (first, second) => LooksLike(first, second, tolerance)).All(isSame => isSame);
     }
 
     #endregion
@@ -143,25 +194,28 @@ internal sealed record ChartFrame(
 
     private static bool IsNear(double first, double second, double tolerance) => Math.Abs(first - second) < tolerance;
 
-    private ReducedCurve CreateCurve(Quantity quantity)
+    private bool LooksLike(ChartSlotState slot, ChartSlotState other, double tolerance)
     {
-        var area = GetArea(quantity);
-        ReducedCurve curve;
-
-        lock (History.Sync)
-        {
-            curve = new CurveReducer(History, quantity, area, Count).Reduce();
-
-            if (Blend < 1)
-            {
-                curve = curve.BlendFrom(new CurveReducer(History, quantity, area, PreviousCount).Reduce(), (float)Blend);
-            }
-        }
-
-        return curve.Trim(float.NegativeInfinity, area.GetX(Head));
+        return slot.Slot == other.Slot
+            && IsNear(GetX(other.Head), GetX(slot.Head), tolerance)
+            && slot.LatestValues.All(value => IsSameHeight(value.Key, value.Value, other.LatestValues[value.Key], tolerance));
     }
 
-    private double GetX(double seconds) => Plot.Left + ((seconds - Start) / (End - Start) * Plot.Width);
+    /// <summary>The history has to be locked.</summary>
+    private ReducedCurve CreateCurve((ChartSlot Slot, Quantity Quantity) key)
+    {
+        var (slot, quantity) = key;
+        var state = Slots.First(state => state.Slot == slot);
+        var area = GetArea(quantity);
+        var curve = new CurveReducer(slot.History, quantity, area, state.Count).Reduce();
+
+        if (state.Blend < 1)
+        {
+            curve = curve.BlendFrom(new CurveReducer(slot.History, quantity, area, state.PreviousCount).Reduce(), (float)state.Blend);
+        }
+
+        return curve.Trim(float.NegativeInfinity, area.GetX(state.Head));
+    }
 
     private bool IsSameHeight(Quantity quantity, float first, float second, double tolerance)
     {

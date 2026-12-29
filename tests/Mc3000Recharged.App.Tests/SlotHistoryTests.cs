@@ -11,7 +11,7 @@ public sealed class SlotHistoryTests
     [Fact]
     public void Add_Reading_StoresAllQuantitiesInTheirUnits()
     {
-        var history = new SlotHistory();
+        var history = new SlotHistory(new TimeOrigin());
         var changes = 0;
         history.Changed += (_, _) => changes++;
 
@@ -36,7 +36,7 @@ public sealed class SlotHistoryTests
     [Fact]
     public void Add_NoBattery_HasNoValues()
     {
-        var history = new SlotHistory();
+        var history = new SlotHistory(new TimeOrigin());
 
         ChartData.Add(history, 0, 1400, VoltageState.NoBattery);
 
@@ -49,7 +49,7 @@ public sealed class SlotHistoryTests
     [InlineData(nameof(VoltageState.Unknown))]
     public void Add_OldVoltage_OnlyLeavesOutTheVoltage(string state)
     {
-        var history = new SlotHistory();
+        var history = new SlotHistory(new TimeOrigin());
 
         ChartData.Add(history, 0, 1400, Enum.Parse<VoltageState>(state));
 
@@ -79,7 +79,7 @@ public sealed class SlotHistoryTests
     [Fact]
     public void Find_FastSimulation_HasNoGaps()
     {
-        var history = new SlotHistory();
+        var history = new SlotHistory(new TimeOrigin());
         Enumerable.Range(0, 5).ToList().ForEach(index => ChartData.Add(history, index * 100, 1400 + index));
 
         var values = Enumerable.Range(0, 4).Select(index => GetValue(history, (index * 100) + 50, 1));

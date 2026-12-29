@@ -1,21 +1,11 @@
-using Mc3000Recharged.App.Charts;
-using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.App.Settings;
 
 namespace Mc3000Recharged.App.ViewModels;
 
 /// <summary>The page with all curves of one slot.</summary>
-internal sealed class SlotChartViewModel : ObservableObject
+internal sealed class SlotChartViewModel : ChartViewModel
 {
-    #region Fields
-
-    private readonly SettingsService _settings;
-    private readonly Localizer _localizer;
-    private readonly MonitorViewModel _monitor;
-
-    #endregion
-
     #region Properties
 
     /// <summary>The slot whose values are visible. It stays the same while the page is closed.</summary>
@@ -26,82 +16,36 @@ internal sealed class SlotChartViewModel : ObservableObject
     /// <summary>One entry for each slot.</summary>
     public IReadOnlyList<Choice> Slots { get; }
 
-    public ChartModel Chart { get; }
-
-    public IReadOnlyList<Choice> TimeRanges => _monitor.TimeRanges;
-
-    public string TimeRangeText => _localizer[_settings.Current.TimeRange.Text];
-
-    public bool IsVoltageVisible
-    {
-        get => IsVisible(Quantity.Voltage);
-        set => Show(Quantity.Voltage, value);
-    }
-
-    public bool IsCurrentVisible
-    {
-        get => IsVisible(Quantity.Current);
-        set => Show(Quantity.Current, value);
-    }
-
-    public bool IsCapacityVisible
-    {
-        get => IsVisible(Quantity.Capacity);
-        set => Show(Quantity.Capacity, value);
-    }
-
-    public bool IsTemperatureVisible
-    {
-        get => IsVisible(Quantity.Temperature);
-        set => Show(Quantity.Temperature, value);
-    }
-
-    /// <summary>True if the chart follows the latest readings. The user can hold it without losing any.</summary>
-    public bool IsLive
-    {
-        get => Chart.IsLive;
-        set => Chart.IsLive = value;
-    }
-
-    public bool HasValues => Slot.Readings.HasValues;
-
-    /// <summary>True if the user has zoomed or moved the chart.</summary>
-    public bool CanResetView => !Chart.IsAutomatic;
-
     /// <summary>False if the values are no longer updated.</summary>
-    public bool IsConnected => _monitor.IsConnected;
+    public bool IsConnected => Monitor.IsConnected;
 
     /// <summary>False if the sidebar already shows this slot, and only this one.</summary>
-    public bool CanEditSettings => _monitor.Slots.Any(slot => slot.IsSelected != (slot == Slot));
+    public bool CanEditSettings => !Monitor.SlotSettings.IsOpen || Monitor.Slots.Any(slot => slot.IsSelected != (slot == Slot));
 
     public Command CloseCommand { get; }
 
     public Command EditSettingsCommand { get; }
-
-    public Command ResetViewCommand { get; }
 
     #endregion
 
     #region Constructors
 
     internal SlotChartViewModel(SettingsService settings, Localizer localizer, MonitorViewModel monitor)
+        : base(
+            settings,
+            localizer,
+            monitor,
+            hasSlotColors: false,
+            current => current.Quantities,
+            (current, quantities) => current with { Quantities = quantities })
     {
-        _settings = settings;
-        _localizer = localizer;
-        _monitor = monitor;
         Slot = monitor.Slots[0];
         Slots = [.. monitor.Slots.Select(slot => new Choice(() => slot.Name, () => Slot == slot, () => Open(slot)))];
-        Chart = new ChartModel(CreateTexts()) { History = Slot.Readings };
-        ApplySettings();
+        ShowSlot();
         CloseCommand = new Command(Close);
-        EditSettingsCommand = new Command(() => _monitor.Select([Slot]));
-        ResetViewCommand = new Command(Chart.Reset);
+        EditSettingsCommand = new Command(EditSettings);
 
-        settings.Changed += (_, _) => ApplySettings();
-        localizer.LanguageChanged += (_, _) => Chart.Texts = CreateTexts();
-        Chart.Changed += (_, _) => RaiseAllChanged();
-
-        // Also raised if the connection or the selection changes.
+        // Also raised if the connection, the selection or the sidebar changes.
         monitor.PropertyChanged += (_, _) => Refresh();
     }
 
@@ -119,7 +63,7 @@ internal sealed class SlotChartViewModel : ObservableObject
 
         Slot = slot;
         IsOpen = true;
-        Chart.History = slot.Readings;
+        ShowSlot();
         Refresh();
     }
 
@@ -133,29 +77,14 @@ internal sealed class SlotChartViewModel : ObservableObject
         RaiseAllChanged();
     }
 
-    private bool IsVisible(Quantity quantity) => _settings.Current.Quantities.HasFlag(quantity);
-
-    private void Show(Quantity quantity, bool isVisible)
+    private void EditSettings()
     {
-        _settings.Change(current => current with
-        {
-            Quantities = isVisible ? current.Quantities | quantity : current.Quantities & ~quantity,
-        });
+        Monitor.Select([Slot]);
+        Monitor.SlotSettings.IsHidden = false;
     }
 
-    private void ApplySettings()
-    {
-        Chart.Range = _settings.Current.TimeRange.Duration;
-        Chart.Quantities = _settings.Current.Quantities;
-    }
-
-    private ChartTexts CreateTexts()
-    {
-        return new ChartTexts(
-            _localizer.Culture,
-            QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => _localizer[quantity.Text]),
-            _localizer[TextKey.ThinnedOut]);
-    }
+    /// <summary>Another slot is always shown from the beginning.</summary>
+    private void ShowSlot() => Chart.Show([Slot.ChartSlot], keepsView: false);
 
     private void Refresh()
     {

@@ -12,7 +12,10 @@ internal static class ChartData
     #region Fields
 
     internal static readonly ChartTexts Texts = new(
-        CultureInfo.InvariantCulture, QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => quantity.ToString()), "Range within {0}");
+        CultureInfo.InvariantCulture,
+        QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => quantity.ToString()),
+        ["Slot 1", "Slot 2", "Slot 3", "Slot 4"],
+        "Range within {0}");
 
     #endregion
 
@@ -21,7 +24,7 @@ internal static class ChartData
     /// <summary>Adds one reading per second.</summary>
     internal static SlotHistory CreateHistory(IEnumerable<int> voltagesMv)
     {
-        var history = new SlotHistory();
+        var history = new SlotHistory(new TimeOrigin());
         var second = 0;
 
         foreach (var voltage in voltagesMv)

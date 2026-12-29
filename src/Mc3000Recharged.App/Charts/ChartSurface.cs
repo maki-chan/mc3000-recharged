@@ -1,10 +1,13 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Mc3000Recharged.App.Controls;
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.Core.Client;
 using SkiaSharp;
 
 namespace Mc3000Recharged.App.Charts;
@@ -40,6 +43,12 @@ internal sealed class ChartSurface : Control
     private static readonly Cursor AxisCursor = new(StandardCursorType.SizeNorthSouth);
     private static readonly Cursor MoveCursor = new(StandardCursorType.SizeWestEast);
 
+    /// <summary>After this time without any movement of the page, the mouse wheel zooms the chart below it.</summary>
+    private static readonly TimeSpan ScrollPause = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>After this time with the same size, all details are drawn again.</summary>
+    private static readonly TimeSpan ResizePause = TimeSpan.FromMilliseconds(150);
+
     /// <summary>If less than this is left, the next frame of the window is early enough.</summary>
     private static readonly TimeSpan MinimumDelay = TimeSpan.FromMilliseconds(30);
 
@@ -47,6 +56,9 @@ internal sealed class ChartSurface : Control
 
     /// <summary>Waits until something has visibly moved. With a long time range, that needs only a few frames per minute.</summary>
     private readonly DispatcherTimer _timer = new();
+
+    /// <summary>Runs until the size has not changed for a moment.</summary>
+    private readonly DispatcherTimer _resizeTimer = new() { Interval = ResizePause };
 
     private bool _isFrameRequested;
     private ChartColors? _colors;
@@ -59,6 +71,12 @@ internal sealed class ChartSurface : Control
 
     /// <summary>The axis that the user drags. Null if there is none.</summary>
     private Quantity? _draggedAxis;
+
+    /// <summary>Scrolls the page if the window is too small. Null if there is none.</summary>
+    private ScrollViewer? _page;
+
+    /// <summary>When the page was scrolled for the last time.</summary>
+    private long _scrolledAt;
 
     #endregion
 
@@ -112,6 +130,11 @@ internal sealed class ChartSurface : Control
     {
         ActualThemeVariantChanged += (_, _) => Redraw();
         _timer.Tick += (_, _) => Update();
+        _resizeTimer.Tick += (_, _) =>
+        {
+            _resizeTimer.Stop();
+            Redraw();
+        };
     }
 
     #endregion
@@ -147,6 +170,8 @@ internal sealed class ChartSurface : Control
         }
         else if (change.Property == BoundsProperty)
         {
+            _resizeTimer.Stop();
+            _resizeTimer.Start();
             Redraw();
         }
     }
@@ -154,18 +179,31 @@ internal sealed class ChartSurface : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _page = this.FindAncestorOfType<ScrollViewer>();
+        _page?.ScrollChanged += OnPageScrolled;
         Redraw();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        _page?.ScrollChanged -= OnPageScrolled;
+        _page = null;
         _timer.Stop();
+        _resizeTimer.Stop();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
+
+        // The page goes on scrolling if it has moved the chart below the mouse.
+        if (Stopwatch.GetElapsedTime(_scrolledAt) < ScrollPause)
+        {
+            _scrolledAt = Stopwatch.GetTimestamp();
+
+            return;
+        }
 
         if (Frame is { IsDrawable: true } frame && _moveStart is null)
         {
@@ -262,6 +300,14 @@ internal sealed class ChartSurface : Control
 
     #region Private Methods
 
+    private void OnPageScrolled(object? sender, ScrollChangedEventArgs e)
+    {
+        if (e.OffsetDelta != default)
+        {
+            _scrolledAt = Stopwatch.GetTimestamp();
+        }
+    }
+
     private static double GetHeight(ChartFrame frame, Point position) => (frame.Plot.Bottom - position.Y) / frame.Plot.Height;
 
     private static void Reset(ChartModel model, ChartFrame frame, Point position, Quantity? axis)
@@ -357,7 +403,9 @@ internal sealed class ChartSurface : Control
     {
         _colors ??= FindColors();
 
-        return _colors is { } colors ? Model?.CreateFrame(Bounds.Size, colors) : null;
+        var frame = _colors is { } colors ? Model?.CreateFrame(Bounds.Size, colors) : null;
+
+        return frame is null ? null : frame with { IsResizing = _resizeTimer.IsEnabled };
     }
 
     /// <summary>Returns null as long as the chart is not part of a window.</summary>
@@ -372,7 +420,9 @@ internal sealed class ChartSurface : Control
             FindColor("TextBrush"),
             FindColor("MutedTextBrush"),
             FindColor("GridBrush"),
-            QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => FindColor(quantity.BrushKey)));
+            FindColor("CardBrush"),
+            QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => FindColor(quantity.BrushKey)),
+            [.. Enumerable.Range(1, Mc3000Client.SlotCount).Select(number => FindColor($"Slot{number}Brush"))]);
     }
 
     private SKColor FindColor(string key)

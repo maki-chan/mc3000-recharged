@@ -16,6 +16,8 @@ internal sealed partial class SlotCard : UserControl
 
     public static readonly StyledProperty<IBrush?> AccentProperty = AvaloniaProperty.Register<SlotCard, IBrush?>(nameof(Accent));
 
+    public static readonly StyledProperty<bool> IsCompactProperty = AvaloniaProperty.Register<SlotCard, bool>(nameof(IsCompact));
+
     /// <summary>Raised after the user has selected the slot or removed it from the selection.</summary>
     public static readonly RoutedEvent<SlotToggledEventArgs> ToggledEvent =
         RoutedEvent.Register<SlotCard, SlotToggledEventArgs>("Toggled", RoutingStrategies.Bubble);
@@ -31,11 +33,33 @@ internal sealed partial class SlotCard : UserControl
         set => SetValue(AccentProperty, value);
     }
 
+    /// <summary>True to show only the most important values in one line.</summary>
+    public bool IsCompact
+    {
+        get => GetValue(IsCompactProperty);
+        set => SetValue(IsCompactProperty, value);
+    }
+
     #endregion
 
     #region Constructors
 
     public SlotCard() => InitializeComponent();
+
+    #endregion
+
+    #region Protected Methods
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        // The chart highlights the curves of this slot.
+        if (change.Property == IsPointerOverProperty && DataContext is SlotViewModel slot)
+        {
+            slot.IsPointedAt = IsPointerOver;
+        }
+    }
 
     #endregion
 
