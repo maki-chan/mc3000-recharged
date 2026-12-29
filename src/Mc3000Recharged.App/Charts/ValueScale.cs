@@ -12,8 +12,11 @@ internal sealed class ValueScale(Quantity quantity)
 {
     #region Constants
 
-    /// <summary>All automatic axes have the same number of steps, so that their labels are at the same lines of the grid.</summary>
-    private const int StepCount = 6;
+    /// <summary>The number of steps in a common field.</summary>
+    internal const int DefaultStepCount = 6;
+
+    /// <summary>The number of steps in a stacked field, which is lower.</summary>
+    internal const int StackedStepCount = 3;
 
     /// <summary>Close to the fixed value, the axis is hardly stretched, because a small movement would change it too much.</summary>
     private const double MinimumDragDistance = 0.1;
@@ -30,17 +33,27 @@ internal sealed class ValueScale(Quantity quantity)
     /// <summary>More of them for axes with a wide range, so that the curves use most of the height.</summary>
     private static readonly double[] FineFactors = [1, 2, 3, 4, 5, 6, 8, 10];
 
+    /// <summary>With only a few steps, the next larger one would often leave one half of the height empty.</summary>
+    private static readonly double[] StackedFactors = [1, 1.5, 2, 3, 4, 5, 6, 8, 10];
+
     /// <summary>The range at the beginning of a drag. Null if the axis is not dragged.</summary>
     private AxisRange? _dragStart;
 
     private double _dragPosition;
-    private AxisRange _automatic = CreateRange(0, quantity == Quantity.Voltage ? 1 : GetMinimumStep(quantity, TemperatureUnit.Celsius));
+    private AxisRange _automatic = CreateRange(
+        0, quantity == Quantity.Voltage ? 1 : GetMinimumStep(quantity, TemperatureUnit.Celsius), DefaultStepCount);
 
     #endregion
 
     #region Properties
 
-    internal AxisRange Range => Manual ?? _automatic;
+    internal AxisRange Range => Manual is { } manual ? manual with { Step = RoundUp(manual.Span / StepCount, RoundFactors) } : _automatic;
+
+    /// <summary>
+    /// All automatic axes of a common field have the same number of steps, so that their labels are at the same lines of the grid.
+    /// Another number takes effect as soon as the axis is fitted to its values again.
+    /// </summary>
+    internal int StepCount { get; set; } = DefaultStepCount;
 
     internal bool IsAutomatic => Manual is null;
 
@@ -73,23 +86,26 @@ internal sealed class ValueScale(Quantity quantity)
 
         // Only different types of batteries are so far apart.
         const double wideVoltage = 2;
-        var factors = highest - lowest > wideVoltage ? FineFactors : RoundFactors;
+        var fineFactors = StepCount == StackedStepCount ? StackedFactors : FineFactors;
+        var factors = highest - lowest > wideVoltage ? fineFactors : RoundFactors;
 
         if (quantity != Quantity.Voltage)
         {
-            factors = FineFactors;
+            factors = fineFactors;
             lowest = quantity == Quantity.Temperature ? Math.Min(lowest, 0) : 0;
             highest = Math.Max(highest, 0);
         }
 
-        var step = RoundUp(Math.Max((highest - lowest) / StepCount, GetMinimumStep(quantity, TemperatureUnit)), factors);
-        var range = CreateRange(RoundDown(lowest, step), step);
+        // The smallest range does not depend on the number of steps.
+        var minimumStep = GetMinimumStep(quantity, TemperatureUnit) * DefaultStepCount / StepCount;
+        var step = RoundUp(Math.Max((highest - lowest) / StepCount, minimumStep), factors);
+        var range = CreateRange(RoundDown(lowest, step), step, StepCount);
 
         // The lower edge is a round value, so the highest value may not fit any more.
         while (range.Highest < highest)
         {
             step = RoundUp(step * nextStep, factors);
-            range = CreateRange(RoundDown(lowest, step), step);
+            range = CreateRange(RoundDown(lowest, step), step, StepCount);
         }
 
         _automatic = range;
@@ -139,9 +155,9 @@ internal sealed class ValueScale(Quantity quantity)
 
     #region Private Methods
 
-    private static AxisRange CreateRange(double lowest, double step) => new(lowest, lowest + (StepCount * step), step);
+    private static AxisRange CreateRange(double lowest, double step, int stepCount) => new(lowest, lowest + (stepCount * step), step);
 
-    /// <summary>The smallest step of the automatic range. Without it, the noise of a constant value would fill the whole height.</summary>
+    /// <summary>The smallest step of the automatic range in a common field. Without it, the noise of a constant value would fill the whole height.</summary>
     private static double GetMinimumStep(Quantity quantity, TemperatureUnit temperatureUnit)
     {
         const double volts = 0.01;

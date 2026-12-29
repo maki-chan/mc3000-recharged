@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Mc3000Recharged.App.Controls"
              xmlns:ch="using:Mc3000Recharged.App.Charts"
+             xmlns:e="using:Mc3000Recharged.App.Enums"
              xmlns:vm="using:Mc3000Recharged.App.ViewModels"
              x:Class="Mc3000Recharged.App.Views.ChartView"
              x:ClassModifier="internal"
@@ -23,31 +24,74 @@
     <Style Selector="DockPanel.neutral ch|LineSample">
       <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
     </Style>
+    <Style Selector="ContentPresenter#ActionArea">
+      <Setter Property="Margin" Value="8,0,0,0" />
+    </Style>
+    <!-- With less room, the switch moves to the second line, so that all quantities fit into the first one. -->
+    <ContainerQuery Name="ChartArea" Query="max-width:780">
+      <Style Selector="ContentPresenter#ActionArea">
+        <Setter Property="Margin" Value="0,0,0,6" />
+      </Style>
+      <Style Selector="Border#LayoutSwitch">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+      </Style>
+    </ContainerQuery>
   </UserControl.Styles>
 
-  <DockPanel Classes.neutral="{Binding HasSlotColors}" VerticalSpacing="6">
+  <DockPanel Container.Name="ChartArea" Container.Sizing="Width" Classes.neutral="{Binding HasSlotColors}" VerticalSpacing="6">
     <DockPanel DockPanel.Dock="Top" HorizontalSpacing="8">
-      <ContentPresenter DockPanel.Dock="Right" VerticalAlignment="Top" Content="{Binding #Root.Action}" />
+      <Grid DockPanel.Dock="Right" VerticalAlignment="Top" ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto">
+        <!-- Without a group name, only the buttons in this panel belong together. -->
+        <Border Name="LayoutSwitch" HorizontalAlignment="Right" Height="34" Padding="3" Background="{DynamicResource WindowBrush}" CornerRadius="8">
+          <StackPanel Orientation="Horizontal" Spacing="2">
+            <RadioButton Name="MixedButton"
+                         AutomationProperties.Name="{DynamicResource Text.MixedChart}"
+                         IsChecked="{Binding IsMixed}"
+                         Theme="{StaticResource SegmentTheme}"
+                         ToolTip.Tip="{DynamicResource Text.MixedChart}">
+              <c:Icon Data="{StaticResource ChartLineIcon}" Size="16" />
+            </RadioButton>
+            <!-- Only makes sense if the chart can show several slots. -->
+            <RadioButton Name="StackedBySlotButton"
+                         AutomationProperties.Name="{DynamicResource Text.StackedBySlot}"
+                         IsChecked="{Binding IsStackedBySlot}"
+                         IsVisible="{Binding CanStackBySlot}"
+                         Theme="{StaticResource SegmentTheme}"
+                         ToolTip.Tip="{DynamicResource Text.StackedBySlot}">
+              <c:Icon Data="{StaticResource ListOrderedIcon}" Size="16" />
+            </RadioButton>
+            <RadioButton Name="StackedByQuantityButton"
+                         AutomationProperties.Name="{DynamicResource Text.StackedByQuantity}"
+                         IsChecked="{Binding IsStackedByQuantity}"
+                         Theme="{StaticResource SegmentTheme}"
+                         ToolTip.Tip="{DynamicResource Text.StackedByQuantity}">
+              <c:Icon Data="{StaticResource Rows3Icon}" Size="16" />
+            </RadioButton>
+          </StackPanel>
+        </Border>
+        <ContentPresenter Name="ActionArea" Grid.Row="0" Grid.Column="1" Content="{Binding #Root.Action}" IsVisible="{Binding #Root.Action, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </Grid>
       <WrapPanel ItemSpacing="8" LineSpacing="6">
-        <ToggleButton Classes="chip" IsChecked="{Binding IsVoltageVisible}">
+        <ToggleButton Classes="chip" IsChecked="{Binding IsVoltageVisible}" PointerEntered="OnQuantityEntered" PointerExited="OnQuantityExited" Tag="{x:Static e:Quantity.Voltage}">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <ch:LineSample VerticalAlignment="Center" Quantity="Voltage" />
             <TextBlock Text="{DynamicResource Text.Voltage}" />
           </StackPanel>
         </ToggleButton>
-        <ToggleButton Classes="chip" IsChecked="{Binding IsCurrentVisible}">
+        <ToggleButton Classes="chip" IsChecked="{Binding IsCurrentVisible}" PointerEntered="OnQuantityEntered" PointerExited="OnQuantityExited" Tag="{x:Static e:Quantity.Current}">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <ch:LineSample VerticalAlignment="Center" Quantity="Current" />
             <TextBlock Text="{DynamicResource Text.Current}" />
           </StackPanel>
         </ToggleButton>
-        <ToggleButton Classes="chip" IsChecked="{Binding IsCapacityVisible}">
+        <ToggleButton Classes="chip" IsChecked="{Binding IsCapacityVisible}" PointerEntered="OnQuantityEntered" PointerExited="OnQuantityExited" Tag="{x:Static e:Quantity.Capacity}">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <ch:LineSample VerticalAlignment="Center" Quantity="Capacity" />
             <TextBlock Text="{DynamicResource Text.Capacity}" />
           </StackPanel>
         </ToggleButton>
-        <ToggleButton Classes="chip" IsChecked="{Binding IsTemperatureVisible}">
+        <ToggleButton Classes="chip" IsChecked="{Binding IsTemperatureVisible}" PointerEntered="OnQuantityEntered" PointerExited="OnQuantityExited" Tag="{x:Static e:Quantity.Temperature}">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <ch:LineSample VerticalAlignment="Center" Quantity="Temperature" />
             <TextBlock Text="{DynamicResource Text.Temperature}" />
@@ -117,11 +161,12 @@
         </StackPanel>
       </WrapPanel>
     </DockPanel>
-    <Panel>
+    <Panel MinHeight="{Binding MinimumHeight}">
       <ch:ChartSurface Name="Chart"
                        Model="{Binding Chart}"
                        StretchHint="{DynamicResource Text.AxisStretchHint}"
                        TimeHint="{DynamicResource Text.AxisTimeHint}" />
+      <ch:ChartLegend Chart="{Binding #Chart}" />
       <ch:ChartPointer Chart="{Binding #Chart}" />
       <TextBlock HorizontalAlignment="Center"
                  VerticalAlignment="Center"

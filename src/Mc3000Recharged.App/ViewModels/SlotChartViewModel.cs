@@ -35,9 +35,9 @@ internal sealed class SlotChartViewModel : ChartViewModel
             settings,
             localizer,
             monitor,
-            hasSlotColors: false,
-            current => current.Quantities,
-            (current, quantities) => current with { Quantities = quantities })
+            isForSeveralSlots: false,
+            current => current.SlotChart,
+            (current, options) => current with { SlotChart = options })
     {
         Slot = monitor.Slots[0];
         Slots = [.. monitor.Slots.Select(slot => new Choice(() => slot.Name, () => Slot == slot, () => Open(slot)))];

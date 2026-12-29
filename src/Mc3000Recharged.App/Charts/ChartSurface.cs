@@ -52,6 +52,12 @@ internal sealed class ChartSurface : Control
     /// <summary>If less than this is left, the next frame of the window is early enough.</summary>
     private static readonly TimeSpan MinimumDelay = TimeSpan.FromMilliseconds(30);
 
+    /// <summary>A curve stands out after this time below the mouse, so that the chart does not flicker while the mouse only crosses it.</summary>
+    private static readonly TimeSpan HighlightDelay = TimeSpan.FromMilliseconds(20);
+
+    /// <summary>Longer, so that the other curves do not appear for a moment on the way from one curve to the next.</summary>
+    private static readonly TimeSpan HighlightEndDelay = TimeSpan.FromMilliseconds(100);
+
     private readonly ChartPlot _plot = new();
 
     /// <summary>Waits until something has visibly moved. With a long time range, that needs only a few frames per minute.</summary>
@@ -60,17 +66,26 @@ internal sealed class ChartSurface : Control
     /// <summary>Runs until the size has not changed for a moment.</summary>
     private readonly DispatcherTimer _resizeTimer = new() { Interval = ResizePause };
 
+    /// <summary>Runs until <see cref="_nextHighlight"/> stands out. The drawing of moving curves must not delay it.</summary>
+    private readonly DispatcherTimer _highlightTimer = new(DispatcherPriority.Input);
+
     private bool _isFrameRequested;
     private ChartColors? _colors;
 
     /// <summary>What was drawn last. Null if it has to be drawn again in any case.</summary>
     private ChartFrame? _frame;
 
+    /// <summary>What the user sees. Its curves are already calculated, so it is fast to find the one below the mouse.</summary>
+    private ChartFrame? _visibleFrame;
+
+    /// <summary>What was below the mouse at last.</summary>
+    private ChartHighlight? _nextHighlight;
+
     /// <summary>Where the user began to move the chart. Null if it is not moved.</summary>
     private Point? _moveStart;
 
     /// <summary>The axis that the user drags. Null if there is none.</summary>
-    private Quantity? _draggedAxis;
+    private ChartAxis? _draggedAxis;
 
     /// <summary>Scrolls the page if the window is too small. Null if there is none.</summary>
     private ScrollViewer? _page;
@@ -113,6 +128,9 @@ internal sealed class ChartSurface : Control
     /// <summary>The values below the mouse. Null if it is not above the curves.</summary>
     internal ChartReadout? Readout => Pointer is { } pointer && _draggedAxis is null && Frame is { } frame ? Model?.Read(frame, pointer) : null;
 
+    /// <summary>The values next to stacked fields or above them: those below the mouse, or the latest ones if it is not above the curves.</summary>
+    internal IReadOnlyList<SlotReadout> Values => Readout?.Slots ?? (Frame is { } frame ? Model?.ReadEnd(frame) : null) ?? [];
+
     /// <summary>The position of the mouse. Null if it is outside.</summary>
     private Point? Pointer { get; set; }
 
@@ -135,6 +153,11 @@ internal sealed class ChartSurface : Control
             _resizeTimer.Stop();
             Redraw();
         };
+        _highlightTimer.Tick += (_, _) =>
+        {
+            _highlightTimer.Stop();
+            Model?.Highlight = _nextHighlight;
+        };
     }
 
     #endregion
@@ -146,6 +169,7 @@ internal sealed class ChartSurface : Control
         // Otherwise, the mouse would only be noticed above the lines.
         context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
         _frame = CreateFrame();
+        _visibleFrame = _frame;
 
         if (_frame is { } frame)
         {
@@ -166,6 +190,8 @@ internal sealed class ChartSurface : Control
             var (oldModel, newModel) = change.GetOldAndNewValue<ChartModel?>();
             oldModel?.Changed -= OnModelChanged;
             newModel?.Changed += OnModelChanged;
+            _visibleFrame = null;
+            _highlightTimer.Stop();
             Redraw();
         }
         else if (change.Property == BoundsProperty)
@@ -191,6 +217,7 @@ internal sealed class ChartSurface : Control
         _page = null;
         _timer.Stop();
         _resizeTimer.Stop();
+        _highlightTimer.Stop();
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -223,6 +250,7 @@ internal sealed class ChartSurface : Control
         }
 
         e.Handled = true;
+        _highlightTimer.Stop();
         var position = e.GetPosition(this);
         var axis = frame.FindAxis(position);
 
@@ -233,10 +261,10 @@ internal sealed class ChartSurface : Control
             return;
         }
 
-        if (axis is { } quantity)
+        if (axis is { } dragged)
         {
-            _draggedAxis = quantity;
-            model.BeginDrag(quantity, GetHeight(frame, position));
+            _draggedAxis = dragged;
+            model.BeginDrag(dragged.Quantity, frame.GetAxisPosition(dragged, position.Y));
         }
         else
         {
@@ -260,9 +288,9 @@ internal sealed class ChartSurface : Control
         var position = e.GetPosition(this);
         Pointer = position;
 
-        if (_draggedAxis is { } quantity)
+        if (_draggedAxis is { } axis)
         {
-            model.Drag(quantity, GetHeight(frame, position));
+            model.Drag(axis.Quantity, frame.GetAxisPosition(axis, position.Y));
         }
         else if (_moveStart is { } start)
         {
@@ -272,6 +300,7 @@ internal sealed class ChartSurface : Control
         else
         {
             ShowHint(frame, position);
+            PrepareHighlight(model, position);
         }
 
         ReadoutChanged?.Invoke(this, EventArgs.Empty);
@@ -293,6 +322,8 @@ internal sealed class ChartSurface : Control
     {
         base.OnPointerExited(e);
         Pointer = null;
+        _highlightTimer.Stop();
+        Model?.Highlight = null;
         ReadoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -308,11 +339,9 @@ internal sealed class ChartSurface : Control
         }
     }
 
-    private static double GetHeight(ChartFrame frame, Point position) => (frame.Plot.Bottom - position.Y) / frame.Plot.Height;
-
-    private static void Reset(ChartModel model, ChartFrame frame, Point position, Quantity? axis)
+    private static void Reset(ChartModel model, ChartFrame frame, Point position, ChartAxis? axis)
     {
-        if (axis is { } quantity)
+        if (axis is { Quantity: var quantity })
         {
             model.ResetAxis(quantity);
         }
@@ -330,9 +359,28 @@ internal sealed class ChartSurface : Control
         ToolTip.SetTip(this, axis is null ? timeHint : StretchHint);
     }
 
+    /// <summary>Lets the curve below the mouse stand out in a moment. Moving along the curve does not make it take longer.</summary>
+    private void PrepareHighlight(ChartModel model, Point position)
+    {
+        var highlight = _visibleFrame?.FindHighlight(position);
+
+        if (highlight == model.Highlight)
+        {
+            _highlightTimer.Stop();
+        }
+        else if (highlight != _nextHighlight || !_highlightTimer.IsEnabled)
+        {
+            _highlightTimer.Stop();
+            _highlightTimer.Interval = highlight is null ? HighlightEndDelay : HighlightDelay;
+            _highlightTimer.Start();
+        }
+
+        _nextHighlight = highlight;
+    }
+
     private void EndDrag()
     {
-        if (_draggedAxis is { } quantity)
+        if (_draggedAxis is { Quantity: var quantity })
         {
             _draggedAxis = null;
             Model?.EndDrag(quantity);
@@ -362,6 +410,11 @@ internal sealed class ChartSurface : Control
         {
             _frame = null;
             InvalidateVisual();
+            ReadoutChanged?.Invoke(this, EventArgs.Empty);
+        }
+        else if (frame.IsStacked)
+        {
+            // The values next to the fields or above them are more precise than the curves.
             ReadoutChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -397,6 +450,7 @@ internal sealed class ChartSurface : Control
         _colors = null;
         _frame = null;
         InvalidateVisual();
+        ReadoutChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private ChartFrame? CreateFrame()

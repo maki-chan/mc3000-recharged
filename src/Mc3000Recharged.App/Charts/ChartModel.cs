@@ -41,13 +41,17 @@ internal sealed class ChartModel
     /// <summary>The slots whose curves are visible.</summary>
     internal IReadOnlyList<ChartSlot> Slots { get; private set; } = [];
 
-    /// <summary>
-    /// True if all curves of a slot have its color, so that there can be several slots. Otherwise, each quantity has its own color.
-    /// </summary>
-    internal bool HasSlotColors { get; init; }
+    /// <summary>True if there can be curves of several slots.</summary>
+    internal bool IsForSeveralSlots { get; init; }
 
-    /// <summary>The index of the slot that stands out from the others, or null.</summary>
-    internal int? HighlightedSlot
+    /// <summary>
+    /// True if all curves of a slot have its color. Otherwise, each quantity has its own color, because there is only one slot in each
+    /// field.
+    /// </summary>
+    internal bool HasSlotColors => IsForSeveralSlots && Layout != ChartLayout.BySlot;
+
+    /// <summary>The curves that stand out from the others, or null.</summary>
+    internal ChartHighlight? Highlight
     {
         get;
         set
@@ -72,6 +76,23 @@ internal sealed class ChartModel
             RaiseChanged();
         }
     } = Quantity.All;
+
+    /// <summary>Decides which curves share a field.</summary>
+    internal ChartLayout Layout
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+
+                // The curves are somewhere else at once, so moving their axes would only be confusing.
+                _shown.Clear();
+                RaiseChanged();
+            }
+        }
+    }
 
     /// <summary>The longest time to show, or null for everything.</summary>
     internal TimeSpan? Range
@@ -130,6 +151,11 @@ internal sealed class ChartModel
 
     /// <summary>False if the user has zoomed or moved anything.</summary>
     internal bool IsAutomatic => _time.IsAutomatic && _scales.Values.All(scale => scale.IsAutomatic);
+
+    /// <summary>The height that the chart needs at least, or 0 if it can have any.</summary>
+    internal double MinimumHeight => Layout == ChartLayout.Mixed ? 0 : ChartGeometry.GetMinimumHeight(Layout, FieldCount);
+
+    private int FieldCount => ChartGeometry.CountFields(Layout, Visible.Count(), Slots.Count(slot => slot.History.HasValues));
 
     /// <summary>The time for all movements.</summary>
     private TimeSpan Now => _clock.GetElapsedTime(_clockStart);
@@ -212,11 +238,13 @@ internal sealed class ChartModel
 
         _time.Latest = Motions.Select(motion => motion.Head).DefaultIfEmpty().Max();
         FitScales();
-        var plotWidth = Math.Max(1, ChartFrame.GetPlotWidth(size, Visible));
+        var plotWidth = Math.Max(1, new ChartGeometry(size, Layout, Visible, []).Plot.Width);
         var end = CurveReducer.MaximumBlockWidth * _time.Span / plotWidth;
 
-        // Pointing to a slot without any curve must not make the others pale.
-        var highlighted = Slots.FirstOrDefault(slot => slot.Index == HighlightedSlot && slot.History.HasValues);
+        // Pointing to a slot or a quantity without any curve must not make the others pale.
+        var hasHighlight = Slots
+            .Where(slot => slot.History.HasValues)
+            .Any(slot => Visible.Any(quantity => Highlight?.Contains(slot.Index, quantity) == true));
 
         return new ChartFrame(
             size,
@@ -226,7 +254,8 @@ internal sealed class ChartModel
             Visible.ToDictionary(quantity => quantity, quantity => _ranges[quantity].Range),
             _scales[Quantity.Temperature].TemperatureUnit,
             HasSlotColors,
-            highlighted?.Index,
+            Layout,
+            hasHighlight ? Highlight : null,
             colors,
             Texts);
     }
@@ -266,6 +295,17 @@ internal sealed class ChartModel
             slots.Max(slot => slot.History.GetBlockDuration(seconds)) is { } duration
                 ? TimeTicks.Format(Math.Ceiling(duration), hasSeconds: true)
                 : null);
+    }
+
+    /// <summary>Returns the latest values of all slots that have any, or those at the right edge if the user holds the chart.</summary>
+    internal IReadOnlyList<SlotReadout> ReadEnd(ChartFrame frame)
+    {
+        return
+        [
+            .. Slots
+                .Where(slot => slot.History.HasValues)
+                .Select(slot => Read(slot, IsLive ? slot.History.Latest : Math.Min(frame.End, slot.History.Latest), tolerance: 0)),
+        ];
     }
 
     /// <param name="seconds">The time that stays at the same position.</param>
@@ -371,6 +411,12 @@ internal sealed class ChartModel
     private void FitScales()
     {
         _shown.IntersectWith(Visible);
+        var stepCount = FieldCount > 1 ? ValueScale.StackedStepCount : ValueScale.DefaultStepCount;
+
+        foreach (var scale in _scales.Values)
+        {
+            scale.StepCount = stepCount;
+        }
 
         if (Slots.Any(slot => slot.History.Count > 0))
         {
@@ -484,7 +530,7 @@ internal sealed class ChartModel
     /// <summary>Returns the distance between the heights of the last two readings in pixels.</summary>
     private double GetRise(ChartFrame frame, ChartSlot slot, Quantity quantity)
     {
-        var area = frame.GetArea(quantity);
+        var area = frame.GetArea(slot, quantity);
         var (previous, latest) = GetLatestValues(slot, quantity, area.GetDuration(CurveReducer.MaximumBlockWidth));
         var rise = Math.Abs(area.GetY(latest) - area.GetY(previous));
 

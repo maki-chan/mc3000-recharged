@@ -12,8 +12,8 @@ internal abstract class ChartViewModel : ObservableObject
 
     private readonly SettingsService _settings;
     private readonly Localizer _localizer;
-    private readonly Func<AppSettings, Quantity> _getQuantities;
-    private readonly Func<AppSettings, Quantity, AppSettings> _setQuantities;
+    private readonly Func<AppSettings, ChartOptions> _getOptions;
+    private readonly Func<AppSettings, ChartOptions, AppSettings> _setOptions;
 
     #endregion
 
@@ -23,6 +23,9 @@ internal abstract class ChartViewModel : ObservableObject
 
     /// <summary>True if all curves of a slot have its color.</summary>
     public bool HasSlotColors => Chart.HasSlotColors;
+
+    /// <summary>True if each slot can have its own field.</summary>
+    public bool CanStackBySlot => Chart.IsForSeveralSlots;
 
     public IReadOnlyList<Choice> TimeRanges => Monitor.TimeRanges;
 
@@ -52,6 +55,30 @@ internal abstract class ChartViewModel : ObservableObject
         set => Show(Quantity.Temperature, value);
     }
 
+    /// <summary>True if all curves share one field. Never set to false, because it is one of several radio buttons.</summary>
+    public bool IsMixed
+    {
+        get => Chart.Layout == ChartLayout.Mixed;
+        set => Arrange(ChartLayout.Mixed, value);
+    }
+
+    /// <summary>True if each slot has its own field. Never set to false, because it is one of several radio buttons.</summary>
+    public bool IsStackedBySlot
+    {
+        get => Chart.Layout == ChartLayout.BySlot;
+        set => Arrange(ChartLayout.BySlot, value);
+    }
+
+    /// <summary>True if each quantity has its own field. Never set to false, because it is one of several radio buttons.</summary>
+    public bool IsStackedByQuantity
+    {
+        get => Chart.Layout == ChartLayout.ByQuantity;
+        set => Arrange(ChartLayout.ByQuantity, value);
+    }
+
+    /// <summary>The height that the chart needs at least, or 0 if it can have any.</summary>
+    public virtual double MinimumHeight => 0;
+
     /// <summary>True if the chart follows the latest readings. The user can hold it without losing any.</summary>
     public bool IsLive
     {
@@ -75,23 +102,23 @@ internal abstract class ChartViewModel : ObservableObject
     /// <param name="settings">The settings of the app.</param>
     /// <param name="localizer">The current language.</param>
     /// <param name="monitor">The slots.</param>
-    /// <param name="hasSlotColors">True if the chart can show several slots.</param>
-    /// <param name="getQuantities">Returns the visible quantities of this chart from the settings.</param>
-    /// <param name="setQuantities">Returns the settings with other visible quantities.</param>
+    /// <param name="isForSeveralSlots">True if the chart can show several slots.</param>
+    /// <param name="getOptions">Returns the part of the settings that belongs to this chart.</param>
+    /// <param name="setOptions">Returns the settings with another part for this chart.</param>
     protected ChartViewModel(
         SettingsService settings,
         Localizer localizer,
         MonitorViewModel monitor,
-        bool hasSlotColors,
-        Func<AppSettings, Quantity> getQuantities,
-        Func<AppSettings, Quantity, AppSettings> setQuantities)
+        bool isForSeveralSlots,
+        Func<AppSettings, ChartOptions> getOptions,
+        Func<AppSettings, ChartOptions, AppSettings> setOptions)
     {
         _settings = settings;
         _localizer = localizer;
-        _getQuantities = getQuantities;
-        _setQuantities = setQuantities;
+        _getOptions = getOptions;
+        _setOptions = setOptions;
         Monitor = monitor;
-        Chart = new ChartModel(CreateTexts()) { HasSlotColors = hasSlotColors };
+        Chart = new ChartModel(CreateTexts()) { IsForSeveralSlots = isForSeveralSlots };
         ResetViewCommand = new Command(Chart.Reset);
         ApplySettings();
 
@@ -104,22 +131,33 @@ internal abstract class ChartViewModel : ObservableObject
 
     #region Private Methods
 
-    private bool IsVisible(Quantity quantity) => _getQuantities(_settings.Current).HasFlag(quantity);
+    private bool IsVisible(Quantity quantity) => _getOptions(_settings.Current).Quantities.HasFlag(quantity);
 
     private void Show(Quantity quantity, bool isVisible)
     {
-        _settings.Change(current =>
-        {
-            var quantities = _getQuantities(current);
+        Change(options => options with { Quantities = isVisible ? options.Quantities | quantity : options.Quantities & ~quantity });
+    }
 
-            return _setQuantities(current, isVisible ? quantities | quantity : quantities & ~quantity);
-        });
+    /// <summary>Does nothing for the radio button that is no longer checked.</summary>
+    private void Arrange(ChartLayout layout, bool isChecked)
+    {
+        if (isChecked)
+        {
+            Change(options => options with { Layout = layout });
+        }
+    }
+
+    private void Change(Func<ChartOptions, ChartOptions> change)
+    {
+        _settings.Change(current => _setOptions(current, change(_getOptions(current))));
     }
 
     private void ApplySettings()
     {
         Chart.Range = _settings.Current.TimeRange.Duration;
-        Chart.Quantities = _getQuantities(_settings.Current);
+        var options = _getOptions(_settings.Current);
+        Chart.Quantities = options.Quantities;
+        Chart.Layout = options.Layout;
     }
 
     private ChartTexts CreateTexts()

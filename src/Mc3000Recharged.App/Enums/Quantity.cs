@@ -34,7 +34,7 @@ internal static class QuantityExtensions
     internal static readonly IReadOnlyList<Quantity> Each =
         [Quantity.Voltage, Quantity.Current, Quantity.Capacity, Quantity.Temperature];
 
-    // Different lines, so that the curves can also be told apart without their colors.
+    // Different lines, because the curves of a slot can have the same color.
     private static readonly float[] CurrentDashes = [8, 4];
     private static readonly float[] CapacityDashes = [2, 3];
     private static readonly float[] TemperatureDashes = [9, 3, 2, 3];

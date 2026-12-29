@@ -25,7 +25,7 @@ public sealed class ChartCurvesTests
         QuantityExtensions.Each.ToDictionary(quantity => quantity, _ => SKColors.Blue),
         [SKColors.Red, SKColors.Blue]);
 
-    private readonly ChartModel _model = new(ChartData.Texts, new TestClock()) { HasSlotColors = true, Range = null };
+    private readonly ChartModel _model = new(ChartData.Texts, new TestClock()) { IsForSeveralSlots = true, Range = null };
 
     #endregion
 

@@ -51,6 +51,15 @@
   <data name="ThinnedOut" xml:space="preserve">
     <value>Ausgedünnt: Spanne innerhalb von {0} h</value>
   </data>
+  <data name="MixedChart" xml:space="preserve">
+    <value>Gemischt: alle Kurven in einem Diagramm</value>
+  </data>
+  <data name="StackedBySlot" xml:space="preserve">
+    <value>Gestapelt nach Slot: ein Diagramm je Slot</value>
+  </data>
+  <data name="StackedByQuantity" xml:space="preserve">
+    <value>Gestapelt nach Messwert: ein Diagramm je Messwert</value>
+  </data>
   <data name="ResetView" xml:space="preserve">
     <value>Ansicht zurücksetzen</value>
   </data>

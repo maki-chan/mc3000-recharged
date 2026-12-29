@@ -55,8 +55,8 @@ public sealed class OverviewChartTests
             before.Should().Equal(true, false, false, false);
             monitor.OverviewChart.Chart.Quantities.Should().Be(Quantity.Voltage | Quantity.Temperature);
             monitor.SlotChart.Chart.Quantities.Should().Be(Quantity.All);
-            settings.OverviewQuantities.Should().Be(Quantity.Voltage | Quantity.Temperature);
-            settings.Quantities.Should().Be(Quantity.All);
+            settings.OverviewChart.Quantities.Should().Be(Quantity.Voltage | Quantity.Temperature);
+            settings.SlotChart.Quantities.Should().Be(Quantity.All);
         });
     }
 
@@ -231,12 +231,103 @@ public sealed class OverviewChartTests
 
             window.MouseMove(GetCenter(card, window));
             Dispatcher.UIThread.RunJobs();
-            var above = monitor.OverviewChart.Chart.HighlightedSlot;
+            var above = monitor.OverviewChart.Chart.Highlight;
             window.MouseMove(new Point(1, 1));
             Dispatcher.UIThread.RunJobs();
 
-            above.Should().Be(2);
-            monitor.OverviewChart.Chart.HighlightedSlot.Should().BeNull();
+            above.Should().Be(new ChartHighlight(2, null));
+            monitor.OverviewChart.Chart.Highlight.Should().BeNull();
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task QuantityButton_MouseAbove_HighlightsItsCurves(bool isSlotPage)
+    {
+        return RunAsync((_, monitor, window) =>
+        {
+            ChartViewModel chart = isSlotPage ? monitor.SlotChart : monitor.OverviewChart;
+
+            if (isSlotPage)
+            {
+                monitor.Slots[0].OpenChartCommand.Execute(null);
+            }
+
+            window.CaptureRenderedFrame();
+            var buttons = FindChart(window).FindAncestorOfType<ChartView>()?.GetVisualDescendants().OfType<ToggleButton>()
+                .Where(button => button.Tag is Quantity)
+                .ToArray() ?? [];
+            var highlights = new List<ChartHighlight?>();
+
+            foreach (var button in buttons)
+            {
+                window.MouseMove(GetCenter(button, window));
+                Dispatcher.UIThread.RunJobs();
+                highlights.Add(chart.Chart.Highlight);
+            }
+
+            window.MouseMove(new Point(1, 1));
+            Dispatcher.UIThread.RunJobs();
+
+            highlights.Should().Equal(QuantityExtensions.Each.Select(quantity => (ChartHighlight?)new ChartHighlight(null, quantity)));
+            chart.Chart.Highlight.Should().BeNull();
+        });
+    }
+
+    [Fact]
+    public Task Curve_MouseAbove_IsHighlightedUntilTheMouseLeaves()
+    {
+        return RunAsync(async (_, monitor, window) =>
+        {
+            monitor.Slots[1].IsSelected = true;
+            await SettleAsync(window);
+            var chart = FindChart(window);
+            var model = monitor.OverviewChart.Chart;
+            var slot = model.Slots[0];
+
+            // Only a short time has passed, so the curve ends near the left edge.
+            await TestApp.WaitUntilAsync(() => chart.Frame?.Reduce(slot, Quantity.Voltage).End is not null);
+            window.CaptureRenderedFrame();
+            var end = chart.Frame?.Reduce(slot, Quantity.Voltage).End ?? default;
+            window.MouseMove(chart.TranslatePoint(new Point(end.X, end.Y), window) ?? default);
+            await TestApp.WaitUntilAsync(() => model.Highlight is not null);
+            var above = model.Highlight;
+            window.MouseMove(new Point(1, 1));
+            Dispatcher.UIThread.RunJobs();
+
+            above.Should().Be(new ChartHighlight(1, Quantity.Voltage));
+            model.Highlight.Should().BeNull();
+        });
+    }
+
+    [Fact]
+    public Task Curve_MouseKeepsMovingAlong_IsHighlightedMeanwhile()
+    {
+        return RunAsync(async (_, monitor, window) =>
+        {
+            var chart = FindChart(window);
+            var model = monitor.OverviewChart.Chart;
+            var curve = new ReducedCurve([]);
+            await TestApp.WaitUntilAsync(() =>
+            {
+                window.CaptureRenderedFrame();
+                curve = chart.Frame?.Reduce(model.Slots[1], Quantity.Voltage) ?? curve;
+
+                return curve.End is not null;
+            });
+            var end = curve.End ?? default;
+            var step = 0;
+
+            // The mouse never rests, so this only ends if the curve does not wait for that.
+            await TestApp.WaitUntilAsync(() =>
+            {
+                window.MouseMove(chart.TranslatePoint(new Point(end.X + (step++ % 2), end.Y), window) ?? default);
+
+                return model.Highlight is not null;
+            });
+
+            model.Highlight.Should().Be(new ChartHighlight(1, Quantity.Voltage));
         });
     }
 
@@ -260,15 +351,81 @@ public sealed class OverviewChartTests
     }
 
     [Theory]
-    [InlineData(nameof(AppLanguage.English), false)]
-    [InlineData(nameof(AppLanguage.German), false)]
-    [InlineData(nameof(AppLanguage.English), true)]
-    [InlineData(nameof(AppLanguage.German), true)]
-    public Task Enlarged_SmallestWindow_IsCompletelyVisible(string language, bool isSelected)
+    [InlineData("StackedBySlotButton", nameof(ChartLayout.BySlot))]
+    [InlineData("StackedByQuantityButton", nameof(ChartLayout.ByQuantity))]
+    public Task StackedButton_Clicked_OnlyChangesThisChartAndIsRemembered(string button, string layout)
+    {
+        return RunAsync((session, monitor, window) =>
+        {
+            var (overview, slotChart) = (monitor.OverviewChart, monitor.SlotChart);
+
+            Click(window, FindSwitch(window, button));
+            var layouts = (overview.Chart.Layout, slotChart.Chart.Layout);
+            var stored = session.Settings.Current.OverviewChart;
+            var checkedButtons = (FindSwitch(window, "MixedButton").IsChecked, FindSwitch(window, button).IsChecked);
+            Click(window, FindSwitch(window, "MixedButton"));
+
+            layouts.Should().Be((Enum.Parse<ChartLayout>(layout), ChartLayout.Mixed));
+            stored.Should().Be(new ChartOptions(Quantity.Voltage, Enum.Parse<ChartLayout>(layout)));
+            checkedButtons.Should().Be((false, true));
+            overview.Chart.Layout.Should().Be(ChartLayout.Mixed);
+            session.Settings.Current.OverviewChart.Layout.Should().Be(ChartLayout.Mixed);
+        });
+    }
+
+    [Theory]
+    [InlineData(1280, 840, false)]
+    [InlineData(1280, 840, true)]
+    [InlineData(1100, 650, false)]
+    [InlineData(1100, 650, true)]
+    public Task Stacked_AllQuantities_HaveRoomAndShowTheValuesOfAllSlots(int width, int height, bool isBySlot)
+    {
+        return RunAsync(async (_, monitor, window) =>
+        {
+            var smallestField = isBySlot ? 33.9 : 44.9;
+            window.Width = width;
+            window.Height = height;
+            var overview = monitor.OverviewChart;
+            overview.IsCurrentVisible = overview.IsCapacityVisible = overview.IsTemperatureVisible = true;
+            overview.IsStackedBySlot = isBySlot;
+            overview.IsStackedByQuantity = !isBySlot;
+            await SettleAsync(window);
+            FindPage(window).ScrollToEnd();
+            await SettleAsync(window);
+            var chart = FindChart(window);
+            var frame = chart.Frame;
+            var latest = chart.Values;
+
+            var plot = frame?.Plot ?? default;
+            window.MouseMove(chart.TranslatePoint(new Point(plot.Left + 1, plot.Center.Y), window) ?? default);
+            window.CaptureRenderedFrame();
+
+            (frame?.Fields).Should().HaveCount(4).And.OnlyContain(field => field.Height >= smallestField);
+            latest.Select(slot => slot.Slot.Index).Should().Equal(0, 1, 2, 3);
+            latest.Should().OnlyContain(slot => slot.Values.Count == 4 && slot.Values.All(value => !value.Value.IsEmpty));
+            chart.Readout.Should().NotBeNull();
+            chart.Values.Should().HaveCount(4);
+        });
+    }
+
+    [Theory]
+    [InlineData(nameof(AppLanguage.English), false, nameof(ChartLayout.Mixed))]
+    [InlineData(nameof(AppLanguage.German), false, nameof(ChartLayout.Mixed))]
+    [InlineData(nameof(AppLanguage.English), true, nameof(ChartLayout.Mixed))]
+    [InlineData(nameof(AppLanguage.German), true, nameof(ChartLayout.Mixed))]
+    [InlineData(nameof(AppLanguage.German), false, nameof(ChartLayout.BySlot))]
+    [InlineData(nameof(AppLanguage.German), false, nameof(ChartLayout.ByQuantity))]
+    public Task Enlarged_SmallestWindow_IsCompletelyVisible(string language, bool isSelected, string layout)
     {
         return RunAsync(async (session, monitor, window) =>
         {
-            session.Settings.Change(settings => settings with { Language = Enum.Parse<AppLanguage>(language) });
+            var overview = monitor.OverviewChart;
+            overview.IsCurrentVisible = overview.IsCapacityVisible = overview.IsTemperatureVisible = layout != nameof(ChartLayout.Mixed);
+            session.Settings.Change(settings => settings with
+            {
+                Language = Enum.Parse<AppLanguage>(language),
+                OverviewChart = settings.OverviewChart with { Layout = Enum.Parse<ChartLayout>(layout) },
+            });
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             monitor.Slots[0].IsSelected = isSelected;
@@ -441,6 +598,12 @@ public sealed class OverviewChartTests
     private static ChartSurface FindChart(MainWindow window) => window.GetVisualDescendants().OfType<ChartSurface>().Single(chart => chart.IsEffectivelyVisible);
 
     private static ScrollViewer FindPage(MainWindow window) => window.GetVisualDescendants().OfType<ScrollViewer>().Single(viewer => viewer.Name == "Overview");
+
+    /// <summary>Returns one of the buttons that arrange the visible chart.</summary>
+    private static RadioButton FindSwitch(MainWindow window, string name)
+    {
+        return window.GetVisualDescendants().OfType<RadioButton>().Single(button => button.Name == name && button.IsEffectivelyVisible);
+    }
 
     private static Button FindButton(MainWindow window, string name) => window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name);
 

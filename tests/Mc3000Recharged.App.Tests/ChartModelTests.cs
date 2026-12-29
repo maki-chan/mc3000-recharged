@@ -20,7 +20,7 @@ public sealed class ChartModelTests
     #region Fields
 
     /// <summary>The curves have 1000 pixels then, because there are two axes on each side.</summary>
-    private static readonly Size Size = new(1000 + (4 * ChartFrame.AxisWidth), 568);
+    private static readonly Size Size = new(1000 + (4 * ChartGeometry.AxisWidth), 568);
 
     private static readonly ChartColors Colors = new(
         SKColors.Black, SKColors.Gray, SKColors.Silver, SKColors.White, QuantityExtensions.Each.ToDictionary(quantity => quantity, _ => SKColors.Blue), []);
@@ -142,7 +142,7 @@ public sealed class ChartModelTests
         _clock.Advance(5);
         var frame = CreateFrame();
 
-        GetEnd().Should().BeApproximately(frame.GetArea(Quantity.Voltage).GetY(1.9f), 0.1f);
+        GetEnd().Should().BeApproximately(frame.GetArea(_model.Slots[0], Quantity.Voltage).GetY(1.9f), 0.1f);
     }
 
     [Fact]
@@ -336,8 +336,8 @@ public sealed class ChartModelTests
         frame.End.Should().BeGreaterThanOrEqualTo(100);
         frame.Ranges[Quantity.Voltage].Lowest.Should().BeLessThanOrEqualTo(1.4);
         frame.Ranges[Quantity.Voltage].Highest.Should().BeGreaterThanOrEqualTo(4.1);
-        frame.Reduce(_model.Slots[0], Quantity.Voltage).End?.X.Should().BeApproximately(frame.GetArea(Quantity.Voltage).GetX(frame.Slots[0].Head), 0.01f);
-        frame.Reduce(other, Quantity.Voltage).End?.X.Should().BeApproximately(frame.GetArea(Quantity.Voltage).GetX(100), 0.01f);
+        frame.Reduce(_model.Slots[0], Quantity.Voltage).End?.X.Should().BeApproximately(frame.GetArea(_model.Slots[0], Quantity.Voltage).GetX(frame.Slots[0].Head), 0.01f);
+        frame.Reduce(other, Quantity.Voltage).End?.X.Should().BeApproximately(frame.GetArea(_model.Slots[0], Quantity.Voltage).GetX(100), 0.01f);
     }
 
     [Fact]
@@ -382,7 +382,7 @@ public sealed class ChartModelTests
         _clock.Advance(10);
         var frame = CreateFrame();
 
-        var readout = _model.Read(frame, new Point(frame.GetArea(Quantity.Voltage).GetX(80), frame.Plot.Center.Y));
+        var readout = _model.Read(frame, new Point(frame.GetArea(_model.Slots[0], Quantity.Voltage).GetX(80), frame.Plot.Center.Y));
 
         // The first slot has no readings any more, and the last one never had any.
         readout?.Slots.Select(slot => slot.Slot.Index).Should().Equal(0, 3);
@@ -391,36 +391,155 @@ public sealed class ChartModelTests
     }
 
     [Fact]
-    public void HighlightedSlot_WithoutCurve_IsIgnored()
+    public void Highlight_WithoutCurve_IsIgnored()
     {
         AddSlot(4100, 100);
         Read(10, 1, 1);
 
-        _model.HighlightedSlot = 2;
+        _model.Highlight = new ChartHighlight(2, null);
         var hidden = CreateFrame();
-        _model.HighlightedSlot = 3;
+        _model.Highlight = new ChartHighlight(3, null);
         var visible = CreateFrame();
 
-        hidden.HighlightedSlot.Should().BeNull();
-        visible.HighlightedSlot.Should().Be(3);
+        hidden.Highlight.Should().BeNull();
+        visible.Highlight.Should().Be(new ChartHighlight(3, null));
         visible.LooksLike(hidden, Step).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(nameof(ChartLayout.Mixed), true, 3, true)]
+    [InlineData(nameof(ChartLayout.BySlot), true, null, true)]
+    [InlineData(nameof(ChartLayout.BySlot), false, 3, true)]
+    [InlineData(nameof(ChartLayout.ByQuantity), true, 3, false)]
+    public void FindHighlight_NearACurve_DependsOnTheLayout(string layout, bool hasAllQuantities, int? slot, bool isOneQuantity)
+    {
+        const int distance = 4;
+        var added = AddSlot(4100, 100);
+        Read(100, 1, 1);
+        _model.Range = null;
+        (_model.Quantities, _model.Layout) = (hasAllQuantities ? Quantity.All : Quantity.Voltage, Enum.Parse<ChartLayout>(layout));
+        var frame = CreateFrame();
+        var x = (float)frame.Plot.Center.X;
+        var y = frame.Reduce(added, Quantity.Voltage).FindY(x).GetValueOrDefault();
+
+        var near = frame.FindHighlight(new Point(x, y + distance));
+
+        near.Should().Be(new ChartHighlight(slot, isOneQuantity ? Quantity.Voltage : null));
+        frame.FindHighlight(new Point(frame.Plot.Left - 1, y)).Should().BeNull();
+    }
+
+    [Fact]
+    public void FindHighlight_OnlySlotByQuantity_IsOneCurve()
+    {
+        Read(100, 1, 1);
+        _model.Range = null;
+        _model.Layout = ChartLayout.ByQuantity;
+        var frame = CreateFrame();
+        var x = (float)frame.Plot.Center.X;
+        var y = frame.Reduce(_model.Slots[0], Quantity.Capacity).FindY(x).GetValueOrDefault();
+
+        frame.FindHighlight(new Point(x, y)).Should().Be(new ChartHighlight(_model.Slots[0].Index, Quantity.Capacity));
+    }
+
+    [Fact]
+    public void FindHighlight_FarFromAllCurves_ReturnsNull()
+    {
+        Read(100, 1, 1);
+        _model.Range = null;
+        _model.Quantities = Quantity.Capacity;
+        var frame = CreateFrame();
+        var x = (float)frame.Plot.Center.X;
+        var y = frame.Reduce(_model.Slots[0], Quantity.Capacity).FindY(x).GetValueOrDefault();
+
+        frame.FindHighlight(new Point(x, y + 10)).Should().BeNull();
+        frame.FindHighlight(new Point(x, y - 10)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(500, 8.5f, 9.5f)]
+    [InlineData(34, 8, 9)]
+    public void FindHighlight_AnyFieldHeight_LeavesRoomWithoutAnyCurve(int height, float near, float far)
+    {
+        Read(100, 1, 1);
+        (_model.Range, _model.Quantities) = (null, Quantity.Capacity);
+        var margin = Size.Height - CreateFrame().Plot.Height;
+        var frame = _model.CreateFrame(Size.WithHeight(height + margin), Colors);
+        var x = (float)frame.Plot.Center.X;
+        var y = frame.Reduce(_model.Slots[0], Quantity.Capacity).FindY(x).GetValueOrDefault();
+
+        // Towards the middle, so that the point is inside of the field.
+        var direction = y > frame.Plot.Center.Y ? -1 : 1;
+
+        frame.Plot.Height.Should().Be(height);
+        frame.FindHighlight(new Point(x, y + (direction * near))).Should().NotBeNull();
+        frame.FindHighlight(new Point(x, y + (direction * far))).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(5.5f, true)]
+    [InlineData(8, false)]
+    public void FindHighlight_BetweenTwoCurves_PrefersTheHighlightedOne(float position, bool isKept)
+    {
+        const float distance = 10;
+        var other = AddSlot(1405, 100);
+        Read(100, 1, 1);
+        (_model.Range, _model.Quantities) = (null, Quantity.Voltage);
+        var first = _model.Slots[0];
+        var (upper, lower) = FindHeights(CreateFrame());
+
+        // Zooms the axis until the curves have the right distance.
+        _model.BeginDrag(Quantity.Voltage, 0);
+        _model.Highlight = new ChartHighlight(first.Index, Quantity.Voltage);
+        var frame = CreateFrame();
+
+        for (var drag = 0d; lower - upper < distance && drag > -50; drag -= 0.01)
+        {
+            _model.Drag(Quantity.Voltage, drag);
+            frame = CreateFrame();
+            (upper, lower) = FindHeights(frame);
+        }
+
+        var share = position / distance;
+        var highlight = frame.FindHighlight(new Point(frame.Plot.Center.X, float.Lerp(lower, upper, share)));
+
+        highlight?.Slot.Should().Be(isKept ? first.Index : other.Index);
+
+        (float Upper, float Lower) FindHeights(ChartFrame current)
+        {
+            var x = (float)current.Plot.Center.X;
+
+            return (current.Reduce(other, Quantity.Voltage).FindY(x).GetValueOrDefault(), current.Reduce(first, Quantity.Voltage).FindY(x).GetValueOrDefault());
+        }
+    }
+
+    [Fact]
+    public void GetDistance_SteepLine_IsNotOnlyMeasuredVertically()
+    {
+        const float maximum = 6;
+        var curve = new ReducedCurve([[new SKPoint(0, 0), new SKPoint(50, 0), new SKPoint(50, 100)], [new SKPoint(80, 100)]]);
+
+        curve.GetDistance(new SKPoint(54, 50), maximum).Should().BeApproximately(4, 0.001f);
+        curve.GetDistance(new SKPoint(20, 3), maximum).Should().BeApproximately(3, 0.001f);
+        curve.GetDistance(new SKPoint(83, 104), maximum).Should().BeApproximately(5, 0.001f);
+        curve.GetDistance(new SKPoint(65, 100), maximum).Should().Be(float.PositiveInfinity);
+        curve.GetDistance(new SKPoint(20, 7), maximum).Should().Be(float.PositiveInfinity);
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData(0)]
     [InlineData(3)]
-    public Task Render_HighlightedSlot_StandsOut(int? highlighted)
+    public Task Render_Highlight_StandsOut(int? highlighted)
     {
         // The fonts are part of the app.
         return TestApp.RunAsync(() =>
         {
-            var model = new ChartModel(ChartData.Texts, _clock) { HasSlotColors = true, Quantities = Quantity.Voltage };
+            var model = new ChartModel(ChartData.Texts, _clock) { IsForSeveralSlots = true, Quantities = Quantity.Voltage };
             var first = ChartData.CreateHistory(Enumerable.Repeat(1400, 100));
             var second = ChartData.CreateHistory(Enumerable.Repeat(4100, 100));
             SKColor[] slots = [SKColors.Red, SKColors.Lime, SKColors.Yellow, SKColors.Blue];
             model.Show([new ChartSlot(0, first), new ChartSlot(3, second)], keepsView: false);
-            model.HighlightedSlot = highlighted;
+            model.Highlight = highlighted is null ? null : new ChartHighlight(highlighted, null);
 
             using var surface = SKSurface.Create(new SKImageInfo((int)Size.Width, (int)Size.Height));
             new ChartPlot().Render(surface.Canvas, model.CreateFrame(Size, Colors with { Slots = slots }));
