@@ -83,7 +83,8 @@ internal sealed class ChartPlot
         {
             axis.IsVisible = frame.Ranges.TryGetValue(quantity, out var range);
             axis.Unit = quantity.GetUnit(frame.TemperatureUnit);
-            axis.LineColor = frame.Colors.Quantities[quantity];
+            axis.LineColor = frame.HasSlotColors ? frame.Colors.Grid : frame.Colors.Quantities[quantity];
+            axis.SampleColor = frame.HasSlotColors ? frame.Colors.MutedText : frame.Colors.Quantities[quantity];
             axis.TextColor = frame.Colors.MutedText;
             axis.UnitColor = frame.Colors.Text;
 

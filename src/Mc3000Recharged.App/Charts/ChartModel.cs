@@ -11,7 +11,10 @@ internal sealed class ChartModel
     private readonly TimeProvider _clock;
     private readonly long _clockStart;
     private readonly TimeView _time = new();
-    private readonly LiveMotion _live = new();
+
+    /// <summary>The motion of each slot that was visible before, because it knows how often there are new readings.</summary>
+    private readonly Dictionary<SlotHistory, LiveMotion> _motions = [];
+
     private readonly Dictionary<Quantity, ValueScale> _scales =
         QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => new ValueScale(quantity));
 
@@ -35,26 +38,30 @@ internal sealed class ChartModel
 
     #region Properties
 
-    /// <summary>The readings to show. Another slot is always shown from the beginning.</summary>
-    internal SlotHistory History
+    /// <summary>The slots whose curves are visible.</summary>
+    internal IReadOnlyList<ChartSlot> Slots { get; private set; } = [];
+
+    /// <summary>
+    /// True if all curves of a slot have its color, so that there can be several slots. Otherwise, each quantity has its own color.
+    /// </summary>
+    internal bool HasSlotColors { get; init; }
+
+    /// <summary>The index of the slot that stands out from the others, or null.</summary>
+    internal int? HighlightedSlot
     {
         get;
         set
         {
-            if (field == value)
+            if (field != value)
             {
-                return;
+                field = value;
+                RaiseChanged();
             }
-
-            field.Changed -= OnHistoryChanged;
-            field = value;
-            field.Changed += OnHistoryChanged;
-            _live.Show(value);
-            _shown.Clear();
-            ApplyTemperatureUnit();
-            Reset();
         }
-    } = new();
+    }
+
+    /// <summary>False if there was never a battery in any of the visible slots.</summary>
+    internal bool HasValues => Slots.Any(slot => slot.History.HasValues);
 
     internal Quantity Quantities
     {
@@ -116,7 +123,7 @@ internal sealed class ChartModel
             if (field != value)
             {
                 field = value;
-                _live.Show(History);
+                ShowLatest();
             }
         }
     }
@@ -126,6 +133,8 @@ internal sealed class ChartModel
 
     /// <summary>The time for all movements.</summary>
     private TimeSpan Now => _clock.GetElapsedTime(_clockStart);
+
+    private IEnumerable<LiveMotion> Motions => Slots.Select(slot => _motions[slot.History]);
 
     private IEnumerable<Quantity> Visible => QuantityExtensions.Each.Where(quantity => Quantities.HasFlag(quantity));
 
@@ -146,40 +155,80 @@ internal sealed class ChartModel
 
     #region Internal Methods
 
+    /// <summary>Shows the curves of these slots.</summary>
+    /// <param name="slots">The slots, beginning with the most important one.</param>
+    /// <param name="keepsView">False to show everything from the beginning again.</param>
+    internal void Show(IReadOnlyList<ChartSlot> slots, bool keepsView)
+    {
+        if (Slots.SequenceEqual(slots))
+        {
+            return;
+        }
+
+        foreach (var slot in Slots.Except(slots))
+        {
+            slot.History.Changed -= OnHistoryChanged;
+        }
+
+        foreach (var slot in slots.Except(Slots))
+        {
+            slot.History.Changed += OnHistoryChanged;
+            _motions.TryAdd(slot.History, new LiveMotion());
+            _motions[slot.History].Show(slot.History);
+        }
+
+        Slots = slots;
+
+        if (slots.Select(slot => slot.History).Where(history => history.Count > 0).MaxBy(history => history.Latest) is { } latest)
+        {
+            ApplyTemperatureUnit(latest);
+        }
+
+        if (keepsView)
+        {
+            RaiseChanged();
+        }
+        else
+        {
+            _shown.Clear();
+            Reset();
+        }
+    }
+
     /// <summary>Returns what to draw now.</summary>
     internal ChartFrame CreateFrame(Size size, ChartColors colors)
     {
-        lock (History.Sync)
+        if (IsAnimated)
         {
-            if (IsAnimated)
+            foreach (var motion in Motions)
             {
-                _live.Advance(Now);
+                motion.Advance(Now);
             }
-            else
-            {
-                _live.Show(History);
-            }
-
-            _time.Latest = _live.Head;
-            FitScales();
-            var plotWidth = Math.Max(1, ChartFrame.GetPlotWidth(size, Visible));
-            var end = CurveReducer.MaximumBlockWidth * _time.Span / plotWidth;
-
-            return new ChartFrame(
-                size,
-                History,
-                _time.Start,
-                _time.End,
-                Visible.ToDictionary(quantity => quantity, quantity => _ranges[quantity].Range),
-                _scales[Quantity.Temperature].TemperatureUnit,
-                _live.Head,
-                _live.Count,
-                _live.PreviousCount,
-                _live.Blend,
-                Visible.ToDictionary(quantity => quantity, quantity => GetLatestValue(quantity, end)),
-                colors,
-                Texts);
         }
+        else
+        {
+            ShowLatest();
+        }
+
+        _time.Latest = Motions.Select(motion => motion.Head).DefaultIfEmpty().Max();
+        FitScales();
+        var plotWidth = Math.Max(1, ChartFrame.GetPlotWidth(size, Visible));
+        var end = CurveReducer.MaximumBlockWidth * _time.Span / plotWidth;
+
+        // Pointing to a slot without any curve must not make the others pale.
+        var highlighted = Slots.FirstOrDefault(slot => slot.Index == HighlightedSlot && slot.History.HasValues);
+
+        return new ChartFrame(
+            size,
+            [.. Slots.Select(slot => CreateState(slot, end))],
+            _time.Start,
+            _time.End,
+            Visible.ToDictionary(quantity => quantity, quantity => _ranges[quantity].Range),
+            _scales[Quantity.Temperature].TemperatureUnit,
+            HasSlotColors,
+            highlighted?.Index,
+            colors,
+            Texts);
     }
 
     /// <summary>
@@ -194,41 +243,29 @@ internal sealed class ChartModel
             return TimeSpan.Zero;
         }
 
-        // The curves may also grow outside of the visible part.
-        if (!_live.IsRunning || !frame.IsDrawable || frame.End < _live.Head)
-        {
-            return null;
-        }
-
-        var distance = _live.Distance / (frame.End - frame.Start) * frame.Plot.Width;
-
-        if (_live.Blend < 1)
-        {
-            distance = Visible.Select(quantity => GetRise(frame, quantity)).Append(distance).Max();
-        }
-
-        return distance < step ? null : _live.Duration * (step / distance);
+        // Null values do not count.
+        return frame.IsDrawable ? Slots.Min(slot => GetDelay(frame, slot, step)) : null;
     }
 
     /// <summary>Returns the values at a point, or null if it is outside of the axes.</summary>
     internal ChartReadout? Read(ChartFrame frame, Point pointer)
     {
-        if (!frame.IsDrawable || !frame.Plot.Contains(pointer) || !History.HasValues)
+        if (!frame.IsDrawable || !frame.Plot.Contains(pointer) || !HasValues)
         {
             return null;
         }
 
         var seconds = frame.GetSeconds(pointer.X);
         var tolerance = (frame.End - frame.Start) / frame.Plot.Width / 2;
+        var slots = Slots.Where(slot => slot.History.HasValues).ToArray();
 
-        lock (History.Sync)
-        {
-            return new ChartReadout(
-                pointer,
-                TimeTicks.Format(seconds, hasSeconds: true),
-                [.. Visible.Select(quantity => (quantity, History.Find(quantity, seconds, tolerance)))],
-                History.GetBlockDuration(seconds) is { } duration ? TimeTicks.Format(Math.Ceiling(duration), hasSeconds: true) : null);
-        }
+        return new ChartReadout(
+            pointer,
+            TimeTicks.Format(seconds, hasSeconds: true),
+            [.. slots.Select(slot => Read(slot, seconds, tolerance))],
+            slots.Max(slot => slot.History.GetBlockDuration(seconds)) is { } duration
+                ? TimeTicks.Format(Math.Ceiling(duration), hasSeconds: true)
+                : null);
     }
 
     /// <param name="seconds">The time that stays at the same position.</param>
@@ -241,7 +278,7 @@ internal sealed class ChartModel
 
     internal void BeginMove()
     {
-        _live.Hold(Now);
+        Hold();
         _moveStart = _time.Start;
     }
 
@@ -258,7 +295,7 @@ internal sealed class ChartModel
     /// <param name="position">Where the axis is held, from 0 at the bottom to 1 at the top.</param>
     internal void BeginDrag(Quantity quantity, double position)
     {
-        _live.Hold(Now);
+        Hold();
         _scales[quantity].BeginDrag(position);
     }
 
@@ -304,9 +341,30 @@ internal sealed class ChartModel
 
     #region Private Methods
 
+    private void ShowLatest()
+    {
+        foreach (var slot in Slots)
+        {
+            _motions[slot.History].Show(slot.History);
+        }
+    }
+
+    private void Hold()
+    {
+        foreach (var motion in Motions)
+        {
+            motion.Hold(Now);
+        }
+    }
+
+    /// <summary>Also for slots that were hidden while the user dragged something.</summary>
     private void Release()
     {
-        _live.Release(History, Now);
+        foreach (var (history, motion) in _motions)
+        {
+            motion.Release(history, Now);
+        }
+
         RaiseChanged();
     }
 
@@ -314,7 +372,7 @@ internal sealed class ChartModel
     {
         _shown.IntersectWith(Visible);
 
-        if (History.Count > 0)
+        if (Slots.Any(slot => slot.History.Count > 0))
         {
             FitToValues();
         }
@@ -326,7 +384,7 @@ internal sealed class ChartModel
             _ranges[quantity].MoveTo(scale.Range, Now, IsAnimated && scale.IsAutomatic && _shown.Contains(quantity));
         }
 
-        if (History.HasValues)
+        if (HasValues)
         {
             _shown.UnionWith(Visible);
         }
@@ -335,66 +393,120 @@ internal sealed class ChartModel
     private void FitToValues()
     {
         // The curves go on to the readings next to the edges, so those have to fit as well.
-        var first = Math.Max(0, History.FindFirst(_time.Start) - 1);
-        var last = Math.Min(History.Count - 1, History.FindFirst(_time.End));
+        var parts = Slots
+            .Where(slot => slot.History.Count > 0)
+            .Select(slot => (
+                slot.History,
+                First: Math.Max(0, slot.History.FindFirst(_time.Start) - 1),
+                Last: Math.Min(slot.History.Count - 1, slot.History.FindFirst(_time.End))))
+            .ToArray();
 
         foreach (var quantity in Visible)
         {
-            var block = History[quantity].Summarize(first, last);
+            var blocks = parts
+                .Select(part => part.History[quantity].Summarize(part.First, part.Last))
+                .Where(block => !block.IsEmpty)
+                .ToArray();
 
-            if (!block.IsEmpty)
+            if (blocks.Length > 0)
             {
                 var scale = _scales[quantity];
-                scale.Fit(quantity.ToAxis(block.Lowest, scale.TemperatureUnit), quantity.ToAxis(block.Highest, scale.TemperatureUnit));
+                scale.Fit(
+                    quantity.ToAxis(blocks.Min(block => block.Lowest), scale.TemperatureUnit),
+                    quantity.ToAxis(blocks.Max(block => block.Highest), scale.TemperatureUnit));
             }
         }
     }
 
-    /// <summary>Returns the value at the end of the curve, which is still on its way to the latest reading.</summary>
-    /// <param name="quantity">The curve.</param>
+    /// <param name="slot">The slot.</param>
     /// <param name="duration">The time that is drawn as one point, in seconds.</param>
-    private float GetLatestValue(Quantity quantity, double duration)
+    private ChartSlotState CreateState(ChartSlot slot, double duration)
     {
-        if (_live.Count == 0)
+        var motion = _motions[slot.History];
+
+        return new ChartSlotState(
+            slot,
+            motion.Head,
+            motion.Count,
+            motion.PreviousCount,
+            motion.Blend,
+            Visible.ToDictionary(quantity => quantity, quantity => GetLatestValue(slot, quantity, duration)));
+    }
+
+    /// <summary>Returns the value at the end of the curve, which is still on its way to the latest reading.</summary>
+    private float GetLatestValue(ChartSlot slot, Quantity quantity, double duration)
+    {
+        if (_motions[slot.History] is not { Count: > 0 } motion)
         {
             return float.NaN;
         }
 
-        var (previous, latest) = GetLatestValues(quantity, duration);
+        var (previous, latest) = GetLatestValues(slot, quantity, duration);
 
-        return float.IsNaN(previous) ? latest : float.Lerp(previous, latest, (float)_live.Blend);
+        return float.IsNaN(previous) ? latest : float.Lerp(previous, latest, (float)motion.Blend);
     }
 
-    private (float Previous, float Latest) GetLatestValues(Quantity quantity, double duration)
+    private (float Previous, float Latest) GetLatestValues(ChartSlot slot, Quantity quantity, double duration)
     {
-        return (GetValue(_live.PreviousCount), GetValue(_live.Count));
+        var motion = _motions[slot.History];
+
+        return (GetValue(motion.PreviousCount), GetValue(motion.Count));
 
         float GetValue(int count)
         {
-            var block = History.SummarizeEnd(quantity, count - 1, duration);
+            var block = slot.History.SummarizeEnd(quantity, count - 1, duration);
 
             return block.IsEmpty ? float.NaN : block.Mean;
         }
     }
 
+    /// <summary>Returns how long the curves of one slot can stay as they are.</summary>
+    private TimeSpan? GetDelay(ChartFrame frame, ChartSlot slot, double step)
+    {
+        var motion = _motions[slot.History];
+
+        // The curves may also grow outside of the visible part.
+        if (!motion.IsRunning || frame.End < motion.Head)
+        {
+            return null;
+        }
+
+        var distance = motion.Distance / (frame.End - frame.Start) * frame.Plot.Width;
+
+        if (motion.Blend < 1)
+        {
+            distance = Visible.Select(quantity => GetRise(frame, slot, quantity)).Append(distance).Max();
+        }
+
+        return distance < step ? null : motion.Duration * (step / distance);
+    }
+
     /// <summary>Returns the distance between the heights of the last two readings in pixels.</summary>
-    private double GetRise(ChartFrame frame, Quantity quantity)
+    private double GetRise(ChartFrame frame, ChartSlot slot, Quantity quantity)
     {
         var area = frame.GetArea(quantity);
-        var (previous, latest) = GetLatestValues(quantity, area.GetDuration(CurveReducer.MaximumBlockWidth));
+        var (previous, latest) = GetLatestValues(slot, quantity, area.GetDuration(CurveReducer.MaximumBlockWidth));
         var rise = Math.Abs(area.GetY(latest) - area.GetY(previous));
 
         return float.IsNaN(rise) ? 0 : rise;
     }
 
-    /// <summary>Shows the temperature in the unit of the charger, which can be changed there at any time.</summary>
-    private void ApplyTemperatureUnit()
+    private SlotReadout Read(ChartSlot slot, double seconds, double tolerance)
+    {
+        return new SlotReadout(slot, [.. Visible.Select(quantity => (quantity, slot.History.Find(quantity, seconds, tolerance)))]);
+    }
+
+    /// <summary>
+    /// Shows the temperature in the unit of the charger, which can be changed there at any time. All slots have the same one, so the
+    /// latest reading decides.
+    /// </summary>
+    private void ApplyTemperatureUnit(SlotHistory history)
     {
         var scale = _scales[Quantity.Temperature];
 
-        if (scale.TemperatureUnit != History.TemperatureUnit)
+        if (scale.TemperatureUnit != history.TemperatureUnit)
         {
-            scale.TemperatureUnit = History.TemperatureUnit;
+            scale.TemperatureUnit = history.TemperatureUnit;
 
             // The old range has another unit, so the axis cannot move to the new one.
             _shown.Remove(Quantity.Temperature);
@@ -403,13 +515,19 @@ internal sealed class ChartModel
 
     private void OnHistoryChanged(object? sender, EventArgs e)
     {
-        ApplyTemperatureUnit();
+        if (sender is not SlotHistory history)
+        {
+            return;
+        }
+
+        ApplyTemperatureUnit(history);
         var now = Now;
-        _live.MeasureInterval(now);
+        var motion = _motions[history];
+        motion.MeasureInterval(now);
 
         if (IsAnimated)
         {
-            _live.Follow(History, now);
+            motion.Follow(history, now);
         }
 
         RaiseChanged();

@@ -1,3 +1,4 @@
+using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Localization;
@@ -26,8 +27,11 @@ internal sealed class MonitorViewModel : ObservableObject
     /// <summary>The sidebar with the settings of the selected slots.</summary>
     public SlotSettingsViewModel SlotSettings { get; }
 
-    /// <summary>The large chart of one slot. As long as it is open, it replaces the four cards.</summary>
+    /// <summary>The large chart of one slot. As long as it is open, it replaces the four cards and the chart below them.</summary>
     public SlotChartViewModel SlotChart { get; }
+
+    /// <summary>The chart below the cards.</summary>
+    public OverviewChartViewModel OverviewChart { get; }
 
     public string SelectionText => SelectedCount == 0
         ? _localizer[TextKey.NoSlotSelected]
@@ -42,12 +46,6 @@ internal sealed class MonitorViewModel : ObservableObject
     public Command ClearSelectionCommand { get; }
 
     public IReadOnlyList<Choice> TimeRanges { get; }
-
-    public Choice? SelectedTimeRange
-    {
-        get => TimeRanges.FirstOrDefault(choice => choice.IsSelected);
-        set => value?.IsSelected = true;
-    }
 
     /// <summary>True if there are values, even if the connection has been lost since then.</summary>
     public bool HasCharger => _monitor.State != ConnectionState.NotConnected;
@@ -65,7 +63,12 @@ internal sealed class MonitorViewModel : ObservableObject
         _settings = settings;
         _localizer = localizer;
         _monitor = monitor;
-        Slots = [.. Enumerable.Range(0, Mc3000Client.SlotCount).Select(slot => new SlotViewModel(slot, localizer, settings.Current.TimeRange))];
+        var origin = new TimeOrigin();
+        Slots =
+        [
+            .. Enumerable.Range(0, Mc3000Client.SlotCount)
+                .Select(slot => new SlotViewModel(slot, localizer, settings.Current.TimeRange, new SlotHistory(origin))),
+        ];
 
         // Registered first, because the other view models read the slots when they get the same event.
         monitor.ReadingReceived += (_, reading) => Slots[reading.Slot].Update(reading);
@@ -81,10 +84,12 @@ internal sealed class MonitorViewModel : ObservableObject
             GetNotRecommendedReason = range.Duration is null ? () => localizer[TextKey.TimeRangeAllHint] : null,
         })];
         SlotChart = new SlotChartViewModel(settings, localizer, this);
+        OverviewChart = new OverviewChartViewModel(settings, localizer, this);
 
         settings.Changed += (_, _) => Refresh();
         localizer.LanguageChanged += (_, _) => Refresh();
         monitor.StateChanged += (_, _) => OnStateChanged();
+        SlotSettings.HiddenChanged += (_, _) => RaiseAllChanged();
 
         foreach (var slot in Slots)
         {

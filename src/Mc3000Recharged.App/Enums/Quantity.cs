@@ -111,13 +111,23 @@ internal static class QuantityExtensions
         /// Returns the lowest and the highest value together with the unit, in the same way as the charger shows them, or only one of them
         /// if they look the same.
         /// </summary>
-        internal string FormatRange(ValueBlock values, IFormatProvider culture, TemperatureUnit temperatureUnit)
+        internal string FormatRange(ValueBlock values, IFormatProvider culture, TemperatureUnit temperatureUnit, bool hasUnit = true)
         {
             var lowest = quantity.FormatNumber(values.Lowest, culture, temperatureUnit);
             var highest = quantity.FormatNumber(values.Highest, culture, temperatureUnit);
             var range = highest == lowest ? highest : $"{lowest}–{highest}";
 
-            return $"{(values.IsEmpty ? "–" : range)} {quantity.GetUnit(temperatureUnit)}";
+            var text = values.IsEmpty ? "–" : range;
+
+            return hasUnit ? $"{text} {quantity.GetUnit(temperatureUnit)}" : text;
+        }
+
+        /// <summary>Returns how many dashes a line of this length has, in pixels. 0 for a solid one.</summary>
+        internal int CountDashes(float length)
+        {
+            const int partsPerDash = 2;
+
+            return quantity.Dashes is { Count: > 0 } dashes ? (int)(length / dashes.Sum() * dashes.Count / partsPerDash) : 0;
         }
 
         /// <summary>Returns null for a solid line. The caller has to dispose the effect.</summary>

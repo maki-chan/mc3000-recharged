@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Mc3000Recharged.App.Controls"
-             xmlns:ch="using:Mc3000Recharged.App.Charts"
              xmlns:v="using:Mc3000Recharged.App.Views"
              xmlns:vm="using:Mc3000Recharged.App.ViewModels"
              x:Class="Mc3000Recharged.App.Views.SlotChartView"
@@ -24,13 +23,6 @@
     </Style>
     <Style Selector="v|MeasuredValue.old">
       <Setter Property="Opacity" Value="0.6" />
-    </Style>
-    <!-- The crossed-out icon shows without any color that the chart is held. -->
-    <Style Selector="ToggleButton#LiveButton c|Icon">
-      <Setter Property="Data" Value="{StaticResource RadioOffIcon}" />
-    </Style>
-    <Style Selector="ToggleButton#LiveButton:checked c|Icon">
-      <Setter Property="Data" Value="{StaticResource RadioIcon}" />
     </Style>
     <ContainerQuery Name="SlotChart" Query="max-width:1000">
       <Style Selector="UniformGrid#Values">
@@ -92,110 +84,7 @@
       </Border>
 
       <Border Grid.Row="2" Padding="16,12,16,8" Classes="card">
-        <DockPanel VerticalSpacing="6">
-          <WrapPanel DockPanel.Dock="Top" ItemSpacing="8" LineSpacing="6">
-            <ToggleButton Classes="chip" IsChecked="{Binding IsVoltageVisible}">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <ch:LineSample VerticalAlignment="Center" Quantity="Voltage" />
-                <TextBlock Text="{DynamicResource Text.Voltage}" />
-              </StackPanel>
-            </ToggleButton>
-            <ToggleButton Classes="chip" IsChecked="{Binding IsCurrentVisible}">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <ch:LineSample VerticalAlignment="Center" Quantity="Current" />
-                <TextBlock Text="{DynamicResource Text.Current}" />
-              </StackPanel>
-            </ToggleButton>
-            <ToggleButton Classes="chip" IsChecked="{Binding IsCapacityVisible}">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <ch:LineSample VerticalAlignment="Center" Quantity="Capacity" />
-                <TextBlock Text="{DynamicResource Text.Capacity}" />
-              </StackPanel>
-            </ToggleButton>
-            <ToggleButton Classes="chip" IsChecked="{Binding IsTemperatureVisible}">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <ch:LineSample VerticalAlignment="Center" Quantity="Temperature" />
-                <TextBlock Text="{DynamicResource Text.Temperature}" />
-              </StackPanel>
-            </ToggleButton>
-            <Button Name="TimeRangeButton"
-                    Height="34"
-                    Classes="outlined"
-                    AutomationProperties.Name="{DynamicResource Text.TimeRange}"
-                    ToolTip.Tip="{DynamicResource Text.TimeRange}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <c:Icon VerticalAlignment="Center" Data="{StaticResource ClockIcon}" Size="15" />
-                <TextBlock VerticalAlignment="Center" Text="{Binding TimeRangeText}" />
-                <c:Icon VerticalAlignment="Center" Data="{StaticResource ChevronDownIcon}" />
-              </StackPanel>
-              <Button.Flyout>
-                <Flyout FlyoutPresenterClasses="menu" Placement="BottomEdgeAlignedLeft">
-                  <StackPanel Width="230" Spacing="2">
-                    <ItemsControl ItemsSource="{Binding TimeRanges}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:Choice">
-                          <RadioButton Theme="{StaticResource MenuOptionTheme}" Click="OnTimeRangeClick" GroupName="ChartTimeRange" IsChecked="{Binding IsSelected}">
-                            <DockPanel HorizontalSpacing="12">
-                              <c:Icon DockPanel.Dock="Right"
-                                      VerticalAlignment="Center"
-                                      Data="{StaticResource TriangleAlertIcon}"
-                                      Foreground="{DynamicResource WarningBrush}"
-                                      IsVisible="{Binding IsNotRecommended}"
-                                      Size="16" />
-                              <StackPanel>
-                                <TextBlock Text="{Binding Text}" />
-                                <TextBlock Classes="muted hint" FontWeight="Normal" IsVisible="{Binding IsNotRecommended}" Text="{Binding NotRecommendedReason}" />
-                              </StackPanel>
-                            </DockPanel>
-                          </RadioButton>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Border Height="1" Margin="0,4" Background="{DynamicResource LineBrush}" />
-                    <TextBlock Margin="10,2,10,6" Classes="muted hint" Text="{DynamicResource Text.TimeRangeNote}" TextWrapping="Wrap" />
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
-            </Button>
-            <ToggleButton Name="LiveButton"
-                          AutomationProperties.HelpText="{DynamicResource Text.LiveHint}"
-                          AutomationProperties.Name="{DynamicResource Text.Live}"
-                          Classes="chip"
-                          IsChecked="{Binding IsLive}"
-                          ToolTip.Tip="{DynamicResource Text.LiveHint}">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <c:Icon VerticalAlignment="Center" Size="16" />
-                <TextBlock Text="{DynamicResource Text.Live}" />
-              </StackPanel>
-            </ToggleButton>
-          </WrapPanel>
-          <Panel>
-            <ch:ChartSurface Name="Chart"
-                             Model="{Binding Chart}"
-                             StretchHint="{DynamicResource Text.AxisStretchHint}"
-                             TimeHint="{DynamicResource Text.AxisTimeHint}" />
-            <!-- In the free area between the units of the axes, so that nothing moves when it appears. -->
-            <Button Height="30"
-                    Margin="0,0,104,0"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Top"
-                    Classes="outlined"
-                    Command="{Binding ResetViewCommand}"
-                    IsVisible="{Binding CanResetView}">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <c:Icon VerticalAlignment="Center" Data="{StaticResource RotateCcwIcon}" />
-                <TextBlock VerticalAlignment="Center" Text="{DynamicResource Text.ResetView}" />
-              </StackPanel>
-            </Button>
-            <ch:ChartPointer Chart="{Binding #Chart}" />
-            <TextBlock HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Classes="muted"
-                       IsHitTestVisible="False"
-                       IsVisible="{Binding !HasValues}"
-                       Text="{DynamicResource Text.NoValuesYet}" />
-          </Panel>
-        </DockPanel>
+        <v:ChartView />
       </Border>
     </Grid>
   </Panel>

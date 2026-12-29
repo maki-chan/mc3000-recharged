@@ -79,7 +79,7 @@ public sealed class SlotChartTests
             Dispatcher.UIThread.RunJobs();
 
             FindTexts(window).Should().Contain("LiFe").And.NotContain("Li-ion");
-            page.Chart.History.Should().BeSameAs(session.MainViewModel.Monitor.Slots[3].Readings);
+            page.Chart.Slots.Single().History.Should().BeSameAs(session.MainViewModel.Monitor.Slots[3].Readings);
             page.CanResetView.Should().BeFalse();
         });
     }
@@ -110,7 +110,7 @@ public sealed class SlotChartTests
         {
             Open(session, 0);
             var chart = FindChart(window);
-            var buttons = window.GetVisualDescendants().OfType<ToggleButton>().Where(button => button.Classes.Contains("chip")).ToArray();
+            var buttons = window.GetVisualDescendants().OfType<ToggleButton>().Where(button => button.IsEffectivelyVisible && button.Classes.Contains("chip")).ToArray();
 
             Array.ForEach(buttons[1..], button => Click(window, GetPoint(button, 0.5, 0.5, window)));
             var visible = chart.Frame?.Ranges.Keys.ToArray();
@@ -131,7 +131,7 @@ public sealed class SlotChartTests
         return RunAsync((session, window) =>
         {
             var page = Open(session, 0);
-            var button = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "TimeRangeButton");
+            var button = window.GetVisualDescendants().OfType<Button>().Single(button => button is { Name: "TimeRangeButton", IsEffectivelyVisible: true });
 
             Click(window, GetPoint(button, 0.5, 0.5, window));
             var options = ((button.Flyout as Flyout)?.Content as Control)?.GetVisualDescendants().OfType<RadioButton>().ToArray() ?? [];
@@ -179,7 +179,7 @@ public sealed class SlotChartTests
         {
             var page = OpenWithHours(session, 6);
             var chart = FindChart(window);
-            var button = window.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "LiveButton");
+            var button = window.GetVisualDescendants().OfType<ToggleButton>().Single(button => button is { Name: "LiveButton", IsEffectivelyVisible: true });
             var icon = button.GetVisualDescendants().OfType<Icon>().Single();
             var plot = chart.Frame?.Plot ?? default;
             Drag(window, chart.TranslatePoint(new Point(plot.Left - 20, plot.Top + 1), window) ?? default, new Vector(0, plot.Height / 4));
@@ -191,7 +191,7 @@ public sealed class SlotChartTests
 
             Click(window, GetPoint(button, 0.5, 0.5, window));
             var heldIcon = icon.Data;
-            ChartData.Add(page.Chart.History, page.Chart.History.Latest + 600, 1500);
+            ChartData.Add(page.Chart.Slots[0].History, page.Chart.Slots[0].History.Latest + 600, 1500);
             await SettleAsync(window);
             var held = chart.Frame;
             var wasHeld = !page.IsLive;
@@ -308,8 +308,8 @@ public sealed class SlotChartTests
 
             hints.Select(hint => (hint as string)?[..15]).Should().Equal(null, "Drag to stretch", "Drag to stretch", "Time since the ");
             readout?.Time.Should().Be("1:00:00");
-            readout?.Values.Select(value => value.Quantity).Should().Equal(QuantityExtensions.Each);
-            readout?.Values[2].Value.Mean.Should().BeApproximately(1000, 5);
+            readout?.Slots[0].Values.Select(value => value.Quantity).Should().Equal(QuantityExtensions.Each);
+            readout?.Slots[0].Values[2].Value.Mean.Should().BeApproximately(1000, 5);
             readout?.BlockDuration.Should().BeNull();
             chart.Readout.Should().BeNull();
         });
@@ -414,9 +414,9 @@ public sealed class SlotChartTests
             var before = chart.Frame;
             var data = ChartData.CreateData(1420) with { CapacityMah = 2000.1m };
 
-            page.Chart.History.Add(DateTimeOffset.UnixEpoch.AddSeconds(7201), data, VoltageState.Live);
+            page.Chart.Slots[0].History.Add(DateTimeOffset.UnixEpoch.AddSeconds(7201), data, VoltageState.Live);
             var afterSmallChange = chart.Frame;
-            page.Chart.History.Add(DateTimeOffset.UnixEpoch.AddSeconds(7202), data with { CurrentMa = 0 }, VoltageState.Live);
+            page.Chart.Slots[0].History.Add(DateTimeOffset.UnixEpoch.AddSeconds(7202), data with { CurrentMa = 0 }, VoltageState.Live);
 
             await SettleAsync(window);
 
@@ -508,7 +508,7 @@ public sealed class SlotChartTests
     {
         const int minutesPerHour = 60;
         var page = Open(session, 0);
-        var history = new SlotHistory();
+        var history = new SlotHistory(new TimeOrigin());
 
         for (var minute = 0; minute <= hours * minutesPerHour; minute++)
         {
@@ -516,7 +516,7 @@ public sealed class SlotChartTests
             history.Add(DateTimeOffset.UnixEpoch.AddMinutes(minute), data, VoltageState.Live);
         }
 
-        page.Chart.History = history;
+        page.Chart.Show([new ChartSlot(0, history)], keepsView: false);
         Dispatcher.UIThread.RunJobs();
 
         return page;
@@ -531,7 +531,7 @@ public sealed class SlotChartTests
         return TestApp.WaitUntilAsync(() => chart.Frame is { } frame && chart.Model?.GetDelay(frame, smallestMovement) is null);
     }
 
-    private static ChartSurface FindChart(MainWindow window) => window.GetVisualDescendants().OfType<ChartSurface>().Single();
+    private static ChartSurface FindChart(MainWindow window) => window.GetVisualDescendants().OfType<ChartSurface>().Single(chart => chart.IsEffectivelyVisible);
 
     /// <summary>Returns only the texts that can be seen.</summary>
     private static string?[] FindTexts(Visual visual)

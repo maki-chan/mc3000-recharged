@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Controls;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Localization;
@@ -96,7 +97,7 @@ public sealed class NoticeBarTests
 
     private static SlotCard CreateCard(SlotStatus status)
     {
-        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours);
+        var slot = new SlotViewModel(0, new Localizer(AppLanguage.English), TimeRange.ThreeHours, new SlotHistory(new TimeOrigin()));
         slot.Update(new SlotReading(DateTimeOffset.UnixEpoch, 0, new LiveData { Status = status }, null));
 
         return new SlotCard { DataContext = slot };

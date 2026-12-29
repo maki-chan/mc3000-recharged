@@ -242,6 +242,7 @@ public sealed class TimeViewTests
     [InlineData(3590, 3650, 1000, 13, "0:59:50", "1:00:50")]
     [InlineData(0, 86400, 700, 9, "0:00", "24:00")]
     [InlineData(100, 7300, 500, 4, "0:30", "2:00")]
+    [InlineData(0, 10368000, 1000, 9, "0:00", "2688:00")]
     public void Regenerate_TimeTicks_HaveRoundTimes(double start, double end, float width, int count, string first, string last)
     {
         using var paint = Paint.NewDisposablePaint();

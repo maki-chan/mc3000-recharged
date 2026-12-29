@@ -36,6 +36,12 @@
   <data name="BackToAllSlots" xml:space="preserve">
     <value>Zurück zu allen Slots</value>
   </data>
+  <data name="Enlarge" xml:space="preserve">
+    <value>Vergrößern</value>
+  </data>
+  <data name="BackToOverview" xml:space="preserve">
+    <value>Zurück zur Übersicht</value>
+  </data>
   <data name="EditSettings" xml:space="preserve">
     <value>Einstellungen ändern</value>
   </data>

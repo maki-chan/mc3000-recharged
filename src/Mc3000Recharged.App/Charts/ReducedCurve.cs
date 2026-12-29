@@ -8,6 +8,9 @@ internal sealed record ReducedCurve(IReadOnlyList<IReadOnlyList<SKPoint>> Parts)
 {
     #region Properties
 
+    /// <summary>The length of the drawn line in pixels.</summary>
+    internal float Length => Parts.Sum(part => part.Zip(part.Skip(1), SKPoint.Distance).Sum());
+
     internal SKPoint? End => Parts.Count > 0 ? Parts[^1][^1] : null;
 
     #endregion

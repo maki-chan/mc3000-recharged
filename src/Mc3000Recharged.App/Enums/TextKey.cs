@@ -14,6 +14,8 @@ internal enum TextKey
     SlotChart,
     SlotChartHint,
     BackToAllSlots,
+    Enlarge,
+    BackToOverview,
     EditSettings,
     NoValuesYet,
     ThinnedOut,

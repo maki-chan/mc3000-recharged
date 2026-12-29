@@ -25,7 +25,6 @@ internal sealed class SlotViewModel : ObservableObject
     private readonly VoltageTracker _voltage = new();
     private readonly AbortTracker _abort = new();
     private readonly Localizer _localizer;
-    private readonly int _slot;
     private LiveData? _data;
 
     #endregion
@@ -34,6 +33,9 @@ internal sealed class SlotViewModel : ObservableObject
 
     internal event EventHandler? SelectionChanged;
 
+    /// <summary>Raised if the mouse has entered or left the card of this slot.</summary>
+    internal event EventHandler? PointedAtChanged;
+
     /// <summary>Raised if the user wants to see the large chart of this slot.</summary>
     internal event EventHandler? ChartRequested;
 
@@ -41,7 +43,7 @@ internal sealed class SlotViewModel : ObservableObject
 
     #region Properties
 
-    public string Name => _localizer.Format(TextKey.Slot, _slot + 1);
+    public string Name => _localizer.Format(TextKey.Slot, ChartSlot.Index + 1);
 
     public StatusKind Kind => _data?.Status.Kind ?? StatusKind.Idle;
 
@@ -118,8 +120,25 @@ internal sealed class SlotViewModel : ObservableObject
     /// <summary>Null until there are enough values.</summary>
     public VoltageCurve? Curve { get; private set; }
 
-    /// <summary>All readings since the start of the app, for the large chart.</summary>
-    internal SlotHistory Readings { get; } = new();
+    /// <summary>The slot in a large chart.</summary>
+    internal ChartSlot ChartSlot { get; }
+
+    /// <summary>All readings since the start of the app, for the large charts.</summary>
+    internal SlotHistory Readings => ChartSlot.History;
+
+    /// <summary>True while the mouse is above the card of this slot.</summary>
+    internal bool IsPointedAt
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                PointedAtChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
 
     internal bool IsRunning => _data?.Status.IsWorking ?? false;
 
@@ -170,9 +189,9 @@ internal sealed class SlotViewModel : ObservableObject
 
     #region Constructors
 
-    internal SlotViewModel(int slot, Localizer localizer, TimeRange timeRange)
+    internal SlotViewModel(int slot, Localizer localizer, TimeRange timeRange, SlotHistory readings)
     {
-        _slot = slot;
+        ChartSlot = new ChartSlot(slot, readings);
         _localizer = localizer;
         TimeRange = timeRange;
         HideAbortCommand = new Command(HideAbort);

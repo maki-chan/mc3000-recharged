@@ -1,6 +1,7 @@
 using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Tests.Support;
+using SkiaSharp;
 
 namespace Mc3000Recharged.App.Tests;
 
@@ -11,7 +12,7 @@ public sealed class CurveReducerTests
     [Fact]
     public void Reduce_NoReadings_ReturnsNothing()
     {
-        var curve = Reduce(new SlotHistory(), 0, 100);
+        var curve = Reduce(new SlotHistory(new TimeOrigin()), 0, 100);
 
         curve.Parts.Should().BeEmpty();
         curve.End.Should().BeNull();
@@ -94,7 +95,7 @@ public sealed class CurveReducerTests
         // Five readings per second. The voltage rises by 1 mV every 100 seconds, and each reading is up to 2 mV away from it.
         const double interval = 0.2;
         var random = new Random(1);
-        var history = new SlotHistory();
+        var history = new SlotHistory(new TimeOrigin());
 
         for (var index = 0; index < 100_000; index++)
         {
@@ -273,6 +274,51 @@ public sealed class CurveReducerTests
         }
     }
 
+    [Theory]
+    [InlineData(false, 0.1)]
+    [InlineData(true, 1)]
+    public void Reduce_ViewChangesALittle_CurveDoesNotTremble(bool isZooming, float tolerance)
+    {
+        // A quick charge of a nickel battery with pauses: hard corners, and stairs of 0.1 °C that are 10 to 60 pixels wide.
+        var history = new SlotHistory(new TimeOrigin());
+
+        for (var index = 0; index < 1500; index++)
+        {
+            var (phase, position) = (index / 250, index % 250 / 250d);
+            var temperature = phase % 2 == 0 ? 23 + (2 * position * position) : 23 + (2 * Math.Exp(-position * 4));
+            var data = ChartData.CreateData(phase % 2 == 0 ? 1400 : 1300) with { BatteryTemperatureC = Math.Round((decimal)temperature, 1) };
+            history.Add(DateTimeOffset.UnixEpoch.AddSeconds(index * 0.2), data, VoltageState.Live);
+        }
+
+        foreach (var span in (double[])[300, 100, 30])
+        {
+            var before = ReduceStep(span, 0);
+
+            for (var step = 1; step <= 100; step++)
+            {
+                var after = ReduceStep(span, step);
+
+                foreach (var point in after.Curve.Parts.SelectMany(part => part).Where(point => point.X is > 10 and < 990))
+                {
+                    var x = before.Area.GetX(after.Area.Start + after.Area.GetDuration(point.X));
+                    GetDistance(before.Curve, new SKPoint(x, point.Y)).Should().BeLessThan(tolerance);
+                }
+
+                before = after;
+            }
+        }
+
+        (PlotArea Area, ReducedCurve Curve) ReduceStep(double span, int step)
+        {
+            // 0.1 % larger, or a third of a pixel further each time.
+            var visible = isZooming ? span * Math.Pow(1.001, step) : span;
+            var start = 150 - (visible / 2) + (isZooming ? 0 : step * span / 3000);
+            var area = new PlotArea(0, 0, 1000, 500, start, start + visible, 22.8, 25.2);
+
+            return (area, new CurveReducer(history, Quantity.Temperature, area, history.Count).Reduce());
+        }
+    }
+
     [Fact]
     public void Reduce_OnlyOneReading_KeepsIt()
     {
@@ -286,6 +332,21 @@ public sealed class CurveReducerTests
     #endregion
 
     #region Private Methods
+
+    /// <summary>Returns the shortest distance from a point to a curve.</summary>
+    private static float GetDistance(ReducedCurve curve, SKPoint point)
+    {
+        return curve.Parts.SelectMany(part => part.Zip(part.Skip(1), GetLineDistance)).Min();
+
+        float GetLineDistance(SKPoint first, SKPoint second)
+        {
+            var line = second - first;
+            var position = (((point.X - first.X) * line.X) + ((point.Y - first.Y) * line.Y)) / line.LengthSquared;
+            position = Math.Clamp(position, 0, 1);
+
+            return SKPoint.Distance(point, first + new SKPoint(line.X * position, line.Y * position));
+        }
+    }
 
     /// <summary>Returns the largest difference in height between two points that are almost at the same position.</summary>
     private static double FindLargestJump(ReducedCurve curve)

@@ -55,6 +55,7 @@ internal sealed class SettingsStore(string file)
             settings.PollingRate.ToString(),
             settings.TimeRange.ToString(),
             settings.Quantities.ToString(),
+            settings.OverviewQuantities.ToString(),
             settings.ChartMemory.ToString());
 
         try
@@ -91,6 +92,7 @@ internal sealed class SettingsStore(string file)
             PollingRate = Parse(content?.PollingRate, defaults.PollingRate),
             TimeRange = Parse(content?.TimeRange, defaults.TimeRange),
             Quantities = ParseQuantities(content?.Quantities, defaults.Quantities),
+            OverviewQuantities = ParseQuantities(content?.OverviewQuantities, defaults.OverviewQuantities),
             ChartMemory = Parse(content?.ChartMemory, defaults.ChartMemory),
         };
     }

@@ -1300,7 +1300,7 @@ public sealed class SlotSettingsTests
             var scrollViewer = window.GetVisualDescendants().OfType<ScrollViewer>().Single(viewer => viewer.IsVisualAncestorOf(cards[0]));
 
             cards.Select(card => card.Bounds.Top).Distinct().Should().HaveCount(2);
-            scrollViewer.Extent.Height.Should().BeLessThanOrEqualTo(scrollViewer.Viewport.Height);
+            cards.Should().OnlyContain(card => GetBottom(card, scrollViewer) <= scrollViewer.Viewport.Height);
         });
     }
 
@@ -1373,7 +1373,7 @@ public sealed class SlotSettingsTests
 
             texts.Should().Contain(["Eneloop", language == "German" ? "letzter Messwert" : "last reading"]);
             texts.Should().Contain(text => text.EndsWith(error));
-            scrollViewer.Extent.Height.Should().BeLessThanOrEqualTo(scrollViewer.Viewport.Height);
+            cards.Should().OnlyContain(card => GetBottom(card, scrollViewer) <= scrollViewer.Viewport.Height);
         });
     }
 
@@ -1430,6 +1430,11 @@ public sealed class SlotSettingsTests
     #endregion
 
     #region Private Methods
+
+    private static double GetBottom(SlotCard card, ScrollViewer page)
+    {
+        return card.TranslatePoint(new Point(0, card.Bounds.Height), page)?.Y ?? double.PositiveInfinity;
+    }
 
     private static Task RunAsync(TestConnector connector, Func<AppSession, MainWindow, Task> test)
     {
