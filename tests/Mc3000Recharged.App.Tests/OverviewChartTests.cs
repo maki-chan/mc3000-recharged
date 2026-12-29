@@ -302,6 +302,44 @@ public sealed class OverviewChartTests
     }
 
     [Fact]
+    public Task Curve_MovesBelowRestingMouse_HighlightFollows()
+    {
+        return RunAsync(async (_, monitor, window) =>
+        {
+            monitor.Slots[1].IsSelected = true;
+            var chart = FindChart(window);
+            var model = monitor.OverviewChart.Chart;
+            var slot = model.Slots[0];
+            var highlight = new ChartHighlight(1, Quantity.Voltage);
+            await TestApp.WaitUntilAsync(() => chart.Frame?.Reduce(slot, Quantity.Voltage).End is not null);
+            await SettleAxesAsync(window, chart);
+            var end = chart.Frame?.Reduce(slot, Quantity.Voltage).End ?? default;
+            window.MouseMove(chart.TranslatePoint(new Point(end.X, end.Y), window) ?? default);
+            await WaitForHighlightAsync(isExpected: true);
+
+            // The axis for all slots has another range, so the curve is somewhere else until only this slot is selected again.
+            monitor.ClearSelectionCommand.Execute(null);
+            await WaitForHighlightAsync(isExpected: false);
+            await SettleAxesAsync(window, chart);
+            var isHighlightedElsewhere = model.Highlight == highlight;
+            monitor.Slots[1].IsSelected = true;
+            await WaitForHighlightAsync(isExpected: true);
+
+            isHighlightedElsewhere.Should().BeFalse();
+
+            Task WaitForHighlightAsync(bool isExpected)
+            {
+                return TestApp.WaitUntilAsync(() =>
+                {
+                    window.CaptureRenderedFrame();
+
+                    return model.Highlight == highlight == isExpected;
+                });
+            }
+        });
+    }
+
+    [Fact]
     public Task Curve_MouseKeepsMovingAlong_IsHighlightedMeanwhile()
     {
         return RunAsync(async (_, monitor, window) =>
