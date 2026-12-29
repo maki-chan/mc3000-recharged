@@ -17,6 +17,7 @@
   <StreamGeometry x:Key="FlaskConicalIcon">M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2 M6.453 15h11.094 M8.5 2h7</StreamGeometry>
   <StreamGeometry x:Key="GaugeIcon">M12 14l4-4 M3.34 19a10 10 0 1 1 17.32 0</StreamGeometry>
   <StreamGeometry x:Key="HistoryIcon">M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M12 7v5l4 2</StreamGeometry>
+  <StreamGeometry x:Key="ListOrderedIcon">M11 5h10 M11 12h10 M11 19h10 M4 4h1v5 M4 9h2 M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02</StreamGeometry>
   <StreamGeometry x:Key="LockIcon">M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z M7 11V7a5 5 0 0 1 10 0v4</StreamGeometry>
   <StreamGeometry x:Key="MaximizeIcon">M15 3h6v6 M21 3l-7 7 M3 21l7-7 M9 21H3v-6</StreamGeometry>
   <StreamGeometry x:Key="MinimizeIcon">M14 10l7-7 M20 10h-6V4 M3 21l7-7 M4 14h6v6</StreamGeometry>
@@ -29,6 +30,7 @@
   <StreamGeometry x:Key="RadioIcon">M16.247 7.761a6 6 0 0 1 0 8.478 M19.075 4.933a10 10 0 0 1 0 14.134 M4.925 19.067a10 10 0 0 1 0-14.134 M7.753 16.239a6 6 0 0 1 0-8.478 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0z</StreamGeometry>
   <StreamGeometry x:Key="RadioOffIcon">M13.414 13.414a2 2 0 1 1-2.828-2.828 M16.247 7.761a6 6 0 0 1 1.744 4.572 M19.075 4.933a10 10 0 0 1 2.234 10.72 M2 2l20 20 M4.925 19.067a10 10 0 0 1 0-14.134 M7.753 16.239a6 6 0 0 1 0-8.478</StreamGeometry>
   <StreamGeometry x:Key="RotateCcwIcon">M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5</StreamGeometry>
+  <StreamGeometry x:Key="Rows3Icon">M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M21 9H3 M21 15H3</StreamGeometry>
   <StreamGeometry x:Key="SettingsIcon">M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0z</StreamGeometry>
   <StreamGeometry x:Key="SlidersIcon">M10 5H3 M12 19H3 M14 3v4 M16 17v4 M21 12h-9 M21 19h-5 M21 5h-7 M8 10v4 M8 12H3</StreamGeometry>
   <StreamGeometry x:Key="SquareIcon">M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z</StreamGeometry>

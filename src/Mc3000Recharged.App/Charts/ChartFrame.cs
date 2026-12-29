@@ -17,7 +17,8 @@ namespace Mc3000Recharged.App.Charts;
 /// <param name="Ranges">The axis of each visible quantity, in the unit that is written above it.</param>
 /// <param name="TemperatureUnit">The unit of the axis for the temperature. The readings are always in °C.</param>
 /// <param name="HasSlotColors">True if all curves of a slot have its color. Otherwise, each quantity has its own color.</param>
-/// <param name="HighlightedSlot">The index of the slot that stands out from the others, or null.</param>
+/// <param name="Layout">Decides which curves share a field.</param>
+/// <param name="Highlight">The curves that stand out from the others, or null.</param>
 /// <param name="Colors">The colors of the current theme.</param>
 /// <param name="Texts">The current language.</param>
 internal sealed record ChartFrame(
@@ -28,26 +29,18 @@ internal sealed record ChartFrame(
     IReadOnlyDictionary<Quantity, AxisRange> Ranges,
     TemperatureUnit TemperatureUnit,
     bool HasSlotColors,
-    int? HighlightedSlot,
+    ChartLayout Layout,
+    ChartHighlight? Highlight,
     ChartColors Colors,
     ChartTexts Texts)
 {
-    #region Constants
-
-    internal const float AxisWidth = 48;
-    internal const float HeaderHeight = 40;
-    internal const float TimeAxisHeight = 28;
-
-    /// <summary>Leaves room for one half of the first or last time if there is no axis at this side.</summary>
-    private const float MinimumMargin = 24;
-
-    #endregion
-
     #region Fields
 
-    /// <summary>The axes on each side, beginning with the one next to the curves.</summary>
-    internal static readonly IReadOnlyList<Quantity> LeftAxes = [Quantity.Voltage, Quantity.Current];
-    internal static readonly IReadOnlyList<Quantity> RightAxes = [Quantity.Capacity, Quantity.Temperature];
+    private readonly ChartGeometry _geometry = new(
+        Size,
+        Layout,
+        QuantityExtensions.Each.Where(Ranges.ContainsKey),
+        Slots.Select(state => state.Slot).Where(slot => slot.History.HasValues).Select(slot => slot.Index));
 
     /// <summary>Both threads need the same points.</summary>
     private readonly ConcurrentDictionary<(ChartSlot Slot, Quantity Quantity), ReducedCurve> _curves = new();
@@ -59,40 +52,52 @@ internal sealed record ChartFrame(
     /// <summary>True if the next frames will have other heights, so that this one only has to look similar.</summary>
     internal bool IsResizing { get; init; }
 
-    /// <summary>The rectangle inside the axes.</summary>
-    internal Rect Plot { get; } = GetPlot(Size, Ranges);
+    /// <summary>True if there are several fields, one below the other. Otherwise, all curves share one.</summary>
+    internal bool IsStacked => Layout != ChartLayout.Mixed;
 
-    internal bool IsDrawable => Plot is { Width: > 0, Height: > 0 };
+    /// <summary>The rectangle inside the axes, which contains all fields.</summary>
+    internal Rect Plot => _geometry.Plot;
 
-    /// <summary>The slots that have any curves.</summary>
-    internal IEnumerable<ChartSlot> SlotsWithValues => Slots.Select(state => state.Slot).Where(slot => slot.History.HasValues);
+    /// <summary>The rectangles for the curves, from top to bottom.</summary>
+    internal IReadOnlyList<Rect> Fields => _geometry.Fields;
+
+    /// <summary>False if there is no room for the curves.</summary>
+    internal bool IsDrawable => Plot is { Width: > 0, Height: > 0 } && Fields.All(rectangle => rectangle.Height > 0);
+
+    /// <summary>The slots that have any curves. A slot whose first reading arrives later only appears in the next frame.</summary>
+    internal IReadOnlyList<ChartSlot> SlotsWithValues { get; } = [.. Slots.Select(state => state.Slot).Where(slot => slot.History.HasValues)];
 
     #endregion
 
     #region Internal Methods
 
-    /// <summary>Returns where to draw the readings of a visible quantity.</summary>
-    internal PlotArea GetArea(Quantity quantity)
+    /// <summary>Returns where to draw the readings of a visible slot and quantity.</summary>
+    internal PlotArea GetArea(ChartSlot slot, Quantity quantity)
     {
         var range = Ranges[quantity];
+        var field = GetField(slot, quantity);
 
         return new PlotArea(
-            (float)Plot.Left,
-            (float)Plot.Top,
-            (float)Plot.Right,
-            (float)Plot.Bottom,
+            (float)field.Left,
+            (float)field.Top,
+            (float)field.Right,
+            (float)field.Bottom,
             Start,
             End,
             quantity.FromAxis(range.Lowest, TemperatureUnit),
             quantity.FromAxis(range.Highest, TemperatureUnit));
     }
 
-    /// <summary>Returns the width inside the axes. It is not positive if there is no room.</summary>
-    internal static double GetPlotWidth(Size size, IEnumerable<Quantity> visible)
-    {
-        var (left, right) = GetMargins([.. visible]);
+    /// <summary>Returns the rectangle for the curve of a visible slot and quantity.</summary>
+    internal Rect GetField(ChartSlot slot, Quantity quantity) => _geometry.GetField(slot.Index, quantity);
 
-        return size.Width - left - right;
+    /// <summary>Returns a position on a vertical axis, from 0 at the bottom to 1 at the top. It may be outside.</summary>
+    internal double GetAxisPosition(ChartAxis axis, double y)
+    {
+        // There may be fewer fields than at the time when the user began to drag the axis.
+        var field = Fields[Math.Min(axis.Row, Fields.Count - 1)];
+
+        return (field.Bottom - y) / field.Height;
     }
 
     /// <summary>Returns the points of the curve of a visible slot and quantity.</summary>
@@ -145,27 +150,69 @@ internal sealed record ChartFrame(
     /// <summary>Returns the color of a curve.</summary>
     internal SKColor GetColor(ChartSlot slot, Quantity quantity) => HasSlotColors ? Colors.Slots[slot.Index] : Colors.Quantities[quantity];
 
+    /// <summary>
+    /// Returns the lengths of the dashes of a curve. They are only needed if the color does not already show the quantity. Otherwise, all
+    /// lines are solid, because curves that are close to each other could hardly be told apart with dashes.
+    /// </summary>
+    internal IReadOnlyList<float> GetDashes(Quantity quantity) => HasSlotColors ? quantity.Dashes : [];
+
+    /// <summary>True if a curve stands out from the others.</summary>
+    internal bool IsHighlighted(ChartSlot slot, Quantity quantity) => Highlight?.Contains(slot.Index, quantity) == true;
+
+    /// <summary>True if other curves stand out.</summary>
+    internal bool IsPale(ChartSlot slot, Quantity quantity) => Highlight?.Contains(slot.Index, quantity) == false;
+
+    /// <summary>
+    /// Returns what stands out if the user points at a curve, or null if there is none at this point. The same curves of the other fields
+    /// belong to it, so that they can be compared.
+    /// </summary>
+    internal ChartHighlight? FindHighlight(Point point)
+    {
+        const float usualDistance = 9;
+
+        // In low fields, there would be no place left that does not belong to any curve.
+        const float heightShare = 0.25f;
+
+        // Between two curves that are close to each other, the smallest movement would change the result again and again.
+        const float advantage = 2;
+
+        if (!IsDrawable)
+        {
+            return null;
+        }
+
+        var maximumDistance = Math.Min(usualDistance, (float)Fields[0].Height * heightShare);
+        var position = new SKPoint((float)point.X, (float)point.Y);
+        var curves = SlotsWithValues
+            .SelectMany(_ => QuantityExtensions.Each.Where(Ranges.ContainsKey), (first, second) => (Slot: first, Quantity: second))
+            .Where(curve => GetField(curve.Slot, curve.Quantity).Contains(point))
+            .Select(curve => (curve.Slot, curve.Quantity, Distance: Reduce(curve.Slot, curve.Quantity).GetDistance(position, maximumDistance)))
+            .Where(curve => curve.Distance <= maximumDistance)
+            .ToArray();
+
+        if (curves.Length == 0)
+        {
+            return null;
+        }
+
+        var (slot, quantity, _) = curves.MinBy(curve => curve.Distance - (IsHighlighted(curve.Slot, curve.Quantity) ? advantage : 0));
+
+        return Layout switch
+        {
+            ChartLayout.BySlot when Ranges.Count > 1 => new ChartHighlight(null, quantity),
+            ChartLayout.ByQuantity when SlotsWithValues.Count > 1 => new ChartHighlight(slot.Index, null),
+            _ => new ChartHighlight(slot.Index, quantity),
+        };
+    }
+
     /// <summary>Returns the time at a horizontal position, which may be outside of the axes.</summary>
     internal double GetSeconds(double x) => Start + ((x - Plot.Left) / Plot.Width * (End - Start));
 
     /// <summary>Returns the horizontal position of a time, which may be outside of the axes.</summary>
     internal double GetX(double seconds) => Plot.Left + ((seconds - Start) / (End - Start) * Plot.Width);
 
-    /// <summary>Returns the quantity whose vertical axis is at the point, or null if there is none.</summary>
-    internal Quantity? FindAxis(Point point)
-    {
-        if (point.Y > Plot.Bottom)
-        {
-            return null;
-        }
-
-        var isLeft = point.X < Plot.Left;
-        var distance = isLeft ? Plot.Left - point.X : point.X - Plot.Right;
-        var axes = (isLeft ? LeftAxes : RightAxes).Where(Ranges.ContainsKey).ToArray();
-        var index = (int)Math.Floor(distance / AxisWidth);
-
-        return index >= 0 && index < axes.Length ? axes[index] : null;
-    }
+    /// <summary>Returns the vertical axis at a point, or null if there is none.</summary>
+    internal ChartAxis? FindAxis(Point point) => _geometry.FindAxis(point);
 
     /// <summary>
     /// True if it would look the same as the other one, or almost: with a time range of hours, a new reading moves the curves by
@@ -178,8 +225,10 @@ internal sealed record ChartFrame(
         return ReferenceEquals(Colors, other.Colors)
             && ReferenceEquals(Texts, other.Texts)
             && Size == other.Size
+            && Layout == other.Layout
+            && Fields.Count == other.Fields.Count
             && TemperatureUnit == other.TemperatureUnit
-            && HighlightedSlot == other.HighlightedSlot
+            && Highlight == other.Highlight
             && Ranges.Count == other.Ranges.Count
             && Ranges.All(range => other.Ranges.TryGetValue(range.Key, out var axis) && axis == range.Value)
             && IsNear(GetX(other.Start), Plot.Left, tolerance)
@@ -198,7 +247,7 @@ internal sealed record ChartFrame(
     {
         return slot.Slot == other.Slot
             && IsNear(GetX(other.Head), GetX(slot.Head), tolerance)
-            && slot.LatestValues.All(value => IsSameHeight(value.Key, value.Value, other.LatestValues[value.Key], tolerance));
+            && slot.LatestValues.All(value => IsSameHeight(slot.Slot, value.Key, value.Value, other.LatestValues[value.Key], tolerance));
     }
 
     /// <summary>The history has to be locked.</summary>
@@ -206,7 +255,7 @@ internal sealed record ChartFrame(
     {
         var (slot, quantity) = key;
         var state = Slots.First(state => state.Slot == slot);
-        var area = GetArea(quantity);
+        var area = GetArea(slot, quantity);
         var curve = new CurveReducer(slot.History, quantity, area, state.Count).Reduce();
 
         if (state.Blend < 1)
@@ -217,25 +266,11 @@ internal sealed record ChartFrame(
         return curve.Trim(float.NegativeInfinity, area.GetX(state.Head));
     }
 
-    private bool IsSameHeight(Quantity quantity, float first, float second, double tolerance)
+    private bool IsSameHeight(ChartSlot slot, Quantity quantity, float first, float second, double tolerance)
     {
-        var area = GetArea(quantity);
+        var area = GetArea(slot, quantity);
 
         return first.Equals(second) || IsNear(area.GetY(first), area.GetY(second), tolerance);
-    }
-
-    private static (float Left, float Right) GetMargins(IReadOnlyCollection<Quantity> visible)
-    {
-        return (Math.Max(MinimumMargin, LeftAxes.Count(visible.Contains) * AxisWidth),
-            Math.Max(MinimumMargin, RightAxes.Count(visible.Contains) * AxisWidth));
-    }
-
-    private static Rect GetPlot(Size size, IReadOnlyDictionary<Quantity, AxisRange> ranges)
-    {
-        var (left, right) = GetMargins([.. ranges.Keys]);
-
-        return new Rect(
-            left, HeaderHeight, Math.Max(0, size.Width - left - right), Math.Max(0, size.Height - HeaderHeight - TimeAxisHeight));
     }
 
     #endregion

@@ -51,6 +51,15 @@
   <data name="ThinnedOut" xml:space="preserve">
     <value>Thinned out: range within {0} h</value>
   </data>
+  <data name="MixedChart" xml:space="preserve">
+    <value>Mixed: all curves in one chart</value>
+  </data>
+  <data name="StackedBySlot" xml:space="preserve">
+    <value>Stacked by slot: one chart for each slot</value>
+  </data>
+  <data name="StackedByQuantity" xml:space="preserve">
+    <value>Stacked by quantity: one chart for each quantity</value>
+  </data>
   <data name="ResetView" xml:space="preserve">
     <value>Reset view</value>
   </data>

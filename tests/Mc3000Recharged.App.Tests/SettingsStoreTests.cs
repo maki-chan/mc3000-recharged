@@ -20,8 +20,9 @@ public sealed class SettingsStoreTests
         settings.Theme.Should().Be(AppTheme.System);
         settings.PollingRate.Should().Be(PollingRate.Standard);
         settings.TimeRange.Should().Be(TimeRange.ThreeHours);
-        settings.Quantities.Should().Be(Quantity.All);
-        settings.OverviewQuantities.Should().Be(Quantity.Voltage);
+        settings.SlotChart.Quantities.Should().Be(Quantity.All);
+        settings.SlotChart.Layout.Should().Be(ChartLayout.Mixed);
+        settings.OverviewChart.Quantities.Should().Be(Quantity.Voltage);
         settings.ChartMemory.Should().Be(ChartMemory.OneGigabyte);
     }
 
@@ -35,8 +36,8 @@ public sealed class SettingsStoreTests
             Theme = AppTheme.Dark,
             PollingRate = PollingRate.HighResolution,
             TimeRange = TimeRange.All,
-            Quantities = Quantity.Voltage | Quantity.Temperature,
-            OverviewQuantities = Quantity.Current | Quantity.Capacity,
+            SlotChart = new ChartOptions(Quantity.Voltage | Quantity.Temperature, ChartLayout.ByQuantity),
+            OverviewChart = new ChartOptions(Quantity.Current | Quantity.Capacity, ChartLayout.BySlot),
             ChartMemory = ChartMemory.FourGigabytes,
         };
         var service = new SettingsService(new SettingsStore(folder.SettingsFile));
@@ -118,7 +119,7 @@ public sealed class SettingsStoreTests
 
         var settings = new SettingsStore(folder.SettingsFile).Load();
 
-        settings.Quantities.Should().Be((Quantity)expected);
+        settings.SlotChart.Quantities.Should().Be((Quantity)expected);
     }
 
     [Fact]

@@ -8,8 +8,8 @@ namespace Mc3000Recharged.App.Charts;
 /// <param name="MutedText">For the labels of the axes.</param>
 /// <param name="Grid">For the lines behind the curves.</param>
 /// <param name="Background">For the area behind names that are in front of a curve.</param>
-/// <param name="Quantities">For the curve and the axis of each quantity if there is only one slot.</param>
-/// <param name="Slots">For all curves of each slot if there can be several, by its zero-based index.</param>
+/// <param name="Quantities">For the curve and the axis of each quantity if a field only has the curves of one slot.</param>
+/// <param name="Slots">For all curves of each slot if a field can have those of several, by its zero-based index.</param>
 internal sealed record ChartColors(
     SKColor Text,
     SKColor MutedText,

@@ -1,3 +1,4 @@
+using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.App.Settings;
 
@@ -16,6 +17,9 @@ internal sealed class OverviewChartViewModel : ChartViewModel
     /// <summary>True if slots are selected, but the sidebar is hidden to leave more room for the chart.</summary>
     public bool CanEditSettings => Monitor.HasSelection && Monitor.SlotSettings.IsHidden;
 
+    /// <summary>With less, the page can be scrolled.</summary>
+    public override double MinimumHeight => Chart.MinimumHeight;
+
     public Command EnlargeCommand { get; }
 
     public Command CloseCommand { get; }
@@ -31,9 +35,9 @@ internal sealed class OverviewChartViewModel : ChartViewModel
             settings,
             localizer,
             monitor,
-            hasSlotColors: true,
-            current => current.OverviewQuantities,
-            (current, quantities) => current with { OverviewQuantities = quantities })
+            isForSeveralSlots: true,
+            current => current.OverviewChart,
+            (current, options) => current with { OverviewChart = options })
     {
         EnlargeCommand = new Command(() => Enlarge(true));
         CloseCommand = new Command(() => Enlarge(false));
@@ -68,7 +72,10 @@ internal sealed class OverviewChartViewModel : ChartViewModel
         Chart.Show([.. slots.Select(slot => slot.ChartSlot)], keepsView: true);
     }
 
-    private void Highlight() => Chart.HighlightedSlot = Monitor.Slots.FirstOrDefault(slot => slot.IsPointedAt)?.ChartSlot.Index;
+    private void Highlight()
+    {
+        Chart.Highlight = Monitor.Slots.FirstOrDefault(slot => slot.IsPointedAt) is { ChartSlot.Index: var index } ? new ChartHighlight(index, null) : null;
+    }
 
     #endregion
 }

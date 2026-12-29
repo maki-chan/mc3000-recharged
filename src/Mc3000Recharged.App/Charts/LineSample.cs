@@ -32,7 +32,7 @@ internal sealed class LineSample : Control
         set => SetValue(QuantityProperty, value);
     }
 
-    /// <summary>The color of the line. Null for the one of the quantity.</summary>
+    /// <summary>The color of the line. Null for the one of the quantity, whose line is solid then, as in the chart.</summary>
     public IBrush? Stroke
     {
         get => GetValue(StrokeProperty);
@@ -55,19 +55,20 @@ internal sealed class LineSample : Control
     {
         var brush = Stroke ?? (this.TryFindResource(Quantity.BrushKey, ActualThemeVariant, out var resource) ? resource as IBrush : null);
         var middle = Bounds.Height / 2;
-        context.DrawLine(CreatePen(Quantity, brush, LineWidth), new Point(0, middle), new Point(Bounds.Width, middle));
+        context.DrawLine(CreatePen(brush, LineWidth, Stroke is null ? [] : Quantity.Dashes), new Point(0, middle), new Point(Bounds.Width, middle));
     }
 
     #endregion
 
     #region Internal Methods
 
-    internal static Pen CreatePen(Quantity quantity, IBrush? brush, double width)
+    /// <param name="brush">The color of the line.</param>
+    /// <param name="width">The thickness of the line in pixels.</param>
+    /// <param name="dashes">The lengths of the dashes and the gaps between them in pixels. Empty for a solid line.</param>
+    internal static Pen CreatePen(IBrush? brush, double width, IReadOnlyList<float> dashes)
     {
         // The lengths of a pen are multiples of its width.
-        var dashes = quantity.Dashes is { Count: > 0 } lengths ? new DashStyle(lengths.Select(length => length / width), 0) : null;
-
-        return new Pen(brush, width, dashes);
+        return new Pen(brush, width, dashes.Count > 0 ? new DashStyle(dashes.Select(length => length / width), 0) : null);
     }
 
     #endregion

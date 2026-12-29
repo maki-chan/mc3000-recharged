@@ -128,8 +128,8 @@ public sealed class HistoryLimiterTests
         model.Show([new ChartSlot(0, history)], keepsView: false);
         var frame = model.CreateFrame(new Size(1000, 600), new ChartColors(default, default, default, default, new Dictionary<Quantity, SKColor>(), []));
 
-        var old = model.Read(frame, new Point(frame.GetArea(Quantity.Voltage).GetX(30_000), 300));
-        var latest = model.Read(frame, new Point(frame.GetArea(Quantity.Voltage).GetX(Count - 100), 300));
+        var old = model.Read(frame, new Point(frame.GetArea(model.Slots[0], Quantity.Voltage).GetX(30_000), 300));
+        var latest = model.Read(frame, new Point(frame.GetArea(model.Slots[0], Quantity.Voltage).GetX(Count - 100), 300));
 
         old?.BlockDuration.Should().MatchRegex("^0:(0[1-9]|1[0-7]):[0-5][0-9]$");
         old?.Slots[0].Values[0].Value.Highest.Should().Be(1.55f);

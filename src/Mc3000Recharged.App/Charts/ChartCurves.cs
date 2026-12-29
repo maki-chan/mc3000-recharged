@@ -15,7 +15,7 @@ internal sealed class ChartCurves : IPlottable
     private const float LineWidth = 2.2f;
     private const float HighlightedLineWidth = 3;
 
-    /// <summary>For the curves of all other slots if one is highlighted.</summary>
+    /// <summary>For all other curves if some are highlighted.</summary>
     private const byte PaleAlpha = 50;
 
     /// <summary>A line at the upper or lower edge may be drawn completely.</summary>
@@ -49,7 +49,7 @@ internal sealed class ChartCurves : IPlottable
     private ChartFrame? _meshFrame;
 
     /// <summary>The curves of the last frame. Empty if they are drawn as lines.</summary>
-    private IReadOnlyList<CurveMesh> _meshes = [];
+    private IReadOnlyList<(ChartSlot Slot, Quantity Quantity, CurveMesh Mesh)> _meshes = [];
 
     #endregion
 
@@ -83,16 +83,15 @@ internal sealed class ChartCurves : IPlottable
 
         // Otherwise, the names and one half of a line at the upper or lower edge would be cut off.
         rp.CanvasState.DisableClipping();
-        var clip = SKRect.Create((float)frame.Plot.X, (float)frame.Plot.Y, (float)frame.Plot.Width, (float)frame.Plot.Height);
-        clip.Inflate(0, ClipMargin);
-        rp.Canvas.Save();
-        rp.Canvas.ClipRect(clip);
 
-        // The highlighted slot is drawn last. Of the others, the first curve is the most important one.
-        DrawCurves(rp.Canvas, frame, [.. curves.Reverse().OrderBy(curve => curve.Slot.Index == frame.HighlightedSlot)]);
+        // The highlighted curves are drawn last. Of the others, the first curve is the most important one.
+        DrawCurves(rp.Canvas, frame, [.. curves.Reverse().OrderBy(curve => frame.IsHighlighted(curve.Slot, curve.Quantity))]);
 
-        rp.Canvas.Restore();
-        DrawNames(rp.Canvas, frame, curves);
+        // The values next to stacked fields or above them already say what the curves are.
+        if (!frame.IsStacked)
+        {
+            DrawNames(rp.Canvas, frame, curves);
+        }
     }
 
     #endregion
@@ -104,12 +103,7 @@ internal sealed class ChartCurves : IPlottable
         // While the chart slides or the window gets another size, stretched curves are good enough. Nothing could keep up otherwise.
         if (_meshes.Count > 0 && _meshFrame is { } drawn && frame.IsResizing && frame.IsStretched(drawn, MaximumStretch))
         {
-            canvas.Save();
-            canvas.Translate(0, (float)frame.Plot.Top);
-            canvas.Scale(1, (float)(frame.Plot.Height / drawn.Plot.Height));
-            canvas.Translate(0, -(float)drawn.Plot.Top);
-            DrawMeshes(canvas);
-            canvas.Restore();
+            DrawMeshes(canvas, frame, drawn);
 
             return;
         }
@@ -128,24 +122,46 @@ internal sealed class ChartCurves : IPlottable
         {
             foreach (var (slot, quantity) in curves)
             {
+                canvas.Save();
+                Clip(canvas, frame, slot, quantity);
                 DrawCurve(canvas, frame, slot, quantity, _dashes.GetOffsets(slot, quantity));
+                canvas.Restore();
             }
         }
 
-        DrawMeshes(canvas);
+        DrawMeshes(canvas, frame, frame);
     }
 
-    private void DrawMeshes(SKCanvas canvas)
+    /// <param name="canvas">Where to draw.</param>
+    /// <param name="frame">What to draw now.</param>
+    /// <param name="drawn">The frame that the triangles were created for. They are stretched if its fields have another height.</param>
+    private void DrawMeshes(SKCanvas canvas, ChartFrame frame, ChartFrame drawn)
     {
-        foreach (var mesh in _meshes)
+        foreach (var (slot, quantity, mesh) in _meshes)
         {
+            var (field, before) = (frame.GetField(slot, quantity), drawn.GetField(slot, quantity));
+            canvas.Save();
+            Clip(canvas, frame, slot, quantity);
+            canvas.Translate(0, (float)field.Top);
+            canvas.Scale(1, (float)(field.Height / before.Height));
+            canvas.Translate(0, -(float)before.Top);
             mesh.Draw(canvas);
+            canvas.Restore();
         }
+    }
+
+    /// <summary>Leaves out everything above and below the field of a curve.</summary>
+    private static void Clip(SKCanvas canvas, ChartFrame frame, ChartSlot slot, Quantity quantity)
+    {
+        var field = frame.GetField(slot, quantity);
+        var clip = SKRect.Create((float)field.X, (float)field.Y, (float)field.Width, (float)field.Height);
+        clip.Inflate(0, ClipMargin);
+        canvas.ClipRect(clip);
     }
 
     private void DisposeMeshes()
     {
-        foreach (var mesh in _meshes)
+        foreach (var (_, _, mesh) in _meshes)
         {
             mesh.Dispose();
         }
@@ -154,7 +170,8 @@ internal sealed class ChartCurves : IPlottable
     }
 
     /// <summary>Returns nothing if the curves are simple enough for normal lines.</summary>
-    private CurveMesh[] CreateMeshes(ChartFrame frame, IReadOnlyList<(ChartSlot Slot, Quantity Quantity)> curves)
+    private (ChartSlot Slot, Quantity Quantity, CurveMesh Mesh)[] CreateMeshes(
+        ChartFrame frame, IReadOnlyList<(ChartSlot Slot, Quantity Quantity)> curves)
     {
         var lengths = curves.Select(curve => frame.Reduce(curve.Slot, curve.Quantity).Length).ToArray();
 
@@ -163,13 +180,15 @@ internal sealed class ChartCurves : IPlottable
             return [];
         }
 
-        var dashCounts = curves.Select((curve, index) => curve.Quantity.CountDashes(lengths[index])).ToArray();
+        var dashCounts = curves
+            .Select((curve, index) => _dashes.GetOffsets(curve.Slot, curve.Quantity).Count > 0 ? curve.Quantity.CountDashes(lengths[index]) : 0)
+            .ToArray();
         var limit = dashCounts.Sum() > MaximumDashCount ? MaximumDashCount / dashCounts.Count(count => count > 0) : int.MaxValue;
-        var meshes = new CurveMesh[curves.Count];
+        var meshes = new (ChartSlot Slot, Quantity Quantity, CurveMesh Mesh)[curves.Count];
         Parallel.For(0, curves.Count, index =>
         {
             var (slot, quantity) = curves[index];
-            meshes[index] = CreateMesh(frame, slot, quantity, dashCounts[index] <= limit ? _dashes.GetOffsets(slot, quantity) : []);
+            meshes[index] = (slot, quantity, CreateMesh(frame, slot, quantity, dashCounts[index] <= limit ? _dashes.GetOffsets(slot, quantity) : []));
         });
 
         return meshes;
@@ -181,11 +200,10 @@ internal sealed class ChartCurves : IPlottable
     /// <param name="offsets">How much of the dashes has already passed at the beginning of each part. Empty for a solid line.</param>
     private static CurveMesh CreateMesh(ChartFrame frame, ChartSlot slot, Quantity quantity, IReadOnlyList<float> offsets)
     {
-        var isHighlighted = slot.Index == frame.HighlightedSlot;
         var color = frame.GetColor(slot, quantity);
         var mesh = new CurveMesh(
-            isHighlighted || frame.HighlightedSlot is null ? color : Mix(frame.Colors.Background, color),
-            isHighlighted ? HighlightedLineWidth : LineWidth);
+            frame.IsPale(slot, quantity) ? Mix(frame.Colors.Background, color) : color,
+            frame.IsHighlighted(slot, quantity) ? HighlightedLineWidth : LineWidth);
         var parts = frame.Reduce(slot, quantity).Parts;
 
         for (var index = 0; index < parts.Count; index++)
@@ -214,13 +232,12 @@ internal sealed class ChartCurves : IPlottable
 
     private static void DrawCurve(SKCanvas canvas, ChartFrame frame, ChartSlot slot, Quantity quantity, IReadOnlyList<float> offsets)
     {
-        var isHighlighted = slot.Index == frame.HighlightedSlot;
         var color = frame.GetColor(slot, quantity);
-        var width = isHighlighted ? HighlightedLineWidth : LineWidth;
+        var width = frame.IsHighlighted(slot, quantity) ? HighlightedLineWidth : LineWidth;
         using var paint = new SKPaint();
         paint.IsAntialias = true;
         paint.IsStroke = true;
-        paint.Color = isHighlighted || frame.HighlightedSlot is null ? color : color.WithAlpha(PaleAlpha);
+        paint.Color = frame.IsPale(slot, quantity) ? color.WithAlpha(PaleAlpha) : color;
         paint.StrokeWidth = width;
         paint.StrokeJoin = SKStrokeJoin.Round;
         var parts = frame.Reduce(slot, quantity).Parts;
@@ -237,7 +254,7 @@ internal sealed class ChartCurves : IPlottable
                 path.RLineTo(width, 0);
             }
 
-            using var dashes = quantity.CreateDashEffect(offsets.Count > 0 ? offsets[index] : 0);
+            using var dashes = offsets.Count > 0 ? quantity.CreateDashEffect(offsets[index]) : null;
             paint.StrokeCap = dashes is null ? SKStrokeCap.Round : SKStrokeCap.Butt;
             paint.PathEffect = dashes;
             canvas.DrawPath(path, paint);
@@ -245,8 +262,8 @@ internal sealed class ChartCurves : IPlottable
     }
 
     /// <summary>
-    /// Writes the names next to the latest values, but only if there is enough room for all of them. Those of a highlighted slot are
-    /// always visible, if necessary in front of its curves.
+    /// Writes the names next to the latest values, but only if there is enough room for all of them. Those of highlighted
+    /// curves are always visible, if necessary in front of them.
     /// </summary>
     private static void DrawNames(SKCanvas canvas, ChartFrame frame, IReadOnlyCollection<(ChartSlot Slot, Quantity Quantity)> curves)
     {
@@ -260,7 +277,7 @@ internal sealed class ChartCurves : IPlottable
         var plot = frame.Plot;
         var hasRoom = names.All(name => name.End.X + NameDistance + font.MeasureText(name.Text) <= plot.Right);
 
-        if (!hasRoom && frame.HighlightedSlot is null)
+        if (!hasRoom && frame.Highlight is null)
         {
             return;
         }
@@ -292,22 +309,34 @@ internal sealed class ChartCurves : IPlottable
     }
 
     /// <summary>
-    /// Decides which curves need a name. With several slots and quantities, there would be too many of them, so only a highlighted slot
-    /// has some then.
+    /// Decides which curves need a name. With several slots and quantities, there would be too many of them, so only highlighted curves
+    /// have some then. What all of them have in common is not repeated.
     /// </summary>
     private static IEnumerable<(ChartSlot Slot, Quantity Quantity, string Text)> FindNames(
         ChartFrame frame, IReadOnlyCollection<(ChartSlot Slot, Quantity Quantity)> curves)
     {
-        var slot = curves.Select(curve => curve.Slot).Distinct().Count() == 1 ? curves.First().Slot.Index : frame.HighlightedSlot;
+        var hasSeveralSlots = frame.SlotsWithValues.Count > 1;
+        var hasSeveralQuantities = frame.Ranges.Count > 1;
 
-        if (slot is not null)
+        if (frame.Highlight is not { } highlight)
         {
-            return curves.Where(curve => curve.Slot.Index == slot).Select(curve => (curve.Slot, curve.Quantity, frame.Texts.Names[curve.Quantity]));
+            return hasSeveralSlots && hasSeveralQuantities ? [] : curves.Select(curve => CreateName(curve, hasSeveralSlots));
         }
 
-        return frame.Ranges.Count == 1
-            ? curves.Select(curve => (curve.Slot, curve.Quantity, frame.Texts.SlotNames[curve.Slot.Index]))
-            : [];
+        var highlighted = curves.Where(curve => highlight.Contains(curve.Slot.Index, curve.Quantity));
+
+        if (highlight is { Slot: not null, Quantity: not null } && hasSeveralSlots && hasSeveralQuantities)
+        {
+            return highlighted.Select(curve => (
+                curve.Slot, curve.Quantity, $"{frame.Texts.SlotNames[curve.Slot.Index]} · {frame.Texts.Names[curve.Quantity]}"));
+        }
+
+        return highlighted.Select(curve => CreateName(curve, hasSeveralSlots && (highlight.Slot is null || !hasSeveralQuantities)));
+
+        (ChartSlot Slot, Quantity Quantity, string Text) CreateName((ChartSlot Slot, Quantity Quantity) curve, bool isSlot)
+        {
+            return (curve.Slot, curve.Quantity, isSlot ? frame.Texts.SlotNames[curve.Slot.Index] : frame.Texts.Names[curve.Quantity]);
+        }
     }
 
     /// <summary>Moves names apart that would overlap.</summary>

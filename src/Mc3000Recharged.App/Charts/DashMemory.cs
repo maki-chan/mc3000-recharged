@@ -18,11 +18,13 @@ internal sealed class DashMemory
 
     #region Internal Methods
 
-    /// <summary>Calculates the offsets for the next frame, so that the dashes in the middle of each part stay where they are.</summary>
+    /// <summary>
+    /// Calculates the offsets for the next frame, so that the dashes in the middle of each part stay where they are.
+    /// </summary>
     internal void Follow(ChartFrame frame, IEnumerable<(ChartSlot Slot, Quantity Quantity)> curves)
     {
         var offsets = curves
-            .Where(curve => curve.Quantity.Dashes.Count > 0)
+            .Where(curve => frame.GetDashes(curve.Quantity).Count > 0)
             .ToDictionary(curve => curve, curve => frame.Reduce(curve.Slot, curve.Quantity).Parts.Select(part => FindOffset(frame, curve, part)).ToArray());
         (_frame, _offsets) = (frame, offsets);
     }

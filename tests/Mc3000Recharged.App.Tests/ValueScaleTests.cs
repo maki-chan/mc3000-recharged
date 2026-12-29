@@ -191,17 +191,53 @@ public sealed class ValueScaleTests
     }
 
     [Theory]
-    [InlineData(nameof(Quantity.Voltage), 0.05, 1.3, 1.6, "1,30", "1,60", 7)]
-    [InlineData(nameof(Quantity.Voltage), 1, 0, 6, "0,00", "6,00", 7)]
-    [InlineData(nameof(Quantity.Current), 0.2, 0, 1.2, "0,0", "1,2", 7)]
-    [InlineData(nameof(Quantity.Current), 0.05, 0, 0.3, "0,00", "0,30", 7)]
-    [InlineData(nameof(Quantity.Capacity), 400, 0, 2400, "0", "2.400", 7)]
-    [InlineData(nameof(Quantity.Voltage), 0.05, 1.31, 1.61, "1,35", "1,60", 6)]
+    [InlineData(nameof(Quantity.Voltage), 1.21, 3.86, 1, 4, 1)]
+    [InlineData(nameof(Quantity.Voltage), 1.27, 4.13, 0, 4.5, 1.5)]
+    [InlineData(nameof(Quantity.Voltage), 1.42, 1.42, 1.42, 1.48, 0.02)]
+    [InlineData(nameof(Quantity.Current), 0, 1, 0, 1.2, 0.4)]
+    [InlineData(nameof(Quantity.Capacity), 0, 1946, 0, 2400, 800)]
+    [InlineData(nameof(Quantity.Temperature), 23, 42, 0, 60, 20)]
+    public void Fit_StackedField_HasFewerSteps(string quantity, double lowest, double highest, double first, double last, double step)
+    {
+        var scale = new ValueScale(Enum.Parse<Quantity>(quantity)) { StepCount = ValueScale.StackedStepCount };
+
+        scale.Fit(lowest, highest);
+
+        scale.Range.Lowest.Should().BeApproximately(first, 1e-9);
+        scale.Range.Highest.Should().BeApproximately(last, 1e-9);
+        scale.Range.Step.Should().BeApproximately(step, 1e-9);
+    }
+
+    [Fact]
+    public void StepCount_ChangesAfterDragging_KeepsTheRangeOfTheUser()
+    {
+        var scale = new ValueScale(Quantity.Capacity);
+        scale.Fit(0, 1100);
+        scale.BeginDrag(1);
+        scale.Drag(0.5);
+        scale.EndDrag();
+        var before = scale.Range;
+
+        scale.StepCount = ValueScale.StackedStepCount;
+
+        (scale.Range.Lowest, scale.Range.Highest).Should().Be((before.Lowest, before.Highest));
+        scale.Range.Step.Should().BeGreaterThan(before.Step);
+    }
+
+    [Theory]
+    [InlineData(nameof(Quantity.Voltage), 0.05, 1.3, 1.6, 500, "1,30", "1,60", 7)]
+    [InlineData(nameof(Quantity.Voltage), 1, 0, 6, 500, "0,00", "6,00", 7)]
+    [InlineData(nameof(Quantity.Current), 0.2, 0, 1.2, 500, "0,0", "1,2", 7)]
+    [InlineData(nameof(Quantity.Current), 0.05, 0, 0.3, 500, "0,00", "0,30", 7)]
+    [InlineData(nameof(Quantity.Capacity), 400, 0, 2400, 500, "0", "2.400", 7)]
+    [InlineData(nameof(Quantity.Voltage), 0.05, 1.31, 1.61, 500, "1,35", "1,60", 6)]
+    [InlineData(nameof(Quantity.Current), 0.4, 0, 1.2, 45, "0,0", "1,2", 4)]
+    [InlineData(nameof(Quantity.Current), 0.4, 0, 1.2, 35, "0,0", "1,2", 2)]
     public void Regenerate_ValueTicks_HaveRoundValuesWithEnoughDecimals(
-        string quantity, double step, double lowest, double highest, string first, string last, int count)
+        string quantity, double step, double lowest, double highest, double height, string first, string last, int count)
     {
         using var paint = Paint.NewDisposablePaint();
-        var ticks = new ValueTicks(Enum.Parse<Quantity>(quantity), step, CultureInfo.GetCultureInfo("de-DE"));
+        var ticks = new ValueTicks(Enum.Parse<Quantity>(quantity), step, height, CultureInfo.GetCultureInfo("de-DE"));
 
         ticks.Regenerate(new CoordinateRange(lowest, highest), Edge.Left, new PixelLength(500), paint, new LabelStyle());
 

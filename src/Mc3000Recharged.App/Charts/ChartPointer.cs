@@ -1,15 +1,15 @@
 using System.Globalization;
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Mc3000Recharged.App.Enums;
-using SkiaSharp;
 
 namespace Mc3000Recharged.App.Charts;
 
-/// <summary>Shows the values below the mouse in front of the chart, with a line and a dot on each curve.</summary>
-internal sealed class ChartPointer : Control
+/// <summary>
+/// Shows a line below the mouse with a dot on each curve. The values are in a table next to it. If the fields are stacked, there is
+/// only the time at the lower end, because <see cref="ChartLegend"/> shows the values.
+/// </summary>
+internal sealed class ChartPointer : ChartOverlay
 {
     #region Constants
 
@@ -17,43 +17,24 @@ internal sealed class ChartPointer : Control
     private const double RingWidth = 2;
     private const double FontSize = 13;
     private const double SampleWidth = 20;
-    private const double SampleLineWidth = 2;
     private const double RowHeight = 20;
     private const double Distance = 14;
     private const double Gap = 8;
     private const double ValueGap = 16;
     private const double CornerRadius = 8;
 
+    /// <summary>The label with the time below stacked fields.</summary>
+    private const double TimeHeight = 22;
+    private const double TimePadding = 9;
+    private const double TimeCornerRadius = 5;
+
     #endregion
 
     #region Fields
 
-    public static readonly StyledProperty<ChartSurface?> ChartProperty = AvaloniaProperty.Register<ChartPointer, ChartSurface?>(nameof(Chart));
-
     private static readonly Thickness Padding = new(11, 9);
 
     private static readonly BoxShadows Shadow = BoxShadows.Parse("0 6 18 0 #30000000");
-
-    #endregion
-
-    #region Properties
-
-    /// <summary>The chart behind this control, which has the same size.</summary>
-    public ChartSurface? Chart
-    {
-        get => GetValue(ChartProperty);
-        set => SetValue(ChartProperty, value);
-    }
-
-    #endregion
-
-    #region Constructors
-
-    public ChartPointer()
-    {
-        IsHitTestVisible = false;
-        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
-    }
 
     #endregion
 
@@ -67,40 +48,53 @@ internal sealed class ChartPointer : Control
         }
 
         var x = Math.Round(readout.Pointer.X) + (1d / 2);
-        context.DrawLine(new Pen(FindBrush("MutedTextBrush")), new Point(x, frame.Plot.Top), new Point(x, frame.Plot.Bottom));
+        var line = new Pen(FindBrush("MutedTextBrush"));
+
+        // The line must not cross the values between the fields of the slots.
+        foreach (var area in frame.Layout == ChartLayout.BySlot ? frame.Fields : [frame.Plot])
+        {
+            context.DrawLine(line, new Point(x, area.Top), new Point(x, area.Bottom));
+        }
+
         var ring = new Pen(FindBrush("CardBrush"), RingWidth);
 
         foreach (var (slot, quantity) in readout.Slots.SelectMany(slot => slot.Values.Select(value => (slot.Slot, value.Quantity))))
         {
-            if (frame.Reduce(slot, quantity).FindY((float)x) is { } y && y >= frame.Plot.Top && y <= frame.Plot.Bottom)
+            var field = frame.GetField(slot, quantity);
+
+            // The dots would draw attention to pale curves.
+            if (!frame.IsPale(slot, quantity) && frame.Reduce(slot, quantity).FindY((float)x) is { } y && y >= field.Top && y <= field.Bottom)
             {
                 context.DrawEllipse(CreateBrush(frame, slot, quantity), ring, new Point(x, y), DotRadius, DotRadius);
             }
         }
 
-        DrawValues(context, frame, readout);
-    }
-
-    #endregion
-
-    #region Protected Methods
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-
-        if (change.Property == ChartProperty)
+        if (frame.IsStacked)
         {
-            var (oldChart, newChart) = change.GetOldAndNewValue<ChartSurface?>();
-            oldChart?.ReadoutChanged -= OnReadoutChanged;
-            newChart?.ReadoutChanged += OnReadoutChanged;
-            InvalidateVisual();
+            DrawTime(context, frame, readout);
+        }
+        else
+        {
+            DrawValues(context, frame, readout);
         }
     }
 
     #endregion
 
     #region Private Methods
+
+    /// <summary>Writes the time in front of the time axis.</summary>
+    private void DrawTime(DrawingContext context, ChartFrame frame, ChartReadout readout)
+    {
+        var culture = frame.Texts.Culture;
+        var note = readout.BlockDuration is { } duration ? $" · {string.Format(culture, frame.Texts.ThinnedOut, duration)}" : string.Empty;
+        var text = CreateText($"{readout.Time} h{note}", culture, "CardBrush", FontWeight.SemiBold);
+        var width = text.Width + (2 * TimePadding);
+        var left = Math.Clamp(readout.Pointer.X - (width / 2), 0, Math.Max(0, frame.Size.Width - width));
+        var box = new Rect(left, frame.Plot.Bottom + ((ChartGeometry.TimeAxisHeight - TimeHeight) / 2), width, TimeHeight);
+        context.DrawRectangle(FindBrush("TextBrush"), null, new RoundedRect(box, TimeCornerRadius));
+        context.DrawText(text, new Point(box.Left + TimePadding, box.Center.Y - (text.Height / 2)));
+    }
 
     /// <summary>
     /// Draws a table next to the mouse. With one slot, there is a row for each quantity. With several slots, there is a row for each of
@@ -173,7 +167,7 @@ internal sealed class ChartPointer : Control
     private IEnumerable<(Pen Sample, FormattedText Name, IReadOnlyList<FormattedText> Values)> CreateRows(ChartFrame frame, SlotReadout slot)
     {
         return slot.Values.Select(value => (
-            LineSample.CreatePen(value.Quantity, CreateBrush(frame, slot.Slot, value.Quantity), SampleLineWidth),
+            CreatePen(frame, slot.Slot, value.Quantity),
             CreateText(frame.Texts.Names[value.Quantity], frame.Texts.Culture, "TextBrush", FontWeight.Normal),
             CreateCells(frame, [value], hasUnit: true)));
     }
@@ -198,10 +192,6 @@ internal sealed class ChartPointer : Control
         ];
     }
 
-    private static ImmutableSolidColorBrush CreateBrush(ChartFrame frame, ChartSlot slot, Quantity quantity) => new(ToColor(frame.GetColor(slot, quantity)));
-
-    private static Color ToColor(SKColor color) => new(color.Alpha, color.Red, color.Green, color.Blue);
-
     /// <summary>Returns a position next to the mouse, on the side that has enough room.</summary>
     private static Point FindPosition(Rect plot, Point pointer, Size size)
     {
@@ -215,14 +205,8 @@ internal sealed class ChartPointer : Control
 
     private FormattedText CreateText(string text, CultureInfo culture, string brush, FontWeight weight)
     {
-        var typeface = new Typeface(GetValue(TextBlock.FontFamilyProperty), weight: weight);
-
-        return new FormattedText(text, culture, FlowDirection.LeftToRight, typeface, FontSize, FindBrush(brush));
+        return CreateText(text, culture, brush, weight, FontSize);
     }
-
-    private IBrush? FindBrush(string key) => this.TryFindResource(key, ActualThemeVariant, out var resource) ? resource as IBrush : null;
-
-    private void OnReadoutChanged(object? sender, EventArgs e) => InvalidateVisual();
 
     #endregion
 }

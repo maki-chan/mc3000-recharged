@@ -54,8 +54,10 @@ internal sealed class SettingsStore(string file)
             settings.Theme.ToString(),
             settings.PollingRate.ToString(),
             settings.TimeRange.ToString(),
-            settings.Quantities.ToString(),
-            settings.OverviewQuantities.ToString(),
+            settings.SlotChart.Quantities.ToString(),
+            settings.SlotChart.Layout.ToString(),
+            settings.OverviewChart.Quantities.ToString(),
+            settings.OverviewChart.Layout.ToString(),
             settings.ChartMemory.ToString());
 
         try
@@ -91,8 +93,8 @@ internal sealed class SettingsStore(string file)
             Theme = Parse(content?.Theme, defaults.Theme),
             PollingRate = Parse(content?.PollingRate, defaults.PollingRate),
             TimeRange = Parse(content?.TimeRange, defaults.TimeRange),
-            Quantities = ParseQuantities(content?.Quantities, defaults.Quantities),
-            OverviewQuantities = ParseQuantities(content?.OverviewQuantities, defaults.OverviewQuantities),
+            SlotChart = ParseOptions(content?.Quantities, content?.Layout, defaults.SlotChart),
+            OverviewChart = ParseOptions(content?.OverviewQuantities, content?.OverviewLayout, defaults.OverviewChart),
             ChartMemory = Parse(content?.ChartMemory, defaults.ChartMemory),
         };
     }
@@ -101,6 +103,11 @@ internal sealed class SettingsStore(string file)
         where T : struct, Enum
     {
         return Enum.TryParse<T>(text, out var value) && Enum.IsDefined(value) ? value : fallback;
+    }
+
+    private static ChartOptions ParseOptions(string? quantities, string? layout, ChartOptions fallback)
+    {
+        return new ChartOptions(ParseQuantities(quantities, fallback.Quantities), Parse(layout, fallback.Layout));
     }
 
     /// <summary>Several quantities are a combination, which is not defined by itself.</summary>

@@ -10,5 +10,7 @@ internal sealed record SettingsFile(
     string? PollingRate,
     string? TimeRange,
     string? Quantities,
+    string? Layout,
     string? OverviewQuantities,
+    string? OverviewLayout,
     string? ChartMemory);

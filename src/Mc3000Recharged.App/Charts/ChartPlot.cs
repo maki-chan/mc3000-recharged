@@ -13,6 +13,7 @@ internal sealed class ChartPlot
     private readonly Plot _plot = new();
     private readonly ChartTimeAxis _timeAxis = new();
     private readonly Dictionary<Quantity, ChartValueAxis> _valueAxes = [];
+    private readonly ChartGrid _grid;
     private readonly ChartCurves _curves = new();
 
     #endregion
@@ -31,14 +32,16 @@ internal sealed class ChartPlot
 
         foreach (var quantity in QuantityExtensions.Each)
         {
-            var axis = new ChartValueAxis(quantity, ChartFrame.LeftAxes.Contains(quantity) ? Edge.Left : Edge.Right);
+            var axis = new ChartValueAxis(quantity, ChartGeometry.LeftAxes.Contains(quantity) ? Edge.Left : Edge.Right);
             _valueAxes.Add(quantity, axis);
             _plot.Axes.AddYAxis(axis);
         }
 
-        _plot.Grid.XAxis = _timeAxis;
-        _plot.Grid.XAxisStyle.IsVisible = false;
-        _curves.Axes = new Axes { XAxis = _timeAxis, YAxis = _valueAxes[Quantity.Voltage] };
+        _plot.HideGrid();
+        var axes = new Axes { XAxis = _timeAxis, YAxis = _valueAxes[Quantity.Voltage] };
+        _grid = new ChartGrid(_valueAxes.Values) { Axes = axes };
+        _plot.Add.Plottable(_grid);
+        _curves.Axes = axes;
         _plot.Add.Plottable(_curves);
 
         // The canvas belongs to the window and already contains what is behind the chart.
@@ -79,9 +82,21 @@ internal sealed class ChartPlot
         _timeAxis.TextColor = frame.Colors.MutedText;
         using var paint = Paint.NewDisposablePaint();
 
+        // All automatic axes of a common field have their labels at the same lines, so the grid can belong to any of them.
+        var visible = QuantityExtensions.Each.Where(frame.Ranges.ContainsKey).ToArray();
+        var isByQuantity = frame.Layout == ChartLayout.ByQuantity;
+
+        // All fields have the same height.
+        var height = (float)frame.Fields[0].Height;
+
         foreach (var (quantity, axis) in _valueAxes)
         {
             axis.IsVisible = frame.Ranges.TryGetValue(quantity, out var range);
+            axis.IsAlone = isByQuantity;
+            axis.HasDashes = frame.GetDashes(quantity).Count > 0;
+            axis.HasGrid = isByQuantity || quantity == visible.FirstOrDefault();
+            var rows = isByQuantity ? frame.Fields.Skip(Array.IndexOf(visible, quantity)).Take(1) : frame.Fields;
+            axis.Fields = axis.IsVisible ? [.. rows.Select(ToPixels)] : [];
             axis.Unit = quantity.GetUnit(frame.TemperatureUnit);
             axis.LineColor = frame.HasSlotColors ? frame.Colors.Grid : frame.Colors.Quantities[quantity];
             axis.SampleColor = frame.HasSlotColors ? frame.Colors.MutedText : frame.Colors.Quantities[quantity];
@@ -91,22 +106,19 @@ internal sealed class ChartPlot
             // Hidden axes keep a range too, because ScottPlot would look for one.
             axis.Min = range.Lowest;
             axis.Max = axis.IsVisible ? range.Highest : 1;
-            axis.TickGenerator = axis.IsVisible ? new ValueTicks(quantity, range.Step, frame.Texts.Culture) : new ScottPlot.TickGenerators.EmptyTickGenerator();
+            axis.TickGenerator = axis.IsVisible
+                ? new ValueTicks(quantity, range.Step, height, frame.Texts.Culture)
+                : new ScottPlot.TickGenerators.EmptyTickGenerator();
 
             // ScottPlot would only do this for the axis of the first curve.
-            axis.RegenerateTicks(new PixelLength((float)frame.Plot.Height), paint);
+            axis.RegenerateTicks(new PixelLength(height), paint);
         }
 
-        // All automatic axes have their labels at the same lines, so the grid can belong to any of them.
-        var gridAxis = QuantityExtensions.Each.FirstOrDefault(frame.Ranges.ContainsKey);
-        _plot.Grid.IsVisible = gridAxis != Quantity.None;
-        _plot.Grid.YAxis = _valueAxes[gridAxis == Quantity.None ? Quantity.Voltage : gridAxis];
-        _plot.Grid.MajorLineColor = Color.FromSKColor(frame.Colors.Grid);
-        _plot.Grid.MajorLineWidth = 1;
-
-        var plot = frame.Plot;
-        _plot.Layout.Fixed(new PixelRect((float)plot.Left, (float)plot.Right, (float)plot.Bottom, (float)plot.Top));
+        _grid.Color = frame.Colors.Grid;
+        _plot.Layout.Fixed(ToPixels(frame.Plot));
     }
+
+    private static PixelRect ToPixels(Avalonia.Rect rect) => new((float)rect.Left, (float)rect.Right, (float)rect.Bottom, (float)rect.Top);
 
     #endregion
 }

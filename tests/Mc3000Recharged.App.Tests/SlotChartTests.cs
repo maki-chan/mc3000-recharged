@@ -121,7 +121,7 @@ public sealed class SlotChartTests
 
             visible.Should().Equal(Quantity.Voltage);
             isEmpty.Should().BeTrue();
-            session.Settings.Current.Quantities.Should().Be(Quantity.Temperature);
+            session.Settings.Current.SlotChart.Quantities.Should().Be(Quantity.Temperature);
         });
     }
 
@@ -239,7 +239,7 @@ public sealed class SlotChartTests
             var before = chart.Frame;
             var plot = before?.Plot ?? default;
             var voltage = chart.TranslatePoint(new Point(plot.Left - 20, plot.Top + 1), window) ?? default;
-            var temperature = chart.TranslatePoint(new Point(plot.Right + ChartFrame.AxisWidth + 20, plot.Center.Y), window) ?? default;
+            var temperature = chart.TranslatePoint(new Point(plot.Right + ChartGeometry.AxisWidth + 20, plot.Center.Y), window) ?? default;
 
             Drag(window, voltage, new Vector(0, plot.Height / 4));
             Drag(window, temperature, new Vector(0, -plot.Height / 4));
@@ -260,6 +260,34 @@ public sealed class SlotChartTests
             temperatureAfterReset.Should().Be(before?.Ranges[Quantity.Temperature]);
             isAutomatic.Should().BeFalse();
             page.Chart.IsAutomatic.Should().BeTrue();
+        });
+    }
+
+    [Fact]
+    public Task Axis_DraggedInStackedChart_ChangesOnlyItsScale()
+    {
+        return RunAsync(async (session, window) =>
+        {
+            var page = OpenWithHours(session, 2);
+            page.IsStackedByQuantity = true;
+            await SettleAsync(window);
+            var chart = FindChart(window);
+            var before = chart.Frame;
+            var field = before?.Fields[1] ?? default;
+            var axis = chart.TranslatePoint(new Point(field.Left - 20, field.Top + 1), window) ?? default;
+
+            Drag(window, axis, new Vector(0, field.Height / 2));
+            var after = chart.Frame;
+            Click(window, axis);
+            Click(window, axis);
+
+            var span = (before?.Ranges[Quantity.Current].Span).GetValueOrDefault();
+            after?.Ranges[Quantity.Current].Span.Should().BeApproximately(span * 2, 0.05 * span);
+            after?.Ranges[Quantity.Voltage].Should().Be(before?.Ranges[Quantity.Voltage]);
+            after?.Ranges[Quantity.Capacity].Should().Be(before?.Ranges[Quantity.Capacity]);
+            page.Chart.IsAutomatic.Should().BeTrue();
+            session.Settings.Current.SlotChart.Layout.Should().Be(ChartLayout.ByQuantity);
+            session.Settings.Current.OverviewChart.Layout.Should().Be(ChartLayout.Mixed);
         });
     }
 

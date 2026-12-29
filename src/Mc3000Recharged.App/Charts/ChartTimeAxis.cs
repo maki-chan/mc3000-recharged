@@ -29,7 +29,7 @@ internal sealed class ChartTimeAxis : XAxisBase
 
     #region Public Methods
 
-    public override float Measure(Paint paint) => ChartFrame.TimeAxisHeight;
+    public override float Measure(Paint paint) => ChartGeometry.TimeAxisHeight;
 
     public override void Render(RenderPack rp, float size, float offset)
     {

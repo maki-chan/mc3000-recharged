@@ -36,6 +36,25 @@ internal sealed record ReducedCurve(IReadOnlyList<IReadOnlyList<SKPoint>> Parts)
         return null;
     }
 
+    /// <summary>Returns the distance between a point and the curve in pixels, or infinity if it is more than a maximum.</summary>
+    internal float GetDistance(SKPoint point, float maximum)
+    {
+        var nearest = float.PositiveInfinity;
+
+        foreach (var part in Parts)
+        {
+            for (var index = 0; index < part.Count && part[Math.Max(0, index - 1)].X <= point.X + maximum; index++)
+            {
+                if (part[index].X >= point.X - maximum)
+                {
+                    nearest = Math.Min(nearest, GetDistance(part[Math.Max(0, index - 1)], part[index], point));
+                }
+            }
+        }
+
+        return nearest <= maximum ? nearest : float.PositiveInfinity;
+    }
+
     /// <summary>Cuts off everything outside of the two positions.</summary>
     internal ReducedCurve Trim(float left, float right) => new([.. Parts.Select(part => Trim(part, left, right)).Where(part => part.Count > 0)]);
 
@@ -144,6 +163,15 @@ internal sealed record ReducedCurve(IReadOnlyList<IReadOnlyList<SKPoint>> Parts)
         {
             points.Add(Interpolate(first, second, x));
         }
+    }
+
+    /// <summary>Returns the distance between a point and a straight line, which may also be a single point.</summary>
+    private static float GetDistance(SKPoint start, SKPoint end, SKPoint point)
+    {
+        var (line, offset) = (end - start, point - start);
+        var position = line.LengthSquared > 0 ? Math.Clamp(((offset.X * line.X) + (offset.Y * line.Y)) / line.LengthSquared, 0, 1) : 0;
+
+        return SKPoint.Distance(point, new SKPoint(start.X + (line.X * position), start.Y + (line.Y * position)));
     }
 
     private static SKPoint Interpolate(SKPoint first, SKPoint second, float x)
