@@ -171,7 +171,9 @@ public sealed class SidebarTests
 
             // The state of the slots can change while the panel is moving.
             monitor.ProgramControl.StopAllCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
+
+            // Without any frame, so that the panel is still moving, no matter how slow the computer is.
+            window.UpdateLayout();
             var texts = FindTexts(panel);
             var (isVisible, isUsable, hasFocus) = (panel.IsVisible, panel.IsHitTestVisible, panel.IsKeyboardFocusWithin);
             await WaitForFramesAsync(window, () => !panel.IsVisible);

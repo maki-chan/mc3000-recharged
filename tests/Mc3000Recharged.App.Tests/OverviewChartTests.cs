@@ -288,7 +288,7 @@ public sealed class OverviewChartTests
 
             // Only a short time has passed, so the curve ends near the left edge.
             await TestApp.WaitUntilAsync(() => chart.Frame?.Reduce(slot, Quantity.Voltage).End is not null);
-            window.CaptureRenderedFrame();
+            await SettleAxesAsync(window, chart);
             var end = chart.Frame?.Reduce(slot, Quantity.Voltage).End ?? default;
             window.MouseMove(chart.TranslatePoint(new Point(end.X, end.Y), window) ?? default);
             await TestApp.WaitUntilAsync(() => model.Highlight is not null);
@@ -588,6 +588,19 @@ public sealed class OverviewChartTests
             onFrame?.Invoke();
 
             return !slider.IsMoving;
+        });
+    }
+
+    /// <summary>Waits until the axes have come to rest. Before that, the curves move away from their positions.</summary>
+    private static Task SettleAxesAsync(MainWindow window, ChartSurface chart)
+    {
+        const double smallestMovement = 0.25;
+
+        return TestApp.WaitUntilAsync(() =>
+        {
+            window.CaptureRenderedFrame();
+
+            return chart.Frame is { } frame && chart.Model?.GetDelay(frame, smallestMovement) != TimeSpan.Zero;
         });
     }
 
