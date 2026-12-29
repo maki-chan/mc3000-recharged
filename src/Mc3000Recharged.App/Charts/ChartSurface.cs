@@ -1,0 +1,386 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Mc3000Recharged.App.Controls;
+using Mc3000Recharged.App.Enums;
+using SkiaSharp;
+
+namespace Mc3000Recharged.App.Charts;
+
+/// <summary>
+/// The large chart. The mouse wheel zooms the time, dragging moves it, and dragging a vertical axis changes its scale. A double-click
+/// on an axis makes it automatic again.
+/// </summary>
+internal sealed class ChartSurface : Control
+{
+    #region Constants
+
+    private const int DoubleClick = 2;
+
+    /// <summary>The smallest movement that is drawn, in pixels. Moving in steps of whole pixels would not look smooth.</summary>
+    private const double SmallestMovement = 0.25;
+
+    /// <summary>Without animations, the chart is only drawn again after a movement of this size.</summary>
+    private const double SmallestJump = 1;
+
+    #endregion
+
+    #region Fields
+
+    public static readonly StyledProperty<ChartModel?> ModelProperty = AvaloniaProperty.Register<ChartSurface, ChartModel?>(nameof(Model));
+
+    /// <summary>Explains the vertical axes.</summary>
+    public static readonly StyledProperty<string?> StretchHintProperty = AvaloniaProperty.Register<ChartSurface, string?>(nameof(StretchHint));
+
+    /// <summary>Explains the horizontal axis.</summary>
+    public static readonly StyledProperty<string?> TimeHintProperty = AvaloniaProperty.Register<ChartSurface, string?>(nameof(TimeHint));
+
+    private static readonly Cursor AxisCursor = new(StandardCursorType.SizeNorthSouth);
+    private static readonly Cursor MoveCursor = new(StandardCursorType.SizeWestEast);
+
+    /// <summary>If less than this is left, the next frame of the window is early enough.</summary>
+    private static readonly TimeSpan MinimumDelay = TimeSpan.FromMilliseconds(30);
+
+    private readonly ChartPlot _plot = new();
+
+    /// <summary>Waits until something has visibly moved. With a long time range, that needs only a few frames per minute.</summary>
+    private readonly DispatcherTimer _timer = new();
+
+    private bool _isFrameRequested;
+    private ChartColors? _colors;
+
+    /// <summary>What was drawn last. Null if it has to be drawn again in any case.</summary>
+    private ChartFrame? _frame;
+
+    /// <summary>Where the user began to move the chart. Null if it is not moved.</summary>
+    private Point? _moveStart;
+
+    /// <summary>The axis that the user drags. Null if there is none.</summary>
+    private Quantity? _draggedAxis;
+
+    #endregion
+
+    #region Events
+
+    /// <summary>Raised if the mouse is somewhere else, or if other values are below it.</summary>
+    internal event EventHandler? ReadoutChanged;
+
+    #endregion
+
+    #region Properties
+
+    public ChartModel? Model
+    {
+        get => GetValue(ModelProperty);
+        set => SetValue(ModelProperty, value);
+    }
+
+    public string? StretchHint
+    {
+        get => GetValue(StretchHintProperty);
+        set => SetValue(StretchHintProperty, value);
+    }
+
+    public string? TimeHint
+    {
+        get => GetValue(TimeHintProperty);
+        set => SetValue(TimeHintProperty, value);
+    }
+
+    /// <summary>The current layout of the chart. Null before it was drawn for the first time.</summary>
+    internal ChartFrame? Frame => _frame ?? CreateFrame();
+
+    /// <summary>The values below the mouse. Null if it is not above the curves.</summary>
+    internal ChartReadout? Readout => Pointer is { } pointer && _draggedAxis is null && Frame is { } frame ? Model?.Read(frame, pointer) : null;
+
+    /// <summary>The position of the mouse. Null if it is outside.</summary>
+    private Point? Pointer { get; set; }
+
+    /// <summary>False if nobody could see the movement, or if the user does not want any.</summary>
+    private bool CanAnimate => IsEffectivelyVisible
+        && TopLevel.GetTopLevel(this) is { } topLevel and not Window { WindowState: WindowState.Minimized }
+        && topLevel.IsVisible
+        && !SystemMotion.IsReduced;
+
+    #endregion
+
+    #region Constructors
+
+    public ChartSurface()
+    {
+        ActualThemeVariantChanged += (_, _) => Redraw();
+        _timer.Tick += (_, _) => Update();
+    }
+
+    #endregion
+
+    #region Public Methods
+
+    public override void Render(DrawingContext context)
+    {
+        // Otherwise, the mouse would only be noticed above the lines.
+        context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
+        _frame = CreateFrame();
+
+        if (_frame is { } frame)
+        {
+            context.Custom(new ChartDrawing(_plot, frame));
+        }
+    }
+
+    #endregion
+
+    #region Protected Methods
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == ModelProperty)
+        {
+            var (oldModel, newModel) = change.GetOldAndNewValue<ChartModel?>();
+            oldModel?.Changed -= OnModelChanged;
+            newModel?.Changed += OnModelChanged;
+            Redraw();
+        }
+        else if (change.Property == BoundsProperty)
+        {
+            Redraw();
+        }
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Redraw();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _timer.Stop();
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+
+        if (Frame is { IsDrawable: true } frame && _moveStart is null)
+        {
+            var x = Math.Clamp(e.GetPosition(this).X, frame.Plot.Left, frame.Plot.Right);
+            Model?.Zoom(frame.GetSeconds(x), e.Delta.Y);
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+
+        if (!e.Properties.IsLeftButtonPressed || Model is not { } model || Frame is not { IsDrawable: true } frame)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var position = e.GetPosition(this);
+        var axis = frame.FindAxis(position);
+
+        if (e.ClickCount == DoubleClick)
+        {
+            Reset(model, frame, position, axis);
+
+            return;
+        }
+
+        if (axis is { } quantity)
+        {
+            _draggedAxis = quantity;
+            model.BeginDrag(quantity, GetHeight(frame, position));
+        }
+        else
+        {
+            _moveStart = position;
+            model.BeginMove();
+        }
+
+        e.Pointer.Capture(this);
+        ReadoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+
+        if (Model is not { } model || Frame is not { IsDrawable: true } frame)
+        {
+            return;
+        }
+
+        var position = e.GetPosition(this);
+        Pointer = position;
+
+        if (_draggedAxis is { } quantity)
+        {
+            model.Drag(quantity, GetHeight(frame, position));
+        }
+        else if (_moveStart is { } start)
+        {
+            Cursor = MoveCursor;
+            model.Move((position.X - start.X) / frame.Plot.Width);
+        }
+        else
+        {
+            ShowHint(frame, position);
+        }
+
+        ReadoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        EndDrag();
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        EndDrag();
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        Pointer = null;
+        ReadoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private static double GetHeight(ChartFrame frame, Point position) => (frame.Plot.Bottom - position.Y) / frame.Plot.Height;
+
+    private static void Reset(ChartModel model, ChartFrame frame, Point position, Quantity? axis)
+    {
+        if (axis is { } quantity)
+        {
+            model.ResetAxis(quantity);
+        }
+        else if (position.Y > frame.Plot.Bottom)
+        {
+            model.ResetTime();
+        }
+    }
+
+    private void ShowHint(ChartFrame frame, Point position)
+    {
+        var axis = frame.FindAxis(position);
+        Cursor = axis is null ? Cursor.Default : AxisCursor;
+        var timeHint = position.Y > frame.Plot.Bottom ? TimeHint : null;
+        ToolTip.SetTip(this, axis is null ? timeHint : StretchHint);
+    }
+
+    private void EndDrag()
+    {
+        if (_draggedAxis is { } quantity)
+        {
+            _draggedAxis = null;
+            Model?.EndDrag(quantity);
+        }
+
+        if (_moveStart is not null)
+        {
+            _moveStart = null;
+            Model?.EndMove();
+        }
+
+        Cursor = Cursor.Default;
+    }
+
+    private void OnModelChanged(object? sender, EventArgs e) => Update();
+
+    /// <summary>Draws the chart again if something has visibly changed, and decides when to look the next time.</summary>
+    private void Update()
+    {
+        _timer.Stop();
+        var isAnimated = CanAnimate;
+        Model?.IsAnimated = isAnimated;
+        var frame = CreateFrame();
+
+        // With a long time range, most readings do not change a single pixel.
+        if (_frame is null || frame is null || !frame.LooksLike(_frame, isAnimated ? SmallestMovement : SmallestJump))
+        {
+            _frame = null;
+            InvalidateVisual();
+            ReadoutChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        if (isAnimated && frame is not null && Model?.GetDelay(frame, SmallestMovement) is { } delay)
+        {
+            RequestUpdate(delay);
+        }
+    }
+
+    private void RequestUpdate(TimeSpan delay)
+    {
+        if (delay >= MinimumDelay)
+        {
+            _timer.Interval = delay;
+            _timer.Start();
+        }
+        else if (!_isFrameRequested && TopLevel.GetTopLevel(this) is { } topLevel)
+        {
+            _isFrameRequested = true;
+            topLevel.RequestAnimationFrame(OnFrame);
+        }
+    }
+
+    private void OnFrame(TimeSpan time)
+    {
+        _isFrameRequested = false;
+        Update();
+    }
+
+    /// <summary>Draws the chart with the colors of the current theme.</summary>
+    private void Redraw()
+    {
+        _colors = null;
+        _frame = null;
+        InvalidateVisual();
+    }
+
+    private ChartFrame? CreateFrame()
+    {
+        _colors ??= FindColors();
+
+        return _colors is { } colors ? Model?.CreateFrame(Bounds.Size, colors) : null;
+    }
+
+    /// <summary>Returns null as long as the chart is not part of a window.</summary>
+    private ChartColors? FindColors()
+    {
+        if (TopLevel.GetTopLevel(this) is null)
+        {
+            return null;
+        }
+
+        return new ChartColors(
+            FindColor("TextBrush"),
+            FindColor("MutedTextBrush"),
+            FindColor("GridBrush"),
+            QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => FindColor(quantity.BrushKey)));
+    }
+
+    private SKColor FindColor(string key)
+    {
+        return this.TryFindResource(key, ActualThemeVariant, out var resource) && resource is ISolidColorBrush { Color: var color }
+            ? new SKColor(color.R, color.G, color.B, color.A)
+            : SKColor.Empty;
+    }
+
+    #endregion
+}

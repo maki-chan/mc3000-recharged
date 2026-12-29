@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ch="using:Mc3000Recharged.App.Charts"
+             xmlns:e="using:Mc3000Recharged.App.Enums"
+             x:Class="Mc3000Recharged.App.Views.MeasuredValue"
+             x:ClassModifier="internal"
+             Name="Root">
+
+  <StackPanel Spacing="1">
+    <StackPanel Orientation="Horizontal" Spacing="7">
+      <ch:LineSample VerticalAlignment="Center"
+                     IsVisible="{Binding #Root.Quantity, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static e:Quantity.None}}"
+                     Quantity="{Binding #Root.Quantity}" />
+      <TextBlock Classes="muted small" Text="{Binding #Root.Title}" TextTrimming="CharacterEllipsis" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="4">
+      <TextBlock Classes="strong" FontSize="18" Text="{Binding #Root.Number}" />
+      <TextBlock Margin="0,0,0,2" VerticalAlignment="Bottom" Classes="muted small" Text="{Binding #Root.Unit}" />
+    </StackPanel>
+  </StackPanel>
+
+</UserControl>

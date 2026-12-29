@@ -20,6 +20,7 @@ public sealed class SettingsStoreTests
         settings.Theme.Should().Be(AppTheme.System);
         settings.PollingRate.Should().Be(PollingRate.Standard);
         settings.TimeRange.Should().Be(TimeRange.ThreeHours);
+        settings.Quantities.Should().Be(Quantity.All);
     }
 
     [Fact]
@@ -32,6 +33,7 @@ public sealed class SettingsStoreTests
             Theme = AppTheme.Dark,
             PollingRate = PollingRate.HighResolution,
             TimeRange = TimeRange.All,
+            Quantities = Quantity.Voltage | Quantity.Temperature,
         };
         var service = new SettingsService(new SettingsStore(folder.SettingsFile));
 
@@ -76,7 +78,7 @@ public sealed class SettingsStoreTests
     [Theory]
     [InlineData("null")]
     [InlineData("{}")]
-    [InlineData("{ \"language\": null, \"theme\": null, \"pollingRate\": null, \"timeRange\": null }")]
+    [InlineData("{ \"language\": null, \"theme\": null, \"pollingRate\": null, \"timeRange\": null, \"quantities\": null }")]
     public void Load_MissingValues_ReturnsDefaultsWithoutCopy(string content)
     {
         using var folder = new TemporaryFolder();
@@ -97,6 +99,22 @@ public sealed class SettingsStoreTests
         var settings = new SettingsStore(folder.SettingsFile).Load();
 
         settings.Should().Be(new AppSettings { PollingRate = PollingRate.HighResolution });
+    }
+
+    [Theory]
+    [InlineData("None", Quantity.None)]
+    [InlineData("Capacity", Quantity.Capacity)]
+    [InlineData("Voltage, Current", Quantity.Voltage | Quantity.Current)]
+    [InlineData("Voltage, Power", Quantity.All)]
+    [InlineData("17", Quantity.All)]
+    public void Load_Quantities_AcceptsOnlyKnownOnes(string quantities, object expected)
+    {
+        using var folder = new TemporaryFolder();
+        folder.WriteSettings($$"""{ "quantities": "{{quantities}}" }""");
+
+        var settings = new SettingsStore(folder.SettingsFile).Load();
+
+        settings.Quantities.Should().Be((Quantity)expected);
     }
 
     [Fact]

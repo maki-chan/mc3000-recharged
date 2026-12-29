@@ -52,7 +52,7 @@ Inside `App`:
 - The charger does not answer requests to start and stop. `ProgramControlViewModel` watches the slots for the effect, and does not allow starting until the state is clear. Stopping must stay possible in case of doubt. Never repeat these requests automatically, because a second stop opens the setup menu of the charger.
 - `Editing` holds the changes to the settings of the selected slots until they are written. Settings that differ between the slots are "mixed" and are only written if the user has set a new value.
 - `Settings` stores the settings of the app in a JSON file in the user's folder for application data.
-- `Localization` and `Resources` hold the texts, `Charts` the history and the small curves.
+- `Localization` and `Resources` hold the texts, `Charts` the readings, the small curves on the cards and the large chart. The large chart uses ScottPlot for its axes and grid, but draws the curves on its own. This happens in another thread, so every access to `SlotHistory` outside of the user interface needs its lock. While readings arrive, the end of the curves is about one reading behind, so that they grow smoothly (`LiveMotion`). The readings and the values below the mouse are never smoothed. `SlotHistory` always holds °C, and only the axis and the values below the mouse are in the unit of the charger.
 - `ViewModels` hold the state of the `Views`. `Styles` hold colors, icons and the look of the controls.
 
 ## Commands
@@ -115,7 +115,7 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Every setting survives a restart. An unknown or damaged value falls back to its default and must not reset the others.
 - Show values that are no longer updated differently from current ones.
 - Move things only briefly when something changes, never all the time, and not at all if the system has switched off animations (`SystemMotion`). Numbers never wait for a movement.
-- Tests of windows use `TestApp` and a temporary folder. They must never read or write the settings of the user.
+- Tests of windows use `TestApp` and a temporary folder. They must never read or write the settings of the user. `TestApp` also decides whether animations are on and counts two clicks at the same position as a double-click, so that the tests do not depend on the system or the speed of the computer.
 - Check a visible change in the running app, in light and dark and in both languages.
 
 ## Versions, workflows and releases

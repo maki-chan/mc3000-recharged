@@ -54,6 +54,12 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     private bool _isWriting;
     private bool _isWritten;
 
+    /// <summary>True if the sidebar was open before the selection changed.</summary>
+    private bool _wasOpen;
+
+    /// <summary>True while the last selection is restored.</summary>
+    private bool _keepsChanges;
+
     /// <summary>The slots of the last write that did not work, and the most important reason.</summary>
     private (IReadOnlyList<int> Slots, ChargerException Reason)? _failure;
 
@@ -246,6 +252,18 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     #endregion
 
+    #region Internal Methods
+
+    /// <summary>Changes the selection, but the sidebar opens with the content that it had when it was closed.</summary>
+    internal void KeepChanges(Action changeSelection)
+    {
+        _keepsChanges = true;
+        changeSelection();
+        _keepsChanges = false;
+    }
+
+    #endregion
+
     #region Private Methods
 
     private IReadOnlyList<int> FindSlots(Func<int, bool> condition) => [.. Enumerable.Range(0, _slots.Count).Where(condition)];
@@ -341,12 +359,19 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     {
         ForgetResult();
 
-        if (Selection.Count == 0)
+        // Not already when it closes, because the user may only be in the middle of a double-click.
+        if (IsOpen && !_wasOpen && !_keepsChanges)
         {
             _draft.Discard();
             IsMoreOpen = false;
+
+            foreach (var field in _fields)
+            {
+                field.ForgetInput();
+            }
         }
 
+        _wasOpen = IsOpen;
         Load(isRequested: true);
     }
 
@@ -421,7 +446,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         }
 
         // The fields do not depend on the live data, so they do not have to be drawn again with every reading.
-        RaiseAllChanged();
+        RaiseChanged();
     }
 
     private void OnFieldChanged()
@@ -457,6 +482,13 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     private void Refresh()
     {
+        if (!IsOpen)
+        {
+            RaiseChanged();
+
+            return;
+        }
+
         foreach (var field in _fields)
         {
             field.Refresh();
@@ -468,7 +500,20 @@ internal sealed class SlotSettingsViewModel : ObservableObject
             IsMoreOpen = true;
         }
 
-        RaiseAllChanged();
+        RaiseChanged();
+    }
+
+    /// <summary>Without a selection, the sidebar keeps its last content, because the user can still see it while it slides out.</summary>
+    private void RaiseChanged()
+    {
+        if (IsOpen)
+        {
+            RaiseAllChanged();
+        }
+        else
+        {
+            RaiseChanged(nameof(IsOpen));
+        }
     }
 
     /// <summary>Reads the settings of the selected slots. Changes that were not written yet are kept.</summary>

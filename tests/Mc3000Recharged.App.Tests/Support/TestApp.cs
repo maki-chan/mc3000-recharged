@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Platform;
 using Avalonia.Threading;
+using Mc3000Recharged.App.Controls;
 
 namespace Mc3000Recharged.App.Tests.Support;
 
@@ -29,18 +31,22 @@ internal static class TestApp
         return AppBuilder.Configure<RechargedApp>()
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
-            .WithInterFont();
+            .WithInterFont()
+            .AfterPlatformServicesSetup(_ => AvaloniaLocator.CurrentMutable.Bind<IPlatformSettings>().ToConstant(new TestPlatformSettings()));
     }
 
     #endregion
 
     #region Internal Methods
 
-    internal static Task RunAsync(Func<Task> test)
+    /// <param name="test">The test, which can use the user interface.</param>
+    /// <param name="isMotionReduced">True to run it as if animations were switched off in the system.</param>
+    internal static Task RunAsync(Func<Task> test, bool isMotionReduced = false)
     {
         return Session.Value.Dispatch(
             async () =>
             {
+                SystemMotion.TestValue = isMotionReduced;
                 await test();
 
                 return true;

@@ -27,6 +27,39 @@
   <data name="Slot" xml:space="preserve">
     <value>Slot {0}</value>
   </data>
+  <data name="SlotChart" xml:space="preserve">
+    <value>Diagramm</value>
+  </data>
+  <data name="SlotChartHint" xml:space="preserve">
+    <value>Doppelklick öffnet das Diagramm</value>
+  </data>
+  <data name="BackToAllSlots" xml:space="preserve">
+    <value>Zurück zu allen Slots</value>
+  </data>
+  <data name="EditSettings" xml:space="preserve">
+    <value>Einstellungen ändern</value>
+  </data>
+  <data name="NoValuesYet" xml:space="preserve">
+    <value>Noch keine Messwerte</value>
+  </data>
+  <data name="ResetView" xml:space="preserve">
+    <value>Ansicht zurücksetzen</value>
+  </data>
+  <data name="Live" xml:space="preserve">
+    <value>Live</value>
+  </data>
+  <data name="LiveHint" xml:space="preserve">
+    <value>Folgt den neuesten Werten. Ausgeschaltet bleibt das Diagramm stehen, gemessen wird trotzdem weiter.</value>
+  </data>
+  <data name="AxisStretchHint" xml:space="preserve">
+    <value>Ziehen dehnt die Achse. Ein Doppelklick stellt sie wieder auf automatisch.</value>
+  </data>
+  <data name="AxisTimeHint" xml:space="preserve">
+    <value>Zeit seit dem ersten Messwert. Das Mausrad zoomt, Ziehen verschiebt. Ein Doppelklick zeigt wieder den ganzen Zeitraum.</value>
+  </data>
+  <data name="Voltage" xml:space="preserve">
+    <value>Spannung</value>
+  </data>
   <data name="Current" xml:space="preserve">
     <value>Strom</value>
   </data>
@@ -38,6 +71,12 @@
   </data>
   <data name="Resistance" xml:space="preserve">
     <value>Innenwiderstand</value>
+  </data>
+  <data name="Energy" xml:space="preserve">
+    <value>Energie</value>
+  </data>
+  <data name="Power" xml:space="preserve">
+    <value>Leistung</value>
   </data>
   <data name="RunTime" xml:space="preserve">
     <value>Laufzeit</value>
@@ -65,6 +104,12 @@
   </data>
   <data name="TimeRangeAll" xml:space="preserve">
     <value>Alles</value>
+  </data>
+  <data name="TimeRangeAllHint" xml:space="preserve">
+    <value>Kann das Diagramm verlangsamen</value>
+  </data>
+  <data name="TimeRangeNote" xml:space="preserve">
+    <value>Ändert nur die Ansicht. Es werden keine Messwerte gelöscht.</value>
   </data>
   <data name="StatusWaiting" xml:space="preserve">
     <value>Wartet</value>

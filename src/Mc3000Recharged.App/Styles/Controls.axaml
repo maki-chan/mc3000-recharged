@@ -101,6 +101,22 @@
     <Setter Property="Opacity" Value="0.9" />
   </Style>
 
+  <!-- An action that is always available, but not the most important one. -->
+  <Style Selector="Button.soft">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="13,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+  </Style>
+
   <Style Selector="Button.link">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="CornerRadius" Value="4" />
@@ -110,6 +126,29 @@
     <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+  </Style>
+
+  <!-- Shows or hides something. The outline and the background are stronger while it is visible. -->
+  <Style Selector="ToggleButton.chip">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="11,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    </Style>
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="^:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
   </Style>
 
@@ -183,6 +222,15 @@
     <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
     <Setter Property="CornerRadius" Value="8" />
+  </Style>
+
+  <!-- A list that opens below a button. -->
+  <Style Selector="FlyoutPresenter.menu">
+    <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="6" />
   </Style>
 
   <Style Selector="ToolTip">

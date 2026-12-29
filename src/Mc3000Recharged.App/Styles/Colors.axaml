@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!-- All colors of the app. Text has a contrast of at least 4.5:1. The colors of the slots can also be told apart with
-       color blindness. -->
+       color blindness. In the chart of one slot, each quantity has its own color and its own kind of line. -->
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
       <SolidColorBrush x:Key="WindowBrush" Color="#f1f3f6" />
@@ -31,6 +31,11 @@
       <SolidColorBrush x:Key="Slot2Brush" Color="#d06514" />
       <SolidColorBrush x:Key="Slot3Brush" Color="#1a6323" />
       <SolidColorBrush x:Key="Slot4Brush" Color="#97289a" />
+      <SolidColorBrush x:Key="VoltageBrush" Color="#4034ae" />
+      <SolidColorBrush x:Key="CurrentBrush" Color="#7a3e00" />
+      <SolidColorBrush x:Key="CapacityBrush" Color="#1c96ab" />
+      <SolidColorBrush x:Key="TemperatureBrush" Color="#ee3a64" />
+      <SolidColorBrush x:Key="GridBrush" Color="#e6e8ee" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="WindowBrush" Color="#14161b" />
@@ -59,6 +64,11 @@
       <SolidColorBrush x:Key="Slot2Brush" Color="#f06e20" />
       <SolidColorBrush x:Key="Slot3Brush" Color="#23b298" />
       <SolidColorBrush x:Key="Slot4Brush" Color="#bf2b96" />
+      <SolidColorBrush x:Key="VoltageBrush" Color="#6f6cf0" />
+      <SolidColorBrush x:Key="CurrentBrush" Color="#e68521" />
+      <SolidColorBrush x:Key="CapacityBrush" Color="#3bafa6" />
+      <SolidColorBrush x:Key="TemperatureBrush" Color="#d9267a" />
+      <SolidColorBrush x:Key="GridBrush" Color="#2c303b" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 

@@ -23,6 +23,8 @@ public sealed class SlotViewModelTests
         CapacityMah = 1412.3m,
         BatteryTemperatureC = 29.4m,
         InternalResistanceMilliohm = 42,
+        EnergyMwh = 5344,
+        PowerMw = 3880,
     };
 
     #endregion
@@ -44,6 +46,8 @@ public sealed class SlotViewModelTests
         slot.Kind.Should().Be(StatusKind.Charging);
         slot.Resistance.Should().Be("42 mΩ");
         slot.RunTime.Should().Be("11:04:05");
+        slot.Energy.Should().Be(language == "German" ? "5,34 Wh" : "5.34 Wh");
+        slot.Power.Should().Be(language == "German" ? "3,88 W" : "3.88 W");
         new[] { slot.Status, slot.Voltage, slot.Current, slot.Capacity, slot.Temperature }
             .Should().Equal(status, voltage, current, capacity, temperature);
     }

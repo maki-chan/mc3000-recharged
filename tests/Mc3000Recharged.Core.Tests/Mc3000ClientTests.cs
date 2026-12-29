@@ -472,23 +472,63 @@ public sealed class Mc3000ClientTests
         unitCountAfterStop.Should().Be(1);
     }
 
-    [Fact]
-    public async Task ReadLiveAsync_UnitChanged_IsNoticedAfterOneSecond()
+    [Theory]
+    [InlineData(-10)]
+    [InlineData(0)]
+    [InlineData(23)]
+    [InlineData(70)]
+    public async Task ReadLiveAsync_UnitChanged_IsNoticedAtOnce(int celsius)
     {
-        var time = new FakeTimeProvider();
-        var charger = new SimulatedCharger();
-        await using var client = await Mc3000Client.ConnectAsync(charger, new Mc3000ClientOptions { TimeProvider = time });
-        var readings = new List<LiveData>();
+        var charger = new SimulatedCharger { AmbientTemperatureC = celsius };
+
+        // The time stands still, so the client never reads the unit only because the last answer is too old.
+        await using var client = await Mc3000Client.ConnectAsync(charger, new Mc3000ClientOptions { TimeProvider = new FakeTimeProvider() });
+        var readings = new List<LiveData> { await client.ReadLiveAsync(0) };
 
         foreach (var unit in new[] { TemperatureUnit.Fahrenheit, TemperatureUnit.Celsius })
         {
             charger.TemperatureUnit = unit;
-            time.Advance(TimeSpan.FromSeconds(1));
             readings.Add(await client.ReadLiveAsync(0));
         }
 
-        readings.Select(data => data.TemperatureUnit).Should().Equal(TemperatureUnit.Fahrenheit, TemperatureUnit.Celsius);
-        readings.Should().OnlyContain(data => data.BatteryTemperatureC == 23 && data.ChargerTemperatureC == 23);
+        readings.Select(data => data.TemperatureUnit)
+            .Should().Equal(TemperatureUnit.Celsius, TemperatureUnit.Fahrenheit, TemperatureUnit.Celsius);
+        readings.Should().OnlyContain(data => data.BatteryTemperatureC == celsius && data.ChargerTemperatureC == celsius);
+    }
+
+    [Fact]
+    public async Task ReadLiveAsync_UnitChangedBeforeFirstReading_IsNoticedAtOnce()
+    {
+        var charger = new SimulatedCharger();
+        await using var client = await Mc3000Client.ConnectAsync(charger, new Mc3000ClientOptions { TimeProvider = new FakeTimeProvider() });
+        charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
+
+        var data = await client.ReadLiveAsync(0);
+
+        (data.TemperatureUnit, data.BatteryTemperatureC).Should().Be((TemperatureUnit.Fahrenheit, 23));
+    }
+
+    [Fact]
+    public async Task ReadLiveAsync_TemperatureReallyJumps_ReadsTheUnitOnlyThen()
+    {
+        var charger = new SimulatedCharger();
+        var unitCount = 0;
+        var transport = new AnswerInterceptor(
+            charger, response => unitCount += response[ResponseLayout.Command] == (byte)ChargerCommand.ReadSystem ? 1 : 0);
+        await using var client = await Mc3000Client.ConnectAsync(transport, new Mc3000ClientOptions { TimeProvider = new FakeTimeProvider() });
+        await client.ReadLiveAsync(0);
+        var counts = new List<int> { unitCount };
+
+        await client.ReadLiveAsync(0);
+        counts.Add(unitCount);
+        charger.AmbientTemperatureC = 40;
+        var warm = await client.ReadLiveAsync(0);
+        counts.Add(unitCount);
+        await client.ReadLiveAsync(0);
+        counts.Add(unitCount);
+
+        (warm.TemperatureUnit, warm.BatteryTemperatureC).Should().Be((TemperatureUnit.Celsius, 40));
+        counts.Should().Equal(2, 2, 3, 3);
     }
 
     [Fact]

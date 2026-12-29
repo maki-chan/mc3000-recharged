@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Mc3000Recharged.App.Controls"
              xmlns:ch="using:Mc3000Recharged.App.Charts"
-             xmlns:e="using:Mc3000Recharged.App.Enums"
+             xmlns:v="using:Mc3000Recharged.App.Views"
              xmlns:vm="using:Mc3000Recharged.App.ViewModels"
              x:Class="Mc3000Recharged.App.Views.SlotCard"
              x:ClassModifier="internal"
@@ -25,41 +25,6 @@
         <Setter Property="Padding" Value="13,11,13,9" />
       </Style>
     </Style>
-    <Style Selector="StackPanel#StatusPanel">
-      <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedTextBrush}" />
-      <Style Selector="^.standby c|Icon">
-        <Setter Property="Data" Value="{StaticResource PowerIcon}" />
-      </Style>
-      <Style Selector="^.resting c|Icon">
-        <Setter Property="Data" Value="{StaticResource PauseIcon}" />
-        <Setter Property="IsFilled" Value="True" />
-      </Style>
-      <Style Selector="^.charging">
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource ChargingBrush}" />
-        <Style Selector="^ c|Icon">
-          <Setter Property="Data" Value="{StaticResource ZapIcon}" />
-          <Setter Property="IsFilled" Value="True" />
-        </Style>
-      </Style>
-      <Style Selector="^.discharging">
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource DischargingBrush}" />
-        <Style Selector="^ c|Icon">
-          <Setter Property="Data" Value="{StaticResource ArrowDownIcon}" />
-        </Style>
-      </Style>
-      <Style Selector="^.finished">
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource FinishedBrush}" />
-        <Style Selector="^ c|Icon">
-          <Setter Property="Data" Value="{StaticResource CheckIcon}" />
-        </Style>
-      </Style>
-      <Style Selector="^.error">
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource ErrorBrush}" />
-        <Style Selector="^ c|Icon">
-          <Setter Property="Data" Value="{StaticResource TriangleAlertIcon}" />
-        </Style>
-      </Style>
-    </Style>
     <!-- In a narrow card, the battery type, the voltage, the text about an old voltage and the curve are below each other. -->
     <Style Selector="TextBlock#OldVoltageText">
       <Setter Property="Grid.Row" Value="2" />
@@ -76,7 +41,17 @@
         <Setter Property="Height" Value="32" />
       </Style>
     </Style>
-    <!-- With two cards side by side, the curve moves next to the voltage. So all four cards fit on a small screen. -->
+    <Style Selector="Grid#Values">
+      <Setter Property="ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="Button#ChartButton">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Margin" Value="0,8,0,4" />
+    </Style>
+    <!-- With two cards side by side, the curve moves next to the voltage, and the button next to the values. So all four cards fit
+         on a small screen. -->
     <ContainerQuery Name="Overview" Query="max-width:880">
       <Style Selector="TextBlock#OldVoltageText">
         <Setter Property="Grid.Row" Value="0" />
@@ -93,6 +68,16 @@
       </Style>
       <Style Selector="ch|Sparkline.old">
         <Setter Property="Margin" Value="16,0,-4,6" />
+      </Style>
+      <Style Selector="Grid#Values">
+        <Setter Property="ColumnSpan" Value="1" />
+      </Style>
+      <Style Selector="Button#ChartButton">
+        <Setter Property="Grid.Row" Value="0" />
+        <Setter Property="Grid.Column" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="1" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Margin" Value="20,0,0,3" />
       </Style>
     </ContainerQuery>
     <Style Selector="Grid#Values > TextBlock">
@@ -118,22 +103,10 @@
           Tapped="OnCardTapped">
     <StackPanel>
       <DockPanel>
-        <CheckBox DockPanel.Dock="Left" Classes="card" AutomationProperties.Name="{Binding Name}" IsChecked="{Binding IsSelected}">
+        <CheckBox DockPanel.Dock="Left" Classes="card" AutomationProperties.Name="{Binding Name}" Click="OnCheckBoxClick" IsChecked="{Binding IsSelected, Mode=OneWay}">
           <TextBlock Classes="strong" Text="{Binding Name}" />
         </CheckBox>
-        <StackPanel Name="StatusPanel"
-                    HorizontalAlignment="Right"
-                    Classes.standby="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Standby}}"
-                    Classes.resting="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Resting}}"
-                    Classes.charging="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Charging}}"
-                    Classes.discharging="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Discharging}}"
-                    Classes.finished="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Finished}}"
-                    Classes.error="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:StatusKind.Error}}"
-                    Orientation="Horizontal"
-                    Spacing="5">
-          <c:Icon VerticalAlignment="Center" />
-          <TextBlock Classes="strong small" VerticalAlignment="Center" Text="{Binding Status}" />
-        </StackPanel>
+        <v:StatusView HorizontalAlignment="Right" />
       </DockPanel>
       <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
         <TextBlock Margin="0,4,0,3" Classes="muted small" Text="{Binding Battery}" />
@@ -157,19 +130,28 @@
                       AutomationProperties.Name="{DynamicResource Text.VoltageCurve}"
                       Curve="{Binding Curve}"
                       Ring="{DynamicResource CardBrush}"
-                      Stroke="{Binding #Root.Accent}" />
+                      Stroke="{Binding #Root.Accent}"
+                      ToolTip.Tip="{DynamicResource Text.SlotChartHint}" />
       </Grid>
-      <Grid Name="Values" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
-        <TextBlock Classes="muted" Text="{DynamicResource Text.Current}" />
-        <TextBlock Grid.Row="0" Grid.Column="1" Classes="strong" Text="{Binding Current}" />
-        <TextBlock Grid.Row="1" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.Capacity}" />
-        <TextBlock Grid.Row="1" Grid.Column="1" Classes="strong" Text="{Binding Capacity}" />
-        <TextBlock Grid.Row="2" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.Temperature}" />
-        <TextBlock Grid.Row="2" Grid.Column="1" Classes="strong" Text="{Binding Temperature}" />
-        <TextBlock Grid.Row="3" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.Resistance}" />
-        <TextBlock Grid.Row="3" Grid.Column="1" Classes="strong" Classes.missing="{Binding !HasResistance}" Text="{Binding Resistance}" />
-        <TextBlock Grid.Row="4" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.RunTime}" />
-        <TextBlock Grid.Row="4" Grid.Column="1" Classes="strong" Text="{Binding RunTime}" />
+      <Grid Name="Lower" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+        <Grid Name="Values" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+          <TextBlock Classes="muted" Text="{DynamicResource Text.Current}" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Classes="strong" Text="{Binding Current}" />
+          <TextBlock Grid.Row="1" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.Capacity}" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Classes="strong" Text="{Binding Capacity}" />
+          <TextBlock Grid.Row="2" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.Temperature}" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Classes="strong" Text="{Binding Temperature}" />
+          <TextBlock Grid.Row="3" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.Resistance}" />
+          <TextBlock Grid.Row="3" Grid.Column="1" Classes="strong" Classes.missing="{Binding !HasResistance}" Text="{Binding Resistance}" />
+          <TextBlock Grid.Row="4" Grid.Column="0" Classes="muted" Text="{DynamicResource Text.RunTime}" />
+          <TextBlock Grid.Row="4" Grid.Column="1" Classes="strong" Text="{Binding RunTime}" />
+        </Grid>
+        <Button Name="ChartButton" Classes="soft" Command="{Binding OpenChartCommand}">
+          <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
+            <c:Icon VerticalAlignment="Center" Data="{StaticResource ChartLineIcon}" Size="16" />
+            <TextBlock VerticalAlignment="Center" Text="{DynamicResource Text.SlotChart}" />
+          </StackPanel>
+        </Button>
       </Grid>
       <Border Name="AbortNotice"
               Margin="-4,4,-4,0"

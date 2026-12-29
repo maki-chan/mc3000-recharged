@@ -1,0 +1,359 @@
+using System.Globalization;
+using Avalonia;
+using Mc3000Recharged.App.Charts;
+using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Tests.Support;
+using Mc3000Recharged.Core.Enums;
+using SkiaSharp;
+
+namespace Mc3000Recharged.App.Tests;
+
+/// <summary>Tests how the chart moves between two readings.</summary>
+public sealed class ChartModelTests
+{
+    #region Constants
+
+    private const double Step = 0.25;
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>The curves have 1000 pixels then, because there are two axes on each side.</summary>
+    private static readonly Size Size = new(1000 + (4 * ChartFrame.AxisWidth), 568);
+
+    private static readonly ChartColors Colors = new(
+        SKColors.Black, SKColors.Gray, SKColors.Silver, QuantityExtensions.Each.ToDictionary(quantity => quantity, _ => SKColors.Blue));
+
+    private readonly TestClock _clock = new();
+    private readonly SlotHistory _history = new();
+    private readonly ChartModel _model;
+    private double _second;
+
+    #endregion
+
+    #region Constructors
+
+    public ChartModelTests()
+    {
+        _model = new ChartModel(ChartData.Texts, _clock) { History = _history, Range = TimeSpan.FromHours(1), IsAnimated = true };
+    }
+
+    #endregion
+
+    #region Public Methods
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(0.4, 1)]
+    [InlineData(0.2, 1)]
+    [InlineData(0.4, 60)]
+    public void CreateFrame_ReadingsArriveRegularly_MovesEvenlyAndIsHardlyBehind(double interval, double speed)
+    {
+        const int frames = 10;
+        Read(200, interval, speed);
+        var heads = new List<double>();
+        var delays = new List<double>();
+
+        for (var reading = 0; reading < 5; reading++)
+        {
+            Add(interval * speed, 1400);
+
+            for (var frame = 0; frame < frames; frame++)
+            {
+                _clock.Advance(interval / frames);
+                heads.Add(CreateFrame().Head);
+                delays.Add((_history.Latest - heads[^1]) / speed);
+            }
+        }
+
+        var steps = heads.Zip(heads.Skip(1), (first, second) => second - first).ToArray();
+        steps.Should().OnlyContain(step => Math.Abs(step - (interval * speed / frames)) < 0.02 * interval * speed / frames);
+        delays.Should().OnlyContain(delay => delay >= 0 && delay <= interval * 1.1);
+    }
+
+    [Fact]
+    public void CreateFrame_ReadingIsMissing_StopsAtTheLatestReading()
+    {
+        Read(20, 1, 1);
+
+        _clock.Advance(5);
+        var frame = CreateFrame();
+
+        frame.Head.Should().Be(_history.Latest);
+        _model.GetDelay(frame, Step).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(1401)]
+    [InlineData(1500)]
+    public void Reduce_NewReading_NeverJumps(int voltage)
+    {
+        // Long enough for a wide stair, whose end depends on the next reading.
+        Read(60, 1, 1);
+        _model.Zoom(_history.Latest, 100);
+        _clock.Advance(5);
+        var heights = new List<float> { GetEnd() };
+        Add(1, voltage);
+        var before = CreateFrame().Reduce(Quantity.Voltage);
+
+        for (var frame = 0; frame < 110; frame++)
+        {
+            heights.Add(GetEnd());
+            _clock.Advance(0.01);
+        }
+
+        heights.Add(GetEnd());
+        var total = Math.Abs(heights[^1] - heights[0]);
+        total.Should().BeGreaterThan(1);
+        heights.Zip(heights.Skip(1), (first, second) => Math.Abs(second - first)).Max().Should().BeLessThan(total / 15);
+        before.Parts[^1].Should().OnlyContain(point => Math.Abs(point.Y - heights[0]) < 0.01);
+    }
+
+    [Fact]
+    public void Reduce_NoisyValuesWithinOnePixel_KeepsTheEndSteady()
+    {
+        // About 1.4 seconds are one pixel, and 1 mV is about 8 pixels.
+        for (var index = 0; index < 5000; index++)
+        {
+            _second += 0.2;
+            ChartData.Add(_history, _second, 1400 + (index % 2));
+        }
+
+        var heights = new List<float>();
+
+        for (var index = 0; index < 50; index++)
+        {
+            Add(0.2, 1400 + (index % 2));
+            _clock.Advance(1);
+            heights.Add(GetEnd());
+        }
+
+        (heights.Max() - heights.Min()).Should().BeLessThan(2);
+    }
+
+    [Fact]
+    public void Reduce_LargeStepAtTheEnd_ShowsTheNewValue()
+    {
+        Read(200, 1, 1);
+
+        Add(1, 1900);
+        _clock.Advance(5);
+        var frame = CreateFrame();
+
+        GetEnd().Should().BeApproximately(frame.GetArea(Quantity.Voltage).GetY(1.9f), 0.1f);
+    }
+
+    [Fact]
+    public void CreateFrame_AfterGap_ShowsNewReadingAtOnce()
+    {
+        Read(20, 1, 1);
+        _history.Interrupt();
+
+        Add(30, 1500);
+        var frame = CreateFrame();
+
+        frame.Head.Should().Be(_history.Latest);
+        frame.Reduce(Quantity.Voltage).Parts.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void CreateFrame_NotAnimated_ShowsEveryReadingAtOnce()
+    {
+        _model.IsAnimated = false;
+        Read(20, 1, 1);
+
+        Add(1, 4200);
+        var frame = CreateFrame();
+
+        frame.Head.Should().Be(_history.Latest);
+        frame.Blend.Should().Be(1);
+        frame.Ranges[Quantity.Voltage].Highest.Should().BeGreaterThan(4);
+        _model.GetDelay(frame, Step).Should().BeNull();
+    }
+
+    [Fact]
+    public void CreateFrame_ValueOutsideOfAxis_ChangesRangeSmoothly()
+    {
+        Read(20, 1, 1);
+        _clock.Advance(5);
+        var before = CreateFrame().Ranges[Quantity.Voltage];
+
+        Add(1, 2000);
+        var first = CreateFrame();
+        var delay = _model.GetDelay(first, Step);
+        _clock.Advance(RangeMotion.Duration.TotalSeconds / 4);
+        var middle = CreateFrame().Ranges[Quantity.Voltage];
+        _clock.Advance(1);
+        var after = CreateFrame().Ranges[Quantity.Voltage];
+
+        first.Ranges[Quantity.Voltage].Highest.Should().Be(before.Highest);
+        delay.Should().Be(TimeSpan.Zero);
+        middle.Highest.Should().BeInRange(before.Highest + 0.01, after.Highest - 0.01);
+        after.Highest.Should().BeGreaterThanOrEqualTo(2);
+    }
+
+    [Fact]
+    public void Drag_Axis_FollowsTheMouseAtOnceAndStopsTheCurves()
+    {
+        Read(20, 1, 1);
+        var before = CreateFrame();
+
+        _model.BeginDrag(Quantity.Capacity, 1);
+        _model.Drag(Quantity.Capacity, 0.5);
+        Add(1, 1400);
+        _clock.Advance(1);
+        Add(1, 1400);
+        _clock.Advance(1);
+        var dragged = CreateFrame();
+        _model.EndDrag(Quantity.Capacity);
+        var released = CreateFrame();
+        _clock.Advance(5);
+
+        dragged.Ranges[Quantity.Capacity].Highest.Should().BeApproximately(before.Ranges[Quantity.Capacity].Highest * 2, 1e-6);
+        dragged.Head.Should().Be(before.Head);
+        released.Head.Should().Be(before.Head);
+        CreateFrame().Head.Should().Be(_history.Latest);
+    }
+
+    [Fact]
+    public void Move_CurvesGrow_KeepsThePositionOfTheMouse()
+    {
+        Read(200, 1, 60);
+        var before = CreateFrame();
+
+        _model.BeginMove();
+        Add(60, 1400);
+        _clock.Advance(1);
+        _model.Move(0.1);
+        var moved = CreateFrame();
+        _model.EndMove();
+
+        moved.Start.Should().BeApproximately(before.Start - 360, 1e-6);
+        CreateFrame().Start.Should().Be(moved.Start);
+    }
+
+    [Theory]
+    [InlineData(12, 0, 0)]
+    [InlineData(1, 0.5, 1.2)]
+    [InlineData(0.01, 0, 0.03)]
+    public void GetDelay_Range_DependsOnTheVisibleMovement(double hours, double minimum, double maximum)
+    {
+        _model.Range = TimeSpan.FromHours(hours);
+        Read(200, 1, 1);
+        _clock.Advance(5);
+        CreateFrame();
+        Add(1, 1400);
+
+        var delay = _model.GetDelay(CreateFrame(), Step);
+
+        // Within 12 hours, one second is much less than a visible movement.
+        (delay is null).Should().Be(hours > 1 || (hours.Equals(1) && 1000 / 3600d < Step));
+        (delay?.TotalSeconds ?? 0).Should().BeInRange(minimum, maximum);
+    }
+
+    [Fact]
+    public void GetDelay_OlderReadingsVisible_NeedsNoFrames()
+    {
+        Read(200, 1, 60);
+        _model.Zoom(0, 5);
+        _clock.Advance(5);
+        CreateFrame();
+
+        Add(60, 1400);
+        var delay = _model.GetDelay(CreateFrame(), Step);
+
+        delay.Should().BeNull();
+    }
+
+    [Fact]
+    public void CreateFrame_UnitChangedAtCharger_OnlyChangesTheAxis()
+    {
+        Read(20, 1, 1);
+        _model.BeginDrag(Quantity.Temperature, 1);
+        _model.Drag(Quantity.Temperature, 0.5);
+        _model.EndDrag(Quantity.Temperature);
+        var celsius = CreateFrame();
+
+        AddWithUnit(TemperatureUnit.Fahrenheit);
+        var fahrenheit = CreateFrame();
+        var areMoving = _model.GetDelay(fahrenheit, Step) == TimeSpan.Zero;
+        AddWithUnit(TemperatureUnit.Celsius);
+        var again = CreateFrame();
+
+        // The readings are 27.5 °C, which are 81.5 °F.
+        celsius.Ranges[Quantity.Temperature].Highest.Should().BeApproximately(120, 1e-6);
+        fahrenheit.TemperatureUnit.Should().Be(TemperatureUnit.Fahrenheit);
+        fahrenheit.Ranges[Quantity.Temperature].Should().Be(new AxisRange(0, 120, 20));
+        fahrenheit.LooksLike(celsius, Step).Should().BeFalse();
+        fahrenheit.Reduce(Quantity.Temperature).End.GetValueOrDefault().Y
+            .Should().BeApproximately((float)(fahrenheit.Plot.Bottom - (fahrenheit.Plot.Height * 81.5 / 120)), 0.01f);
+        areMoving.Should().BeFalse();
+        _model.IsAutomatic.Should().BeTrue();
+        again.Ranges[Quantity.Temperature].Should().Be(new AxisRange(0, 60, 10));
+    }
+
+    [Fact]
+    public void History_SlotWithOtherUnit_ShowsItsUnitAtOnce()
+    {
+        Read(20, 1, 1);
+        CreateFrame();
+        var other = new SlotHistory();
+        other.Add(DateTimeOffset.UnixEpoch, ChartData.CreateData(1400) with { TemperatureUnit = TemperatureUnit.Fahrenheit }, VoltageState.Live);
+
+        _model.History = other;
+
+        CreateFrame().TemperatureUnit.Should().Be(TemperatureUnit.Fahrenheit);
+        CreateFrame().Ranges[Quantity.Temperature].Should().Be(new AxisRange(0, 120, 20));
+    }
+
+    [Theory]
+    [InlineData(27.5f, nameof(TemperatureUnit.Celsius), "27.5 °C")]
+    [InlineData(27.5f, nameof(TemperatureUnit.Fahrenheit), "81.5 °F")]
+    [InlineData(23.2f, nameof(TemperatureUnit.Fahrenheit), "73.7 °F")]
+    [InlineData(-4.6f, nameof(TemperatureUnit.Fahrenheit), "23.8 °F")]
+    [InlineData(null, nameof(TemperatureUnit.Fahrenheit), "– °F")]
+    public void FormatValue_Temperature_LooksLikeOnTheCharger(float? celsius, string unit, string expected)
+    {
+        var text = Quantity.Temperature.FormatValue(celsius, CultureInfo.InvariantCulture, Enum.Parse<TemperatureUnit>(unit));
+
+        text.Should().Be(expected);
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private void AddWithUnit(TemperatureUnit unit)
+    {
+        _second++;
+        _history.Add(DateTimeOffset.UnixEpoch.AddSeconds(_second), ChartData.CreateData(1400) with { TemperatureUnit = unit }, VoltageState.Live);
+        _clock.Advance(1);
+    }
+
+    /// <summary>Adds readings at regular times.</summary>
+    /// <param name="count">The number of readings.</param>
+    /// <param name="interval">The time between them in seconds.</param>
+    /// <param name="speed">How much faster than the clock the charger is.</param>
+    private void Read(int count, double interval, double speed)
+    {
+        for (var index = 0; index < count; index++)
+        {
+            Add(interval * speed, 1400);
+            CreateFrame();
+            _clock.Advance(interval);
+        }
+    }
+
+    private void Add(double seconds, int voltage)
+    {
+        _second += seconds;
+        ChartData.Add(_history, _second, voltage);
+    }
+
+    private ChartFrame CreateFrame() => _model.CreateFrame(Size, Colors);
+
+    private float GetEnd() => CreateFrame().Reduce(Quantity.Voltage).End.GetValueOrDefault().Y;
+
+    #endregion
+}
