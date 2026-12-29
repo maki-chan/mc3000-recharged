@@ -94,7 +94,9 @@ jobs:
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
 
-          options=(--draft --verify-tag --generate-notes --title "MC3000 Recharged $VERSION")
+          # GitHub adds the generated notes below this text.
+          notes='**Windows:** Download a package without `-unsigned` in its name. The `-unsigned` ones are only there to check where they were built.'
+          options=(--draft --verify-tag --generate-notes --notes "$notes" --title "MC3000 Recharged $VERSION")
 
           if [[ "$VERSION" == *-* ]]; then
             options+=(--prerelease)

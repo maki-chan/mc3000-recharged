@@ -28,6 +28,7 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the app, which run its windows without a screen |
 | `build/Create-Package.ps1` | Builds, tries out and packs the app (`mc3000`) and the command line program (`mc3000-cli`) for one system. `Info.plist` describes the app for macOS |
+| `build/Sign-WindowsPackages.ps1` | Creates the signed Windows packages of a release from the `-unsigned` ones in its draft. Only the maintainer can run it, because it needs the certificate |
 | `build/Check-Coverage.ps1` | Runs all tests and checks how much of the code they reach |
 | `build/Show-MutationReport.ps1` | Lists the changes that no test noticed, from the report of Stryker, and checks the score |
 | `build/Inspect-Code.ps1` | Checks the code with the inspections of Rider, using InspectCode from `.config/dotnet-tools.json` |
@@ -70,7 +71,7 @@ dotnet run --project src/Mc3000Recharged.App -- --simulate --speed 60
 - Without `--simulate`, the command line program and the app connect to a real charger. The app does so by itself as soon as it finds one, so always start it with `--simulate` unless a real charger is wanted. Never use `--allow-writing` yourself without the explicit approval of the person you work for.
 - Set the environment variable `AVALONIA_TELEMETRY_OPTOUT=1` before you build. Otherwise, the build tools of Avalonia send usage data.
 - Run a single test class with `dotnet test --filter FullyQualifiedName~PacketParserTests`.
-- `pwsh build/Create-Package.ps1 -Runtime win-x64` creates both release packages in `artifacts/packages`. The runtime must match the system it runs on. The app appears for a few seconds with the simulated charger.
+- `pwsh build/Create-Package.ps1 -Runtime win-x64` creates both release packages in `artifacts/packages`. For Windows, their names end with `-unsigned`. The runtime must match the system it runs on. The app appears for a few seconds with the simulated charger.
 - The first three commands must succeed before you call a change finished. Report failures as they are.
 - Run `pwsh build/Inspect-Code.ps1` before every commit. It finds warnings that the build does not know, and fails if there are any. InspectCode has its own license from JetBrains, so ask the person you work for before you download it for the first time.
 
@@ -122,7 +123,7 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 
 - The version comes from the Git tag through MinVer. Never write a version number into a project file or the code.
 - Never create, move, delete or push a tag, and never publish a release, unless the person you work for has approved exactly that. A pushed version tag starts a release.
-- Never store signing keys or other secrets in the repository or on GitHub. The maintainer signs the checksums on their own device.
+- Never store signing keys or other secrets in the repository or on GitHub. The maintainer signs the Windows programs and the checksums on their own device.
 - Pin every action in a workflow to a full commit hash, with its version in a comment behind it. Give each job only the permissions it needs.
 - The rules for `main` require the jobs of `ci.yml` by name. If you rename one or change the systems, tell the person you work for, because the rules on GitHub have to change too.
 - Tags belong on `main`. Only fixes for an older version are tagged on a branch such as `release/0.1`, after the same fix is on `main`.

@@ -39,6 +39,10 @@ installed.
 
 Versions up to 0.1.0-beta.4 have no packages for Windows and Linux with ARM processors.
 
+Since version 0.1.0-beta.5, each package for Windows also exists with `-unsigned` at the end of its name. **Use the one
+without it.** The other one contains the same program without a signature, and is only there to
+[check where it was built](#check-where-a-package-was-built).
+
 | Package | Program |
 | --- | --- |
 | `mc3000-recharged-…` | `mc3000`, the desktop application. On macOS, it is called `MC3000 Recharged.app` |
@@ -48,11 +52,13 @@ Extract the package and start the program. **Starting has only been tried by han
 real charger has only been used there too.** On all other systems, only an automatic test starts the programs, with the
 simulated charger. Nobody has tried them on a Raspberry Pi yet.
 
-The programs are not signed with a paid certificate, so the system warns when you start them for the first time. Only
-continue if the [checksum of the package](#check-a-download) is correct.
+The system may warn when you start the programs for the first time. Only continue if the
+[checksum of the package](#check-a-download) is correct.
 
-- **Windows:** Choose "More info" and then "Run anyway".
-- **macOS:** Try to open the app once. Then open the system settings, go to "Privacy & Security", and choose "Open Anyway".
+- **Windows:** Since version 0.1.0-beta.5, the programs are signed. Windows can still warn, because it also considers how
+  often a program has been downloaded. Choose "More info", check the publisher, and then choose "Run anyway".
+- **macOS:** The app is not signed with a paid certificate. Try to open it once. Then open the system settings, go to
+  "Privacy & Security", and choose "Open Anyway".
 - **Linux:** Normal users may usually not access the charger by USB. This rule should allow it, but has not been tried yet.
   Save it as `/etc/udev/rules.d/70-mc3000.rules`, run `sudo udevadm control --reload`, and connect the charger again:
 
@@ -99,6 +105,9 @@ this, you need the [GitHub CLI](https://cli.github.com/). Sign in with `gh auth 
 ```
 gh attestation verify <package> --repo maki-chan/mc3000-recharged
 ```
+
+For Windows, this only works with the `-unsigned` packages. The signed ones are created from them on the computer of the
+maintainer, because the key for the signature must not be stored on GitHub.
 
 If this succeeds, the package was built on GitHub by a workflow of this repository, and nobody has changed it since then.
 The source code is the commit that the command shows with `--format json`. This does not prove that the source code has no
