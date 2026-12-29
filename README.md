@@ -91,6 +91,26 @@ it yourself. Finally, check the package:
 - **Linux:** `sha256sum --check --ignore-missing SHA256SUMS` must report `OK`.
 - **macOS:** `shasum -a 256 --check --ignore-missing SHA256SUMS` must report `OK`.
 
+### Check where a package was built
+
+Since version 0.1.0-beta.5, GitHub also records which source code and which workflow a package was built from. To check
+this, you need the [GitHub CLI](https://cli.github.com/). Sign in with `gh auth login` and run:
+
+```
+gh attestation verify <package> --repo maki-chan/mc3000-recharged
+```
+
+If this succeeds, the package was built on GitHub by a workflow of this repository, and nobody has changed it since then.
+The source code is the commit that the command shows with `--format json`. This does not prove that the source code has no
+errors or that the program is safe.
+
+For releases that GitHub shows as immutable, you can also check that a file is still the one that was published:
+
+```
+gh release verify <tag> --repo maki-chan/mc3000-recharged
+gh release verify-asset <tag> <package> --repo maki-chan/mc3000-recharged
+```
+
 ## Build and test
 
 Requires the .NET 11 SDK (11.0.101 or newer).

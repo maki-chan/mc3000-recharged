@@ -104,7 +104,7 @@ Only the maintainer creates releases:
    git push origin v0.1.0
    ```
 
-3. GitHub checks the signature of the tag, runs the tests on Windows and Linux (x64 and ARM64) and on macOS, builds the packages of the app and of the command line program on each of them and creates a draft of the release with the checksums in `SHA256SUMS`.
+3. GitHub checks the signature of the tag, runs the tests on Windows and Linux (x64 and ARM64) and on macOS, builds the packages of the app and of the command line program on each of them, records [where they were built](README.md#check-where-a-package-was-built) and creates a draft of the release with the checksums in `SHA256SUMS`.
 4. Download `SHA256SUMS` from the draft and sign it. The private key stays on your own device and must never be stored on GitHub.
 
    ```
