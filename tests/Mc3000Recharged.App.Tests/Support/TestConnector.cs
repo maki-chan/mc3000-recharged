@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.Core.Client;
 using Mc3000Recharged.Core.Enums;
@@ -31,6 +32,9 @@ internal sealed class TestConnector : IChargerConnector
 
     internal ReadingHolder Readings { get; } = new();
 
+    /// <summary>Everything that was sent to the charger, in this order. A test can clear it.</summary>
+    internal ConcurrentQueue<ChargerCommand> Commands { get; } = new();
+
     /// <summary>Number of attempts to connect so far.</summary>
     internal int Attempts { get; private set; }
 
@@ -53,7 +57,8 @@ internal sealed class TestConnector : IChargerConnector
             _charger = null;
         }
 
-        return Mc3000Client.ConnectAsync(Charger, new Mc3000ClientOptions { TimeProvider = Readings }, cancellationToken);
+        return Mc3000Client.ConnectAsync(
+            new RecordingTransport(Charger, Commands), new Mc3000ClientOptions { TimeProvider = Readings }, cancellationToken);
     }
 
     #endregion

@@ -403,6 +403,13 @@ internal sealed class ChartSurface : Control
         _timer.Stop();
         var isAnimated = CanAnimate;
         Model?.IsAnimated = isAnimated;
+
+        // The curves also move below a mouse that rests, for example if an axis gets another range.
+        if (Model is { } model && Pointer is { } pointer && _draggedAxis is null && _moveStart is null)
+        {
+            PrepareHighlight(model, pointer);
+        }
+
         var frame = CreateFrame();
 
         // With a long time range, most readings do not change a single pixel.

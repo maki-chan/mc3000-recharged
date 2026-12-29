@@ -309,6 +309,36 @@
   <data name="ChartMemoryWarning" xml:space="preserve">
     <value>A lower limit can thin out old values at once. This cannot be undone.</value>
   </data>
+  <data name="Advanced" xml:space="preserve">
+    <value>Advanced</value>
+  </data>
+  <data name="ResetSettings" xml:space="preserve">
+    <value>Reset settings</value>
+  </data>
+  <data name="ResetSettingsHint" xml:space="preserve">
+    <value>Sets all settings of the app to their defaults, including the language, the polling rate and what the charts show. Nothing changes in the charger, and the settings of its slots stay as they are.</value>
+  </data>
+  <data name="ResetSettingsNotNeeded" xml:space="preserve">
+    <value>All settings already have their defaults.</value>
+  </data>
+  <data name="ResetSettingsQuestion" xml:space="preserve">
+    <value>Reset all settings of the app?</value>
+  </data>
+  <data name="ResetSettingsWarning" xml:space="preserve">
+    <value>Your current settings will be lost. This cannot be undone.</value>
+  </data>
+  <data name="ResetSettingsMemory" xml:space="preserve">
+    <value>The memory for charts goes down from {0} to {1}, which can thin out old values at once.</value>
+  </data>
+  <data name="ResetSettingsLanguage" xml:space="preserve">
+    <value>The app will be in English again.</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
   <data name="NotRecommended" xml:space="preserve">
     <value>Not Recommended</value>
   </data>

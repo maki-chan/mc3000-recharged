@@ -15,6 +15,10 @@ internal sealed class SettingsViewModel : ObservableObject
 
     private readonly SettingsService _settings;
     private readonly Localizer _localizer;
+    private readonly AppSettings _defaults = new();
+
+    /// <summary>True from the first click until the user has decided.</summary>
+    private bool _isResetRequested;
 
     #endregion
 
@@ -40,6 +44,44 @@ internal sealed class SettingsViewModel : ObservableObject
 
     public string VersionText => _localizer.Format(TextKey.AppVersion, ProductVersion.Current);
 
+    /// <summary>False if all settings already have their defaults.</summary>
+    public bool CanReset => _settings.Current != _defaults;
+
+    /// <summary>True while the user has to confirm that all settings are reset.</summary>
+    public bool IsResetWarningVisible => _isResetRequested && CanReset;
+
+    /// <summary>What the user loses. Only mentions what applies to the current settings.</summary>
+    public string ResetWarning
+    {
+        get
+        {
+            var current = _settings.Current;
+            var parts = new List<string> { _localizer[TextKey.ResetSettingsWarning] };
+
+            if (current.ChartMemory.Bytes > _defaults.ChartMemory.Bytes)
+            {
+                parts.Add(_localizer.Format(TextKey.ResetSettingsMemory, KeepTogether(current.ChartMemory), KeepTogether(_defaults.ChartMemory)));
+            }
+
+            if (current.Language != _defaults.Language)
+            {
+                parts.Add(_localizer[TextKey.ResetSettingsLanguage]);
+            }
+
+            return string.Join(' ', parts);
+        }
+    }
+
+    /// <summary>Only shows the warning.</summary>
+    public Command RequestResetCommand { get; }
+
+    public Command ResetCommand { get; }
+
+    public Command CancelResetCommand { get; }
+
+    /// <summary>Closes the dialog, or only the warning if there is one.</summary>
+    public Command BackCommand { get; }
+
     public Command CloseCommand { get; }
 
     #endregion
@@ -50,7 +92,15 @@ internal sealed class SettingsViewModel : ObservableObject
     {
         _settings = settings;
         _localizer = localizer;
-        CloseCommand = new Command(close);
+        RequestResetCommand = new Command(() => RequestReset(true));
+        CancelResetCommand = new Command(() => RequestReset(false));
+        ResetCommand = new Command(Reset);
+        CloseCommand = new Command(() =>
+        {
+            RequestReset(false);
+            close();
+        });
+        BackCommand = new Command(() => (IsResetWarningVisible ? CancelResetCommand : CloseCommand).Execute(null));
         Themes =
         [
             CreateTheme(AppTheme.System, TextKey.ThemeSystem, TextKey.ThemeSystemHint),
@@ -61,13 +111,33 @@ internal sealed class SettingsViewModel : ObservableObject
         PollingRates = [.. Enum.GetValues<PollingRate>().Select(CreatePollingRate)];
         ChartMemories = [.. Enum.GetValues<ChartMemory>().Select(CreateChartMemory)];
 
-        settings.Changed += (_, _) => Refresh();
+        settings.Changed += (_, _) =>
+        {
+            // The user has seen a warning for other settings, and it must not come back later by itself.
+            _isResetRequested = false;
+            Refresh();
+        };
         localizer.LanguageChanged += (_, _) => Refresh();
     }
 
     #endregion
 
     #region Private Methods
+
+    /// <summary>Returns the name of a limit without a place for a line break in front of the unit.</summary>
+    private static string KeepTogether(ChartMemory memory) => memory.Name.Replace(' ', '\u00A0');
+
+    private void RequestReset(bool isRequested)
+    {
+        _isResetRequested = isRequested;
+        RaiseAllChanged();
+    }
+
+    /// <summary>
+    /// Every part of the app applies its settings again, as after any other change. This only concerns the app: nothing may ever be
+    /// written, started or stopped at the charger here.
+    /// </summary>
+    private void Reset() => _settings.Change(_ => _defaults);
 
     private Choice CreateTheme(AppTheme theme, TextKey text, TextKey? hint = null)
     {
