@@ -94,12 +94,22 @@
                 <TextBlock Text="{DynamicResource Text.Connection}" />
               </StackPanel>
             </RadioButton>
+            <RadioButton Name="ChartsCategory"
+                         Theme="{StaticResource NavigationTheme}"
+                         GroupName="SettingsCategories"
+                         AutomationProperties.Name="{DynamicResource Text.Charts}"
+                         Padding="10,0">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource ChartLineIcon}" Size="16" />
+                <TextBlock Text="{DynamicResource Text.Charts}" />
+              </StackPanel>
+            </RadioButton>
           </StackPanel>
         </DockPanel>
       </Border>
 
       <!-- High enough for every category, so that the dialog keeps its size. -->
-      <Panel MinHeight="216" Margin="22,16,22,24">
+      <Panel MinHeight="242" Margin="22,16,22,24">
         <StackPanel IsVisible="{Binding #GeneralCategory.IsChecked}" Spacing="8">
           <TextBlock Classes="strong" Text="{DynamicResource Text.Appearance}" />
           <ItemsControl ItemsSource="{Binding Themes}">
@@ -134,6 +144,22 @@
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding #ChartsCategory.IsChecked}" Spacing="8">
+          <TextBlock Classes="strong" Text="{DynamicResource Text.ChartMemory}" />
+          <TextBlock Classes="muted small" Text="{DynamicResource Text.ChartMemoryHint}" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding ChartMemories}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Columns="4" ColumnSpacing="12" RowSpacing="8" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+          <DockPanel HorizontalSpacing="6" TextElement.Foreground="{DynamicResource WarningBrush}">
+            <c:Icon DockPanel.Dock="Left" VerticalAlignment="Top" Data="{StaticResource TriangleAlertIcon}" />
+            <TextBlock Classes="small" Text="{DynamicResource Text.ChartMemoryWarning}" TextWrapping="Wrap" />
+          </DockPanel>
         </StackPanel>
       </Panel>
     </DockPanel>

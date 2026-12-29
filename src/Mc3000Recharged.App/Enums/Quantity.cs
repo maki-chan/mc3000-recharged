@@ -1,3 +1,4 @@
+using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.Core.Enums;
 using SkiaSharp;
 
@@ -106,15 +107,17 @@ internal static class QuantityExtensions
                 : value;
         }
 
-        /// <summary>Returns a value of the history together with its unit, in the same way as the charger shows it.</summary>
-        internal string FormatValue(float? value, IFormatProvider culture, TemperatureUnit temperatureUnit)
+        /// <summary>
+        /// Returns the lowest and the highest value together with the unit, in the same way as the charger shows them, or only one of them
+        /// if they look the same.
+        /// </summary>
+        internal string FormatRange(ValueBlock values, IFormatProvider culture, TemperatureUnit temperatureUnit)
         {
-            // A float is not exactly the value of the charger, which only has one decimal.
-            var number = quantity == Quantity.Temperature && value is { } celsius
-                ? temperatureUnit.FromCelsius(Math.Round((decimal)celsius, 1)).ToString(quantity.NumberFormat, culture)
-                : value?.ToString(quantity.NumberFormat, culture);
+            var lowest = quantity.FormatNumber(values.Lowest, culture, temperatureUnit);
+            var highest = quantity.FormatNumber(values.Highest, culture, temperatureUnit);
+            var range = highest == lowest ? highest : $"{lowest}–{highest}";
 
-            return $"{number ?? "–"} {quantity.GetUnit(temperatureUnit)}";
+            return $"{(values.IsEmpty ? "–" : range)} {quantity.GetUnit(temperatureUnit)}";
         }
 
         /// <summary>Returns null for a solid line. The caller has to dispose the effect.</summary>
@@ -122,6 +125,18 @@ internal static class QuantityExtensions
         internal SKPathEffect? CreateDashEffect(float offset = 0)
         {
             return quantity.Dashes is { Count: > 0 } dashes ? SKPathEffect.CreateDash([.. dashes], offset % dashes.Sum()) : null;
+        }
+
+        #endregion
+
+        #region Private Methods
+
+        private string FormatNumber(float value, IFormatProvider culture, TemperatureUnit temperatureUnit)
+        {
+            // A float is not exactly the value of the charger, which only has one decimal.
+            return quantity == Quantity.Temperature
+                ? temperatureUnit.FromCelsius(Math.Round((decimal)value, 1)).ToString(quantity.NumberFormat, culture)
+                : value.ToString(quantity.NumberFormat, culture);
         }
 
         #endregion

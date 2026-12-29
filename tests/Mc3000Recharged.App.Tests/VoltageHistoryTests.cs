@@ -63,6 +63,22 @@ public sealed class VoltageHistoryTests
     }
 
     [Fact]
+    public void Add_ManyDays_AveragesOnlyOldValues()
+    {
+        const int seconds = 500_000;
+
+        var history = Create(seconds, second => second / 100);
+        var everything = history.GetCurve(null)?.Points ?? [];
+        var lastDay = history.GetCurve(TimeSpan.FromDays(1))?.Points ?? [];
+
+        history.Count.Should().BeLessThanOrEqualTo(200_000);
+        everything[0].Should().Be(new Point(0, 0));
+        everything[^1].X.Should().BeInRange(seconds - 1, seconds);
+        everything.Should().HaveCountGreaterThan(100).And.OnlyContain(point => Math.Abs(point.Y - (point.X / 100)) < 1);
+        lastDay.Should().HaveCountGreaterThan(100).And.OnlyContain(point => Math.Abs(point.Y - (point.X / 100)) < 1);
+    }
+
+    [Fact]
     public void Add_SeveralValuesPerSecond_KeepsFirstOne()
     {
         var history = new VoltageHistory();

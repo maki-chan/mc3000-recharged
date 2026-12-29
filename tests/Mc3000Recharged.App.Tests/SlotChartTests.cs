@@ -309,7 +309,8 @@ public sealed class SlotChartTests
             hints.Select(hint => (hint as string)?[..15]).Should().Equal(null, "Drag to stretch", "Drag to stretch", "Time since the ");
             readout?.Time.Should().Be("1:00:00");
             readout?.Values.Select(value => value.Quantity).Should().Equal(QuantityExtensions.Each);
-            readout?.Values[2].Value.Should().BeApproximately(1000, 5);
+            readout?.Values[2].Value.Mean.Should().BeApproximately(1000, 5);
+            readout?.BlockDuration.Should().BeNull();
             chart.Readout.Should().BeNull();
         });
     }

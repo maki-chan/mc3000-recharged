@@ -308,14 +308,17 @@ public sealed class ChartModelTests
     }
 
     [Theory]
-    [InlineData(27.5f, nameof(TemperatureUnit.Celsius), "27.5 °C")]
-    [InlineData(27.5f, nameof(TemperatureUnit.Fahrenheit), "81.5 °F")]
-    [InlineData(23.2f, nameof(TemperatureUnit.Fahrenheit), "73.7 °F")]
-    [InlineData(-4.6f, nameof(TemperatureUnit.Fahrenheit), "23.8 °F")]
-    [InlineData(null, nameof(TemperatureUnit.Fahrenheit), "– °F")]
-    public void FormatValue_Temperature_LooksLikeOnTheCharger(float? celsius, string unit, string expected)
+    [InlineData(27.5f, 27.5f, nameof(TemperatureUnit.Celsius), "27.5 °C")]
+    [InlineData(27.5f, 27.5f, nameof(TemperatureUnit.Fahrenheit), "81.5 °F")]
+    [InlineData(23.2f, 23.2f, nameof(TemperatureUnit.Fahrenheit), "73.7 °F")]
+    [InlineData(-4.6f, -4.6f, nameof(TemperatureUnit.Fahrenheit), "23.8 °F")]
+    [InlineData(-4.6f, 27.5f, nameof(TemperatureUnit.Fahrenheit), "23.8–81.5 °F")]
+    [InlineData(float.NaN, float.NaN, nameof(TemperatureUnit.Fahrenheit), "– °F")]
+    public void FormatRange_Temperature_LooksLikeOnTheCharger(float lowest, float highest, string unit, string expected)
     {
-        var text = Quantity.Temperature.FormatValue(celsius, CultureInfo.InvariantCulture, Enum.Parse<TemperatureUnit>(unit));
+        var block = ValueBlock.Merge(ValueBlock.FromValue(lowest), ValueBlock.FromValue(highest));
+
+        var text = Quantity.Temperature.FormatRange(block, CultureInfo.InvariantCulture, Enum.Parse<TemperatureUnit>(unit));
 
         text.Should().Be(expected);
     }

@@ -151,7 +151,10 @@ internal sealed class SlotChartViewModel : ObservableObject
 
     private ChartTexts CreateTexts()
     {
-        return new ChartTexts(_localizer.Culture, QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => _localizer[quantity.Text]));
+        return new ChartTexts(
+            _localizer.Culture,
+            QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => _localizer[quantity.Text]),
+            _localizer[TextKey.ThinnedOut]);
     }
 
     private void Refresh()

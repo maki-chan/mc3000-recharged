@@ -226,7 +226,8 @@ internal sealed class ChartModel
             return new ChartReadout(
                 pointer,
                 TimeTicks.Format(seconds, hasSeconds: true),
-                [.. Visible.Select(quantity => (quantity, History.GetValue(quantity, seconds, tolerance)))]);
+                [.. Visible.Select(quantity => (quantity, History.Find(quantity, seconds, tolerance)))],
+                History.GetBlockDuration(seconds) is { } duration ? TimeTicks.Format(Math.Ceiling(duration), hasSeconds: true) : null);
         }
     }
 

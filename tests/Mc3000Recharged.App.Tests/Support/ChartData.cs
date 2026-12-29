@@ -12,7 +12,7 @@ internal static class ChartData
     #region Fields
 
     internal static readonly ChartTexts Texts = new(
-        CultureInfo.InvariantCulture, QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => quantity.ToString()));
+        CultureInfo.InvariantCulture, QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => quantity.ToString()), "Range within {0}");
 
     #endregion
 

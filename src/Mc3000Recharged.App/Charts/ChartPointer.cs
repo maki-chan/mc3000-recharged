@@ -108,12 +108,15 @@ internal sealed class ChartPointer : Control
             .Select(row => (
                 row.Quantity,
                 Name: CreateText(frame.Texts.Names[row.Quantity], culture, "TextBrush", FontWeight.Normal),
-                Value: CreateText(row.Quantity.FormatValue(row.Value, culture, frame.TemperatureUnit), culture, "TextBrush", FontWeight.SemiBold)))
+                Value: CreateText(row.Quantity.FormatRange(row.Value, culture, frame.TemperatureUnit), culture, "TextBrush", FontWeight.SemiBold)))
             .ToArray();
+        var note = readout.BlockDuration is { } duration
+            ? CreateText(string.Format(culture, frame.Texts.ThinnedOut, duration), culture, "MutedTextBrush", FontWeight.Normal)
+            : null;
         var nameWidth = rows.Select(row => row.Name.Width).DefaultIfEmpty().Max();
         var valueWidth = rows.Select(row => row.Value.Width).DefaultIfEmpty().Max();
-        var contentWidth = Math.Max(time.Width, SampleWidth + Gap + nameWidth + ValueGap + valueWidth);
-        var size = new Size(contentWidth, (rows.Length + 1) * RowHeight).Inflate(Padding);
+        var contentWidth = new[] { time.Width, SampleWidth + Gap + nameWidth + ValueGap + valueWidth, note?.Width ?? 0 }.Max();
+        var size = new Size(contentWidth, (rows.Length + (note is null ? 1 : 2)) * RowHeight).Inflate(Padding);
         var box = new Rect(FindPosition(frame.Plot, readout.Pointer, size), size);
         context.DrawRectangle(FindBrush("FieldBrush"), new Pen(FindBrush("LineBrush")), new RoundedRect(box, CornerRadius), Shadow);
 
@@ -129,6 +132,11 @@ internal sealed class ChartPointer : Control
             context.DrawLine(pen, new Point(content.Left, middle), new Point(content.Left + SampleWidth, middle));
             context.DrawText(name, new Point(content.Left + SampleWidth + Gap, middle - (name.Height / 2)));
             context.DrawText(value, new Point(content.Right - value.Width, middle - (value.Height / 2)));
+        }
+
+        if (note is not null)
+        {
+            context.DrawText(note, new Point(content.Left, content.Bottom - ((RowHeight + note.Height) / 2)));
         }
     }
 

@@ -74,6 +74,8 @@ internal sealed class CurveReducer
             level++;
         }
 
+        level = Math.Max(level, _series.GetLevel(first));
+
         // The blocks always begin at the same readings, no matter which part is visible. Otherwise, a moving curve would flicker.
         var index = first >> level << level;
 
@@ -108,12 +110,16 @@ internal sealed class CurveReducer
     /// <summary>Returns the level of the largest block that begins at the index and can be drawn as one.</summary>
     private int FindLevel(int level, int index)
     {
+        // Old readings may have been thinned out, so that there is nothing smaller.
+        var smallest = _series.GetLevel(index);
+        level = Math.Max(level, smallest);
+
         while (index % (2 << level) == 0 && IsOne(level + 1, index))
         {
             level++;
         }
 
-        while (level > 0 && !IsOne(level, index))
+        while (level > smallest && !IsOne(level, index))
         {
             level--;
         }
@@ -121,7 +127,7 @@ internal sealed class CurveReducer
         return level;
     }
 
-    private bool IsOne(int level, int index) => IsNarrow(level, index) || _series.HasOnly(_series[index], level, index >> level);
+    private bool IsOne(int level, int index) => IsNarrow(level, index) || _series.IsFlat(level, index >> level);
 
     /// <summary>Checks the block that contains the index. A block with a long gap is never narrow, so the gap stays visible.</summary>
     private bool IsNarrow(int level, int index)
@@ -180,6 +186,9 @@ internal sealed class CurveReducer
         var last = _area.GetY(block.Last);
         var middle = (left + right) / 2;
 
+        // Only possible if old readings were thinned out. Nobody knows any more when the lowest and the highest one of them were.
+        var isWide = right - left > MaximumBlockWidth;
+
         if (block.Lowest.Equals(block.Highest))
         {
             _smoother.Add(left, first);
@@ -188,13 +197,23 @@ internal sealed class CurveReducer
         else if (_smoother.IsRealChange(Math.Max(Math.Min(first, last) - highest, lowest - Math.Max(first, last)), MaximumNoise))
         {
             // A short peak has to stay visible, however long the time range is.
-            _smoother.Add(middle, block.IsLowestFirst ? lowest : highest);
-            _smoother.Add(middle, block.IsLowestFirst ? highest : lowest);
+            if (isWide)
+            {
+                _smoother.Add(left, first);
+            }
+
+            _smoother.Add(isWide ? (left + middle) / 2 : middle, block.IsLowestFirst ? lowest : highest);
+            _smoother.Add(isWide ? (middle + right) / 2 : middle, block.IsLowestFirst ? highest : lowest);
+
+            if (isWide)
+            {
+                _smoother.Add(right, last);
+            }
         }
         else if (_smoother.IsRealChange(Math.Abs(first - last), MaximumRise))
         {
-            _smoother.Add(middle, first);
-            _smoother.Add(middle, last);
+            _smoother.Add(isWide ? left : middle, first);
+            _smoother.Add(isWide ? right : middle, last);
         }
         else
         {

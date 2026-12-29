@@ -3,8 +3,8 @@ using Avalonia;
 namespace Mc3000Recharged.App.Charts;
 
 /// <summary>
-/// Keeps the voltage of one slot in memory for its small curve, with about one value per second. That needs about 1.5 MB per
-/// slot and day.
+/// Keeps the voltage of one slot in memory for its small curve, with about one value per second. After two days, the oldest values are
+/// averaged, so that a slot never needs more than about 4 MB.
 /// </summary>
 internal sealed class VoltageHistory
 {
@@ -12,6 +12,11 @@ internal sealed class VoltageHistory
 
     /// <summary>About one point per pixel of the small curves in the default window.</summary>
     private const int MaximumCurvePoints = 240;
+
+    /// <summary>
+    /// The latest values always stay complete. That is more than one day, and enough for the small curves of all shorter time ranges.
+    /// </summary>
+    private const int CompletePoints = 100_000;
 
     /// <summary>A smaller range is not stretched to the full height, because the curve would only show noise.</summary>
     private const double MinimumSpanMv = 50;
@@ -30,6 +35,12 @@ internal sealed class VoltageHistory
 
     #endregion
 
+    #region Properties
+
+    internal int Count => _points.Count;
+
+    #endregion
+
     #region Internal Methods
 
     /// <summary>
@@ -44,6 +55,11 @@ internal sealed class VoltageHistory
         }
 
         _points.Add(new VoltagePoint(time.UtcDateTime, millivolts));
+
+        if (_points.Count > 2 * CompletePoints)
+        {
+            AverageOldPoints();
+        }
 
         return true;
     }
@@ -67,6 +83,23 @@ internal sealed class VoltageHistory
     #endregion
 
     #region Private Methods
+
+    /// <summary>Turns every two of the older points into one.</summary>
+    private void AverageOldPoints()
+    {
+        // The first point stays, because all times are relative to it.
+        var end = _points.Count - CompletePoints;
+        var count = 1;
+
+        for (var index = 1; index + 1 < end; index += 2)
+        {
+            var (older, newer) = (_points[index], _points[index + 1]);
+            _points[count++] = new VoltagePoint(
+                older.TimeUtc + ((newer.TimeUtc - older.TimeUtc) / 2), (older.Millivolts + newer.Millivolts) / 2);
+        }
+
+        _points.RemoveRange(count, end - count);
+    }
 
     private static CurveView CreateView(List<Point> points, double start, double end)
     {
