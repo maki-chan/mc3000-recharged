@@ -42,6 +42,7 @@
        lower left side, and leave a gap on its upper right side. -->
   <StreamGeometry x:Key="UsbOffIcon">M2 2l20 20 M5 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0z M4.7 19.3 12 12 M14.828 9.172 19 5 M21 3l-3 1 2 2z M8.475 8.475 5 12l2 5 M10 14l5 2 .5-.5 M18 12l1-1 1 1-1 1z</StreamGeometry>
 
+  <StreamGeometry x:Key="WrenchIcon">M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z</StreamGeometry>
   <StreamGeometry x:Key="XIcon">M18 6 6 18 M6 6l12 12</StreamGeometry>
   <StreamGeometry x:Key="ZapIcon">M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z</StreamGeometry>
 

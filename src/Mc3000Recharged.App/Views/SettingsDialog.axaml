@@ -10,7 +10,7 @@
              KeyboardNavigation.TabNavigation="Cycle">
 
   <UserControl.KeyBindings>
-    <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding BackCommand}" />
   </UserControl.KeyBindings>
 
   <UserControl.DataTemplates>
@@ -104,12 +104,22 @@
                 <TextBlock Text="{DynamicResource Text.Charts}" />
               </StackPanel>
             </RadioButton>
+            <RadioButton Name="AdvancedCategory"
+                         Theme="{StaticResource NavigationTheme}"
+                         GroupName="SettingsCategories"
+                         AutomationProperties.Name="{DynamicResource Text.Advanced}"
+                         Padding="10,0">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource WrenchIcon}" Size="16" />
+                <TextBlock Text="{DynamicResource Text.Advanced}" />
+              </StackPanel>
+            </RadioButton>
           </StackPanel>
         </DockPanel>
       </Border>
 
       <!-- High enough for every category, so that the dialog keeps its size. -->
-      <Panel MinHeight="242" Margin="22,16,22,24">
+      <Panel MinHeight="250" Margin="22,16,22,24">
         <StackPanel IsVisible="{Binding #GeneralCategory.IsChecked}" Spacing="8">
           <TextBlock Classes="strong" Text="{DynamicResource Text.Appearance}" />
           <ItemsControl ItemsSource="{Binding Themes}">
@@ -160,6 +170,46 @@
             <c:Icon DockPanel.Dock="Left" VerticalAlignment="Top" Data="{StaticResource TriangleAlertIcon}" />
             <TextBlock Classes="small" Text="{DynamicResource Text.ChartMemoryWarning}" TextWrapping="Wrap" />
           </DockPanel>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding #AdvancedCategory.IsChecked}" Spacing="8">
+          <TextBlock Classes="strong" Text="{DynamicResource Text.ResetSettings}" />
+          <TextBlock Classes="muted small" Text="{DynamicResource Text.ResetSettingsHint}" TextWrapping="Wrap" />
+          <StackPanel Margin="0,4,0,0" IsVisible="{Binding !IsResetWarningVisible}" Orientation="Horizontal" Spacing="12">
+            <Button Name="RequestResetButton"
+                    Classes="stop filled"
+                    Command="{Binding RequestResetCommand}"
+                    IsEnabled="{Binding CanReset}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource RotateCcwIcon}" Size="15" />
+                <TextBlock VerticalAlignment="Center" Text="{DynamicResource Text.ResetSettings}" />
+              </StackPanel>
+            </Button>
+            <TextBlock VerticalAlignment="Center" Classes="muted small" IsVisible="{Binding !CanReset}" Text="{DynamicResource Text.ResetSettingsNotNeeded}" />
+          </StackPanel>
+          <Border Name="ResetWarningArea"
+                  Margin="0,4,0,0"
+                  Padding="14,12"
+                  Background="{DynamicResource ErrorNoticeBrush}"
+                  CornerRadius="10"
+                  IsVisible="{Binding IsResetWarningVisible}"
+                  TextElement.Foreground="{DynamicResource OnErrorNoticeBrush}">
+            <DockPanel HorizontalSpacing="10">
+              <c:Icon DockPanel.Dock="Left" VerticalAlignment="Top" Data="{StaticResource TriangleAlertIcon}" Size="18" />
+              <StackPanel Spacing="6">
+                <TextBlock Classes="strong" Text="{DynamicResource Text.ResetSettingsQuestion}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ResetWarning}" TextWrapping="Wrap" />
+                <StackPanel Margin="0,6,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                  <Button Name="CancelResetButton"
+                          Command="{Binding CancelResetCommand}"
+                          Content="{DynamicResource Text.Cancel}"
+                          Height="36"
+                          Theme="{StaticResource NoticeActionTheme}" />
+                  <Button Name="ResetButton" Classes="stop filled" Command="{Binding ResetCommand}" Content="{DynamicResource Text.Reset}" />
+                </StackPanel>
+              </StackPanel>
+            </DockPanel>
+          </Border>
         </StackPanel>
       </Panel>
     </DockPanel>
