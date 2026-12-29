@@ -54,8 +54,8 @@ public sealed class SidebarTests
             var point = FindPoint(window, card, 0.6, 0.6);
 
             Click(window, point);
-            var isBelowPanel = GetBounds(panel, window).Left < point.X;
             await WaitForFramesAsync(window, () => FindOffset(panel) < panel.Width / 4);
+            var isBelowPanel = GetBounds(panel, window).Left < point.X;
             var target = window.InputHitTest(point) as Visual;
             Click(window, point);
 
