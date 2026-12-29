@@ -47,16 +47,15 @@ public sealed class ValueSeriesTests
     }
 
     [Fact]
-    public void HasOnly_Block_IsTrueForEqualValuesOnly()
+    public void IsFlat_Block_IsTrueForEqualValuesOnly()
     {
         var series = new ValueSeries();
         Array.ForEach([2, 2, 2, 2, 2, 3, 2, float.NaN], series.Add);
 
-        series.HasOnly(2, 2, 0).Should().BeTrue();
-        series.HasOnly(3, 2, 0).Should().BeFalse();
-        series.HasOnly(2, 1, 2).Should().BeFalse();
-        series.HasOnly(2, 1, 3).Should().BeFalse();
-        series.HasOnly(2, 3, 1).Should().BeFalse();
+        series.IsFlat(2, 0).Should().BeTrue();
+        series.IsFlat(1, 2).Should().BeFalse();
+        series.IsFlat(1, 3).Should().BeFalse();
+        series.IsFlat(3, 1).Should().BeFalse();
     }
 
     #endregion

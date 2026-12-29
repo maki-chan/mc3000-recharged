@@ -19,5 +19,7 @@ internal sealed record AppSettings
     /// <summary>What the large chart shows.</summary>
     internal Quantity Quantities { get; init; } = Quantity.All;
 
+    internal ChartMemory ChartMemory { get; init; } = ChartMemory.OneGigabyte;
+
     #endregion
 }

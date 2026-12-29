@@ -21,6 +21,7 @@ public sealed class SettingsStoreTests
         settings.PollingRate.Should().Be(PollingRate.Standard);
         settings.TimeRange.Should().Be(TimeRange.ThreeHours);
         settings.Quantities.Should().Be(Quantity.All);
+        settings.ChartMemory.Should().Be(ChartMemory.OneGigabyte);
     }
 
     [Fact]
@@ -34,6 +35,7 @@ public sealed class SettingsStoreTests
             PollingRate = PollingRate.HighResolution,
             TimeRange = TimeRange.All,
             Quantities = Quantity.Voltage | Quantity.Temperature,
+            ChartMemory = ChartMemory.FourGigabytes,
         };
         var service = new SettingsService(new SettingsStore(folder.SettingsFile));
 
@@ -78,7 +80,7 @@ public sealed class SettingsStoreTests
     [Theory]
     [InlineData("null")]
     [InlineData("{}")]
-    [InlineData("{ \"language\": null, \"theme\": null, \"pollingRate\": null, \"timeRange\": null, \"quantities\": null }")]
+    [InlineData("{ \"language\": null, \"theme\": null, \"pollingRate\": null, \"timeRange\": null, \"quantities\": null, \"chartMemory\": null }")]
     public void Load_MissingValues_ReturnsDefaultsWithoutCopy(string content)
     {
         using var folder = new TemporaryFolder();

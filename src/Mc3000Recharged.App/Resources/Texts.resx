@@ -42,6 +42,9 @@
   <data name="NoValuesYet" xml:space="preserve">
     <value>No values yet</value>
   </data>
+  <data name="ThinnedOut" xml:space="preserve">
+    <value>Thinned out: range within {0} h</value>
+  </data>
   <data name="ResetView" xml:space="preserve">
     <value>Reset view</value>
   </data>
@@ -278,6 +281,18 @@
   </data>
   <data name="PollingRateHighestReason" xml:space="preserve">
     <value>The charger averages its readings over a little more than a second. Polling faster only makes the curve look more precise, while giving the charger extra work for no real benefit. {0} is enough in almost all cases.</value>
+  </data>
+  <data name="Charts" xml:space="preserve">
+    <value>Charts</value>
+  </data>
+  <data name="ChartMemory" xml:space="preserve">
+    <value>Memory for charts</value>
+  </data>
+  <data name="ChartMemoryHint" xml:space="preserve">
+    <value>Applies to the values of all slots. At the limit, the oldest values are thinned out, not deleted: the curve stays, including its peaks, only with fewer details.</value>
+  </data>
+  <data name="ChartMemoryWarning" xml:space="preserve">
+    <value>A lower limit can thin out old values at once. This cannot be undone.</value>
   </data>
   <data name="NotRecommended" xml:space="preserve">
     <value>Not Recommended</value>

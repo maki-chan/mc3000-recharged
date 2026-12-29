@@ -164,6 +164,28 @@ public sealed class MainWindowTests
     }
 
     [Fact]
+    public Task SettingsDialog_ChartMemoryClicked_AppliesAtOnce()
+    {
+        return RunAsync(new TestConnector { IsPluggedIn = false }, (session, window) =>
+        {
+            var before = session.HistoryLimiter.MaximumBytes;
+            session.MainViewModel.OpenSettingsCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Click(window, FindRadioButtons(window).Single(x => x.Name == "ChartsCategory"));
+            var options = FindRadioButtons(window).Where(x => x is { DataContext: Choice, IsEffectivelyVisible: true }).ToArray();
+            Click(window, options[0]);
+
+            before.Should().Be(1L << 30);
+            options.SelectMany(FindTexts).Where(text => text?.EndsWith('B') == true).Should().Equal("64 MB", "128 MB", "256 MB", "512 MB", "1 GB", "2 GB", "4 GB", "8 GB");
+            session.Settings.Current.ChartMemory.Should().Be(ChartMemory.SixteenthGigabyte);
+            session.HistoryLimiter.MaximumBytes.Should().Be(1L << 26);
+
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public Task SettingsDialog_EachLanguage_ShowsVersion()
     {
         return RunAsync(new TestConnector { IsPluggedIn = false }, (session, window) =>

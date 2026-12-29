@@ -26,6 +26,8 @@ internal sealed class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<Choice> PollingRates { get; }
 
+    public IReadOnlyList<Choice> ChartMemories { get; }
+
     public Choice? SelectedLanguage
     {
         get => Languages.FirstOrDefault(choice => choice.IsSelected);
@@ -57,6 +59,7 @@ internal sealed class SettingsViewModel : ObservableObject
         ];
         Languages = [CreateLanguage(AppLanguage.English, "English"), CreateLanguage(AppLanguage.German, "Deutsch")];
         PollingRates = [.. Enum.GetValues<PollingRate>().Select(CreatePollingRate)];
+        ChartMemories = [.. Enum.GetValues<ChartMemory>().Select(CreateChartMemory)];
 
         settings.Changed += (_, _) => Refresh();
         localizer.LanguageChanged += (_, _) => Refresh();
@@ -109,9 +112,17 @@ internal sealed class SettingsViewModel : ObservableObject
         return _localizer.Format(text, rate.Interval.TotalMilliseconds, valuesPerSecond);
     }
 
+    private Choice CreateChartMemory(ChartMemory memory)
+    {
+        return new Choice(
+            () => memory.Name,
+            () => _settings.Current.ChartMemory == memory,
+            () => _settings.Change(current => current with { ChartMemory = memory }));
+    }
+
     private void Refresh()
     {
-        foreach (var choice in Themes.Concat(Languages).Concat(PollingRates))
+        foreach (var choice in Themes.Concat(Languages).Concat(PollingRates).Concat(ChartMemories))
         {
             choice.Refresh();
         }

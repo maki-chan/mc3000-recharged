@@ -1,4 +1,6 @@
+using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Connection;
+using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.ViewModels;
@@ -18,6 +20,9 @@ internal sealed class AppSession
 
     internal MainViewModel MainViewModel { get; }
 
+    /// <summary>Limits the memory for the readings of all slots.</summary>
+    internal HistoryLimiter HistoryLimiter { get; }
+
     #endregion
 
     #region Constructors
@@ -28,6 +33,7 @@ internal sealed class AppSession
         Localizer = new Localizer(Settings.Current.Language);
         Monitor = new ChargerMonitor(connector, Settings.Current.PollingRate);
         MainViewModel = new MainViewModel(Settings, Localizer, Monitor);
+        HistoryLimiter = new HistoryLimiter([.. MainViewModel.Monitor.Slots.Select(slot => slot.Readings)], Settings.Current.ChartMemory.Bytes);
         Settings.Changed += OnSettingsChanged;
     }
 
@@ -39,6 +45,7 @@ internal sealed class AppSession
     {
         Localizer.Language = Settings.Current.Language;
         Monitor.PollingRate = Settings.Current.PollingRate;
+        HistoryLimiter.MaximumBytes = Settings.Current.ChartMemory.Bytes;
     }
 
     #endregion

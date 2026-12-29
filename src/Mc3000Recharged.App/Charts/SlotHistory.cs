@@ -5,8 +5,9 @@ using Mc3000Recharged.Core.Protocol;
 namespace Mc3000Recharged.App.Charts;
 
 /// <summary>
-/// Keeps all readings of one slot in memory for the large chart. While a program is running, that needs about 7 MB per day at the
-/// standard polling rate. It is changed by the thread of the user interface, and drawn by another one.
+/// Keeps the readings of one slot in memory for the large chart. While a program is running, that needs about 5 MB per day at the
+/// standard polling rate. To save memory, old readings can be thinned out: many readings in a row become one block, which only knows
+/// their lowest, highest and average values. It is changed by the thread of the user interface, and drawn by another one.
 /// </summary>
 internal sealed class SlotHistory
 {
@@ -23,12 +24,22 @@ internal sealed class SlotHistory
     /// </summary>
     private const double MaximumDelay = 5;
 
+    /// <summary>
+    /// The number of chunks at the end that are never thinned out. The last one is not full, and the chart may still draw the end of the
+    /// one before it.
+    /// </summary>
+    private const int CompleteChunks = 2;
+
+    /// <summary>Only there because nothing can be divided by 0, in seconds.</summary>
+    private const double MinimumBlockDuration = 0.001;
+
     #endregion
 
     #region Fields
 
-    private readonly ChunkedList<double> _times = new();
+    private readonly List<TimeChunk> _times = [];
     private readonly Dictionary<Quantity, ValueSeries> _series = QuantityExtensions.Each.ToDictionary(quantity => quantity, _ => new ValueSeries());
+    private long _timeBytes;
     private DateTimeOffset _start;
 
     /// <summary>The time between the last two readings in seconds. Infinite before the second one.</summary>
@@ -50,10 +61,14 @@ internal sealed class SlotHistory
     /// <summary>Has to be locked by every other thread while it reads the history.</summary>
     internal Lock Sync { get; } = new();
 
-    internal int Count => _times.Count;
+    /// <summary>The number of readings, including the ones that were thinned out.</summary>
+    internal int Count { get; private set; }
+
+    /// <summary>The memory for all readings.</summary>
+    internal long Bytes => _timeBytes + _series.Values.Sum(series => series.Bytes);
 
     /// <summary>The time of the latest reading, in seconds since the first one.</summary>
-    internal double Latest => Count == 0 ? 0 : _times[Count - 1];
+    internal double Latest => Count == 0 ? 0 : GetTime(Count - 1);
 
     /// <summary>The index of the row that marks the latest gap between two readings, or -1 if there is none.</summary>
     internal int LastGap { get; private set; } = -1;
@@ -106,7 +121,7 @@ internal sealed class SlotHistory
     internal void Interrupt() => _isInterrupted = Count > 0;
 
     /// <summary>Returns the time of a reading, in seconds since the first one.</summary>
-    internal double GetTime(int index) => _times[index];
+    internal double GetTime(int index) => _times[index >> TimeChunk.SizeBits][index & (TimeChunk.Size - 1)];
 
     /// <summary>Returns the index of the first reading at or after the time, or the number of readings if there is none.</summary>
     internal int FindFirst(double seconds)
@@ -118,7 +133,7 @@ internal sealed class SlotHistory
         {
             var middle = low + ((high - low) / 2);
 
-            if (_times[middle] < seconds)
+            if (GetTime(middle) < seconds)
             {
                 low = middle + 1;
             }
@@ -147,21 +162,100 @@ internal sealed class SlotHistory
             return series.Summarize(last, last);
         }
 
-        var first = FindFirst(_times[last] - duration);
+        var first = FindFirst(GetTime(last) - duration);
 
         return series.Summarize(LastGap < last ? Math.Max(first, LastGap + 1) : first, last);
     }
 
     /// <summary>
     /// Returns the reading that is closest to a time, exactly as the charger has sent it. The curve may be slightly different, because
-    /// it is smoothed. Null in a gap, and before the first and after the latest reading.
+    /// it is smoothed. If the reading was thinned out, this is the block that contains it. Empty in a gap, and before the first and after
+    /// the latest reading.
     /// </summary>
     /// <param name="quantity">What to return.</param>
     /// <param name="seconds">The time since the first reading.</param>
     /// <param name="tolerance">How far away a reading may be if it is next to a gap or at one of the ends, in seconds.</param>
-    internal float? GetValue(Quantity quantity, double seconds, double tolerance)
+    internal ValueBlock Find(Quantity quantity, double seconds, double tolerance)
     {
-        var series = _series[quantity];
+        if (FindIndex(_series[quantity], seconds, tolerance) is not { } index)
+        {
+            return default;
+        }
+
+        var level = _series[quantity].GetLevel(index);
+
+        return _series[quantity].GetBlock(level, index >> level);
+    }
+
+    /// <summary>Returns how much time one block has at a position, in seconds. Null if the readings there were not thinned out.</summary>
+    internal double? GetBlockDuration(double seconds)
+    {
+        if (Count == 0)
+        {
+            return null;
+        }
+
+        var index = Math.Min(FindFirst(seconds), Count - 1);
+        var level = _times[index >> TimeChunk.SizeBits].Level;
+        var first = index >> level << level;
+
+        return level == 0 ? null : GetTime(first + (1 << level) - 1) - GetTime(first);
+    }
+
+    /// <summary>
+    /// Thins out one chunk of readings to save memory. Returns false if nothing is left to thin out. The latest readings always stay
+    /// complete.
+    /// </summary>
+    internal bool ThinOut()
+    {
+        lock (Sync)
+        {
+            var best = -1;
+            var bestScore = double.NegativeInfinity;
+
+            for (var index = 0; index < _times.Count - CompleteChunks; index++)
+            {
+                if (!_times[index].CanThinOut)
+                {
+                    continue;
+                }
+
+                // The older the readings are, the less anybody notices if short details are missing. So a chunk with a long gap is one of
+                // the last, because the gap would disappear in a block.
+                var age = Latest - _times[index][TimeChunk.Size - 1];
+                var score = age / Math.Max(_times[index].NextDuration, MinimumBlockDuration);
+
+                if (score > bestScore)
+                {
+                    (best, bestScore) = (index, score);
+                }
+            }
+
+            if (best < 0)
+            {
+                return false;
+            }
+
+            _timeBytes -= _times[best].Bytes;
+            _times[best].ThinOut();
+            _timeBytes += _times[best].Bytes;
+
+            foreach (var series in _series.Values)
+            {
+                series.ThinOut(best, _times[best].Level);
+            }
+
+            return true;
+        }
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    /// <summary>Returns the index of the reading that is closest to a time, or null if there is none.</summary>
+    private int? FindIndex(ValueSeries series, double seconds, double tolerance)
+    {
         var next = FindFirst(seconds);
         var previous = next - 1;
         var hasPrevious = previous >= 0 && !float.IsNaN(series[previous]);
@@ -169,26 +263,24 @@ internal sealed class SlotHistory
 
         if (hasPrevious && hasNext)
         {
-            return series[seconds - _times[previous] < _times[next] - seconds ? previous : next];
+            return seconds - GetTime(previous) < GetTime(next) - seconds ? previous : next;
         }
 
         // The row of a gap has the same time as the reading before it.
-        if (!hasPrevious && previous > 0 && !float.IsNaN(series[previous - 1]) && seconds - _times[previous - 1] <= tolerance)
+        if (!hasPrevious && previous > 0 && !float.IsNaN(series[previous - 1]) && seconds - GetTime(previous - 1) <= tolerance)
         {
-            return series[previous - 1];
+            return previous - 1;
         }
 
-        if (hasPrevious && seconds - _times[previous] <= tolerance)
+        if (hasPrevious && seconds - GetTime(previous) <= tolerance)
         {
-            return series[previous];
+            return previous;
         }
 
-        return hasNext && _times[next] - seconds <= tolerance ? series[next] : null;
+        return hasNext && GetTime(next) - seconds <= tolerance ? next : null;
     }
 
-    #endregion
-
-    #region Private Methods
+    private void SetTime(int index, double seconds) => _times[index >> TimeChunk.SizeBits][index & (TimeChunk.Size - 1)] = seconds;
 
     private static float GetValue(Quantity quantity, LiveData data, VoltageState voltage)
     {
@@ -215,12 +307,19 @@ internal sealed class SlotHistory
         // As long as nothing changes, two readings are enough for a straight line. Otherwise, an idle charger would fill the memory.
         if (Count > 1 && _series.All(x => x.Value[Count - 1].Equals(getValue(x.Key)) && x.Value[Count - 2].Equals(getValue(x.Key))))
         {
-            _times[Count - 1] = seconds;
+            SetTime(Count - 1, seconds);
 
             return;
         }
 
-        _times.Add(seconds);
+        if (Count >> TimeChunk.SizeBits == _times.Count)
+        {
+            _times.Add(new TimeChunk());
+            _timeBytes += _times[^1].Bytes;
+        }
+
+        Count++;
+        SetTime(Count - 1, seconds);
 
         foreach (var (quantity, series) in _series)
         {

@@ -60,7 +60,7 @@ public sealed class SlotHistoryTests
     [Theory]
     [InlineData(true, 30)]
     [InlineData(false, 62)]
-    public void GetValue_GapBetweenReadings_IsMissing(bool isInterrupted, int second)
+    public void Find_GapBetweenReadings_IsMissing(bool isInterrupted, int second)
     {
         var history = ChartData.CreateHistory([1400, 1400]);
 
@@ -71,28 +71,28 @@ public sealed class SlotHistoryTests
 
         ChartData.Add(history, second, 1500);
 
-        history.GetValue(Quantity.Voltage, 0, 0.1).Should().Be(1.4f);
-        history.GetValue(Quantity.Voltage, second / 2d, 0.1).Should().BeNull();
-        history.GetValue(Quantity.Voltage, second, 0.1).Should().Be(1.5f);
+        GetValue(history, 0, 0.1).Should().Be(1.4f);
+        GetValue(history, second / 2d, 0.1).Should().BeNull();
+        GetValue(history, second, 0.1).Should().Be(1.5f);
     }
 
     [Fact]
-    public void GetValue_FastSimulation_HasNoGaps()
+    public void Find_FastSimulation_HasNoGaps()
     {
         var history = new SlotHistory();
         Enumerable.Range(0, 5).ToList().ForEach(index => ChartData.Add(history, index * 100, 1400 + index));
 
-        var values = Enumerable.Range(0, 4).Select(index => history.GetValue(Quantity.Voltage, (index * 100) + 50, 1));
+        var values = Enumerable.Range(0, 4).Select(index => GetValue(history, (index * 100) + 50, 1));
 
         values.Should().NotContainNulls();
     }
 
     [Fact]
-    public void GetValue_BetweenReadings_IsTheClosestReading()
+    public void Find_BetweenReadings_IsTheClosestReading()
     {
         var history = ChartData.CreateHistory([1400, 1411, 1423, 2000]);
 
-        var values = new[] { 0.4, 0.6, 1.4, 1.6, 3.4 }.Select(second => history.GetValue(Quantity.Voltage, second, 1.5));
+        var values = new[] { 0.4, 0.6, 1.4, 1.6, 3.4 }.Select(second => GetValue(history, second, 1.5));
 
         values.Should().Equal(1.4f, 1.411f, 1.411f, 1.423f, 2f);
     }
@@ -101,13 +101,13 @@ public sealed class SlotHistoryTests
     [InlineData(1.4, 1.411f)]
     [InlineData(9.6, 1.5f)]
     [InlineData(5, null)]
-    public void GetValue_NextToGap_IsTheReadingWithinTolerance(double second, float? expected)
+    public void Find_NextToGap_IsTheReadingWithinTolerance(double second, float? expected)
     {
         var history = ChartData.CreateHistory([1400, 1411]);
         history.Interrupt();
         ChartData.Add(history, 10, 1500);
 
-        var value = history.GetValue(Quantity.Voltage, second, 0.5);
+        var value = GetValue(history, second, 0.5);
 
         value.Should().Be(expected);
     }
@@ -115,13 +115,24 @@ public sealed class SlotHistoryTests
     [Theory]
     [InlineData(-1)]
     [InlineData(4)]
-    public void GetValue_OutsideOfReadings_IsMissing(double second)
+    public void Find_OutsideOfReadings_IsMissing(double second)
     {
         var history = ChartData.CreateHistory([1400, 1500]);
 
-        var value = history.GetValue(Quantity.Voltage, second, 0.1);
+        var value = GetValue(history, second, 0.1);
 
         value.Should().BeNull();
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private static float? GetValue(SlotHistory history, double second, double tolerance)
+    {
+        var block = history.Find(Quantity.Voltage, second, tolerance);
+
+        return block.IsEmpty ? null : block.Mean;
     }
 
     #endregion

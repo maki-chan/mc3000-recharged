@@ -42,6 +42,9 @@
   <data name="NoValuesYet" xml:space="preserve">
     <value>Noch keine Messwerte</value>
   </data>
+  <data name="ThinnedOut" xml:space="preserve">
+    <value>Ausgedünnt: Spanne innerhalb von {0} h</value>
+  </data>
   <data name="ResetView" xml:space="preserve">
     <value>Ansicht zurücksetzen</value>
   </data>
@@ -278,6 +281,18 @@
   </data>
   <data name="PollingRateHighestReason" xml:space="preserve">
     <value>Das Ladegerät mittelt seine Messwerte über gut eine Sekunde. Häufigeres Abfragen macht die Kurve deshalb nur scheinbar genauer, gibt dem Ladegerät aber unnötig mehr zu tun. „{0}“ reicht in aller Regel aus.</value>
+  </data>
+  <data name="Charts" xml:space="preserve">
+    <value>Diagramme</value>
+  </data>
+  <data name="ChartMemory" xml:space="preserve">
+    <value>Speicher für Diagramme</value>
+  </data>
+  <data name="ChartMemoryHint" xml:space="preserve">
+    <value>Gilt für die Messwerte aller Slots. Ist die Grenze erreicht, werden die ältesten Werte ausgedünnt, nicht gelöscht: Die Kurve bleibt samt Spitzen erhalten, nur mit weniger Details.</value>
+  </data>
+  <data name="ChartMemoryWarning" xml:space="preserve">
+    <value>Eine niedrigere Grenze kann alte Werte sofort ausdünnen. Das lässt sich nicht rückgängig machen.</value>
   </data>
   <data name="NotRecommended" xml:space="preserve">
     <value>Nicht empfohlen</value>
