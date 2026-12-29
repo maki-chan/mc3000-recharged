@@ -104,14 +104,23 @@ Only the maintainer creates releases:
    git push origin v0.1.0
    ```
 
-3. GitHub checks the signature of the tag, runs the tests on Windows and Linux (x64 and ARM64) and on macOS, builds the packages of the app and of the command line program on each of them and creates a draft of the release with the checksums in `SHA256SUMS`.
-4. Download `SHA256SUMS` from the draft and sign it. The private key stays on your own device and must never be stored on GitHub.
+3. GitHub checks the signature of the tag, runs the tests on Windows and Linux (x64 and ARM64) and on macOS, builds the packages of the app and of the command line program on each of them, records [where they were built](README.md#check-where-a-package-was-built) and creates a draft of the release with the checksums in `SHA256SUMS`. The names of the Windows packages end with `-unsigned`.
+4. Create the signed Windows packages. Download `SHA256SUMS` and the four `-unsigned` packages from the draft and connect SimplySign Desktop, which makes the certificate from Certum available to Windows. The first command shows its thumbprint, which the second one needs:
+
+   ```
+   Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert
+   pwsh build/Sign-WindowsPackages.ps1 -DownloadFolder <folder> -Thumbprint <thumbprint>
+   ```
+
+   The script checks the downloads, signs the programs, starts those for x64 once, and creates the four signed packages and the new `SHA256SUMS` in `artifacts/signed`. Add the packages to the draft and replace `SHA256SUMS` there. Keep the `-unsigned` packages, because GitHub's record of where they were built only fits them. The script uses `signtool.exe` from the Windows SDK, for example from the Chocolatey package `windows-sdk-11-version-22h2-all`.
+
+5. Sign the new `SHA256SUMS` from `artifacts/signed` with GPG. The private key stays on your own device and must never be stored on GitHub.
 
    ```
    gpg --armor --detach-sign SHA256SUMS
    ```
 
-5. Add `SHA256SUMS.asc` to the draft, write the notes and publish the release.
+6. Add `SHA256SUMS.asc` to the draft, complete the notes and publish the release. Afterwards, its files can no longer be changed.
 
 Usually, only the latest version gets fixes. If an older one needs a fix after all, for example 0.1 while `main` is already at 0.2:
 

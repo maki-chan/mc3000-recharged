@@ -33,6 +33,9 @@ $isWindowsPackage = $Runtime.StartsWith('win')
 $isMacPackage = $Runtime.StartsWith('osx')
 $extension = $isWindowsPackage ? '.exe' : ''
 
+# Users should download the packages that Sign-WindowsPackages.ps1 creates from these, which have the usual names.
+$nameSuffix = $isWindowsPackage ? '-unsigned' : ''
+
 # How long the app has to run without ending by itself. Missing libraries make it fail within the first seconds.
 $appTestSeconds = 10
 
@@ -150,7 +153,7 @@ $version = & $cli --version
 Assert-Version 'The command line program' $version
 & $cli slots --simulate
 
-$cliFolder = New-StagingFolder "mc3000-cli-$version-$Runtime" $cliProject 'cli'
+$cliFolder = New-StagingFolder "mc3000-cli-$version-$Runtime$nameSuffix" $cliProject 'cli'
 Copy-Item $cli $cliFolder
 Compress-Package $cliFolder
 
@@ -162,7 +165,7 @@ $appAssembly = Join-Path $root "src/Mc3000Recharged.App/bin/Release/net11.0/$Run
 $appVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($appAssembly).ProductVersion.Split('+')[0]
 Assert-Version 'The app' $appVersion
 
-$appFolder = New-StagingFolder "mc3000-recharged-$appVersion-$Runtime" $appProject 'app'
+$appFolder = New-StagingFolder "mc3000-recharged-$appVersion-$Runtime$nameSuffix" $appProject 'app'
 
 if ($isMacPackage) {
     $macApp = New-MacApp $app $appVersion $appFolder
