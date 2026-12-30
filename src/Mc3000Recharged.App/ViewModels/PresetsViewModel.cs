@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text;
 using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
@@ -12,6 +13,16 @@ namespace Mc3000Recharged.App.ViewModels;
 /// <summary>The page with the presets. Only the dialog for the slots can change something in the charger.</summary>
 internal sealed class PresetsViewModel : ObservableObject
 {
+    #region Constants
+
+    private const string AllPresetsFileName = "MC3000 presets";
+    private const string FileNamePrefix = "MC3000 ";
+
+    /// <summary>Not allowed in the file names of at least one system.</summary>
+    private const string SpecialCharacters = "<>:\"/\\|?*";
+
+    #endregion
+
     #region Fields
 
     private readonly PresetService _presets;
@@ -24,6 +35,9 @@ internal sealed class PresetsViewModel : ObservableObject
     private bool _isSelectionHidden;
 
     private bool _isDeleteRequested;
+
+    /// <summary>Returns the result of the last import or export in the current language.</summary>
+    private Func<string>? _transferText;
 
     #endregion
 
@@ -115,6 +129,31 @@ internal sealed class PresetsViewModel : ObservableObject
     /// <summary>The dialog that writes the selected preset to slots.</summary>
     public PresetSlotsViewModel SlotsDialog { get; }
 
+    /// <summary>The dialog that shows the content of a file before it is imported.</summary>
+    public PresetImportViewModel ImportDialog { get; }
+
+    /// <summary>Only saved presets can be exported.</summary>
+    public bool CanExport => _presets.Presets.Count > 0;
+
+    public bool CanExportSelected => CanUse;
+
+    /// <summary>The preset that would be exported, or why none can be.</summary>
+    public string ExportSelectedText => Selected switch
+    {
+        null => _localizer[TextKey.NoPresetSelected],
+        { HasChanges: true } => _localizer[TextKey.SavePresetFirst],
+        { Title: var title } => title,
+    };
+
+    public string ExportAllText => _editors.Any(editor => editor.HasChanges)
+        ? $"{_localizer.CountPresets(_presets.Presets.Count)}. {_localizer[TextKey.ExportWithoutChanges]}"
+        : _localizer.CountPresets(_presets.Presets.Count);
+
+    /// <summary>The result of the last import or export. Null if there was none yet, or if it is no longer interesting.</summary>
+    public string? TransferText => _transferText?.Invoke();
+
+    public bool HasTransferFailed { get; private set; }
+
     public Command NewCommand { get; }
 
     public Command DuplicateCommand { get; }
@@ -145,6 +184,8 @@ internal sealed class PresetsViewModel : ObservableObject
         _slots = overview.Slots;
         _tracker = overview.PresetTracker;
         SlotsDialog = new PresetSlotsViewModel(monitor, localizer, overview);
+        ImportDialog = new PresetImportViewModel(
+            presets, localizer, preset => _editors.Any(editor => editor.Original == preset && editor.HasChanges), OnImported);
         NewCommand = new Command(() => AddNew(
             new Preset(presets.CreateName(localizer[TextKey.NewPreset]), 0, PresetDefaults.Create(ChargerUnit ?? TemperatureUnit.Celsius))));
         DuplicateCommand = new Command(() => Duplicate(Selected));
@@ -191,9 +232,84 @@ internal sealed class PresetsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Shows what is in the file. Nothing is imported before the user confirms it.</summary>
+    /// <param name="fileName">Shown to the user.</param>
+    /// <param name="open">Opens the file for reading.</param>
+    internal Task ImportAsync(string fileName, Func<Task<Stream>> open)
+    {
+        ShowTransfer(null);
+
+        return ImportDialog.OpenAsync(fileName, open);
+    }
+
+    /// <summary>Returns the saved presets for a file, and a name for it.</summary>
+    internal (IReadOnlyList<Preset> Presets, string FileName) PrepareExport(bool isOnlySelected)
+    {
+        ShowTransfer(null);
+
+        if (!isOnlySelected)
+        {
+            return (_presets.Sort(_localizer.Culture), AllPresetsFileName);
+        }
+
+        return CanExportSelected && Selected?.Original is { } preset
+            ? ([preset], FileNamePrefix + string.Concat(preset.Name.Select(character => SpecialCharacters.Contains(character) ? '-' : character)))
+            : ([], "");
+    }
+
+    /// <summary>Writes the presets into the file that the user has chosen, and shows whether this worked.</summary>
+    /// <param name="presets">The presets from <see cref="PrepareExport"/>.</param>
+    /// <param name="fileName">Shown to the user.</param>
+    /// <param name="path">Null if the file is not on this computer.</param>
+    /// <param name="open">Opens the file for writing.</param>
+    internal async Task ExportAsync(IReadOnlyList<Preset> presets, string fileName, string? path, Func<Task<Stream>> open)
+    {
+        if (path is not null && _presets.IsInAppFolder(path))
+        {
+            ShowTransfer(() => _localizer[TextKey.ExportToAppFolder], hasFailed: true);
+
+            return;
+        }
+
+        try
+        {
+            await using var stream = await open();
+
+            // An older file could be longer.
+            if (stream.CanSeek)
+            {
+                stream.SetLength(0);
+            }
+
+            await stream.WriteAsync(Encoding.UTF8.GetBytes(PresetFormat.Write(presets)));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ShowTransfer(() => _localizer.Format(TextKey.ExportFailed, fileName), hasFailed: true);
+
+            return;
+        }
+
+        ShowTransfer(() => _localizer.Format(TextKey.Exported, _localizer.CountPresets(presets.Count), fileName));
+    }
+
     #endregion
 
     #region Private Methods
+
+    private void ShowTransfer(Func<string>? text, bool hasFailed = false)
+    {
+        _transferText = text;
+        HasTransferFailed = hasFailed;
+        RaiseAllChanged();
+    }
+
+    private void OnImported(int count)
+    {
+        // Otherwise, the new presets could be invisible.
+        Filter = "";
+        ShowTransfer(() => _localizer.Format(TextKey.Imported, _localizer.CountPresets(count)));
+    }
 
     /// <summary>Uses the unit of the charger, or the one of the preset if there is no charger.</summary>
     private PresetEditor CreateEditor(Preset? original, Preset content)
@@ -214,7 +330,7 @@ internal sealed class PresetsViewModel : ObservableObject
         }
     }
 
-    /// <summary>Presets can also be saved in the sidebar of the monitor.</summary>
+    /// <summary>Presets can also be saved in the sidebar of the monitor, or imported.</summary>
     private void OnPresetsChanged()
     {
         _editors.RemoveAll(editor => editor.Original is { } preset && !_presets.Presets.Contains(preset));
@@ -222,6 +338,13 @@ internal sealed class PresetsViewModel : ObservableObject
         foreach (var preset in _presets.Presets.Where(preset => _editors.All(editor => editor.Original != preset)).ToArray())
         {
             _editors.Add(CreateEditor(preset, preset));
+        }
+
+        // An import can replace the selected preset.
+        if (Selected is { } old && !_editors.Contains(old))
+        {
+            Selected = _editors.Find(editor => string.Equals(editor.Title, old.Title, StringComparison.OrdinalIgnoreCase));
+            _isDeleteRequested = false;
         }
 
         Refresh();

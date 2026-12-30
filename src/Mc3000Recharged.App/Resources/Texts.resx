@@ -819,4 +819,100 @@
   <data name="PresetNeedsSameSettings" xml:space="preserve">
     <value>The selected slots have different settings.</value>
   </data>
+  <data name="ImportPresets" xml:space="preserve">
+    <value>Import…</value>
+  </data>
+  <data name="ImportPresetsTitle" xml:space="preserve">
+    <value>Import presets</value>
+  </data>
+  <data name="ImportCount" xml:space="preserve">
+    <value>Import {0}</value>
+  </data>
+  <data name="Imported" xml:space="preserve">
+    <value>{0} imported.</value>
+  </data>
+  <data name="ImportHint" xml:space="preserve">
+    <value>The values are within the limits of the charger, but nobody knows whether they fit your battery. Check them before you start.</value>
+  </data>
+  <data name="ImportNotReadable" xml:space="preserve">
+    <value>The file could not be read.</value>
+  </data>
+  <data name="ImportNoPresets" xml:space="preserve">
+    <value>This file contains no presets of this app.</value>
+  </data>
+  <data name="ImportNewerApp" xml:space="preserve">
+    <value>A newer version of the app created this file. This version cannot import it.</value>
+  </data>
+  <data name="ImportKnown" xml:space="preserve">
+    <value>You already have this preset.</value>
+  </data>
+  <data name="ImportReplaces" xml:space="preserve">
+    <value>Replaces your preset: {0}</value>
+  </data>
+  <data name="ImportLosesChanges" xml:space="preserve">
+    <value>Your unsaved changes to it get lost.</value>
+  </data>
+  <data name="ImportRenamed" xml:space="preserve">
+    <value>The name already exists. The new name is “{0}”.</value>
+  </data>
+  <data name="ImportRejected" xml:space="preserve">
+    <value>Not possible</value>
+  </data>
+  <data name="NameConflict" xml:space="preserve">
+    <value>The name already exists</value>
+  </data>
+  <data name="KeepBoth" xml:space="preserve">
+    <value>Keep both</value>
+  </data>
+  <data name="ReplacePreset" xml:space="preserve">
+    <value>Replace</value>
+  </data>
+  <data name="PresetWithoutName" xml:space="preserve">
+    <value>Without a name</value>
+  </data>
+  <data name="RejectedUnreadable" xml:space="preserve">
+    <value>A value is missing or unknown.</value>
+  </data>
+  <data name="RejectedName" xml:space="preserve">
+    <value>The name is missing, has more than {0} characters, or contains some that cannot be shown.</value>
+  </data>
+  <data name="RejectedBattery" xml:space="preserve">
+    <value>The app cannot write settings for {0} yet.</value>
+  </data>
+  <data name="RejectedValue" xml:space="preserve">
+    <value>{0}: {1}. {2}</value>
+  </data>
+  <data name="RejectedValues" xml:space="preserve">
+    <value>A value is not allowed.</value>
+  </data>
+  <data name="ExportPresets" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="ExportSelected" xml:space="preserve">
+    <value>Selected preset…</value>
+  </data>
+  <data name="ExportAll" xml:space="preserve">
+    <value>All presets…</value>
+  </data>
+  <data name="ExportWithoutChanges" xml:space="preserve">
+    <value>Unsaved changes are not included.</value>
+  </data>
+  <data name="Exported" xml:space="preserve">
+    <value>{0} exported to “{1}”.</value>
+  </data>
+  <data name="ExportFailed" xml:space="preserve">
+    <value>“{0}” could not be written.</value>
+  </data>
+  <data name="ExportToAppFolder" xml:space="preserve">
+    <value>The app needs this folder for its own files. Choose another one.</value>
+  </data>
+  <data name="PresetFiles" xml:space="preserve">
+    <value>Presets</value>
+  </data>
+  <data name="OnePreset" xml:space="preserve">
+    <value>1 preset</value>
+  </data>
+  <data name="PresetCount" xml:space="preserve">
+    <value>{0} presets</value>
+  </data>
 </root>

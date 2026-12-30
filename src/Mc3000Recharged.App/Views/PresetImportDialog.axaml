@@ -1,0 +1,146 @@
+<v:DialogView xmlns="https://github.com/avaloniaui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:c="using:Mc3000Recharged.App.Controls"
+              xmlns:v="using:Mc3000Recharged.App.Views"
+              xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+              x:Class="Mc3000Recharged.App.Views.PresetImportDialog"
+              x:ClassModifier="internal"
+              x:DataType="vm:PresetImportViewModel"
+              Background="{DynamicResource ScrimBrush}"
+              AutomationProperties.Name="{DynamicResource Text.ImportPresetsTitle}"
+              KeyboardNavigation.TabNavigation="Cycle">
+
+  <v:DialogView.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}" />
+  </v:DialogView.KeyBindings>
+
+  <Border Width="600"
+          Margin="0,24"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Background="{DynamicResource CardBrush}"
+          BoxShadow="0 18 60 0 #59000000"
+          CornerRadius="16">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <Border Padding="20,14,14,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+        <DockPanel>
+          <Button DockPanel.Dock="Right"
+                  VerticalAlignment="Top"
+                  Classes="icon"
+                  Command="{Binding CloseCommand}"
+                  AutomationProperties.Name="{DynamicResource Text.Close}"
+                  ToolTip.Tip="{DynamicResource Text.Close}">
+            <c:Icon Data="{StaticResource XIcon}" Size="16" />
+          </Button>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="strong" FontSize="20" Text="{DynamicResource Text.ImportPresetsTitle}" />
+            <TextBlock Classes="muted small" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <ScrollViewer Grid.Row="1" MaxHeight="440">
+        <StackPanel Margin="20,14" Spacing="14">
+          <DockPanel HorizontalSpacing="10" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <c:Icon DockPanel.Dock="Left"
+                    VerticalAlignment="Top"
+                    Data="{StaticResource TriangleAlertIcon}"
+                    Foreground="{DynamicResource WarningBrush}"
+                    Size="18" />
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+          </DockPanel>
+
+          <ItemsControl Name="ImportList" IsVisible="{Binding HasItems}" ItemsSource="{Binding Items}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="10" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PresetImportItem">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <CheckBox VerticalAlignment="Top"
+                            HorizontalContentAlignment="Stretch"
+                            AutomationProperties.HelpText="{Binding Hint}"
+                            AutomationProperties.Name="{Binding Name}"
+                            IsChecked="{Binding IsSelected}"
+                            IsEnabled="{Binding CanSelect}">
+                    <StackPanel Margin="4,0,0,0" Spacing="2">
+                      <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                      <TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                      <TextBlock Classes="small"
+                                 IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                 Text="{Binding Hint}"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                  </CheckBox>
+                  <ComboBox Grid.Column="1"
+                            Width="150"
+                            VerticalAlignment="Top"
+                            Classes="field"
+                            AutomationProperties.Name="{DynamicResource Text.NameConflict}"
+                            IsVisible="{Binding HasChoice}"
+                            ItemsSource="{Binding Options}"
+                            SelectedItem="{Binding SelectedOption}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SettingOption">
+                        <TextBlock Text="{Binding Text}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <StackPanel IsVisible="{Binding HasRejected}" Spacing="10">
+            <TextBlock Classes="strong" Text="{DynamicResource Text.ImportRejected}" />
+            <ItemsControl Name="RejectedList" ItemsSource="{Binding Rejected}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="10" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RejectedPresetItem">
+                  <DockPanel HorizontalSpacing="10">
+                    <c:Icon DockPanel.Dock="Left"
+                            Margin="1,1,0,0"
+                            VerticalAlignment="Top"
+                            Data="{StaticResource TriangleAlertIcon}"
+                            Foreground="{DynamicResource WarningBrush}"
+                            Size="18" />
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted small" Text="{Binding Reason}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Border Grid.Row="2" Padding="20,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="muted small" IsVisible="{Binding HasItems}" Text="{DynamicResource Text.ImportHint}" TextWrapping="Wrap" />
+          <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+            <Button Name="CancelImportButton" Classes="outlined" Command="{Binding CloseCommand}" Content="{Binding CloseText}" />
+            <Button Name="ConfirmImportButton"
+                    Classes="primary"
+                    Command="{Binding ImportCommand}"
+                    IsEnabled="{Binding CanImport}"
+                    IsVisible="{Binding HasItems}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource FileInputIcon}" Size="15" />
+                <TextBlock Text="{Binding ImportText}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Border>
+
+</v:DialogView>

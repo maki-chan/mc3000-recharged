@@ -80,9 +80,7 @@ internal sealed class NumberField : SettingField
             return Localizer[TextKey.ValueOff];
         }
 
-        var format = Setting.GetFormat(settings.TemperatureUnit);
-
-        return $"{format.FormatForReading(value, Localizer.Culture)} {format.Unit}".TrimEnd();
+        return Localizer.DescribeValue(value, Setting.GetFormat(settings.TemperatureUnit));
     }
 
     private protected override string? GetGeneralHint()
@@ -96,7 +94,7 @@ internal sealed class NumberField : SettingField
         var range = ShowsRange ? Draft.Wanted.Select(slot => slot.Settings.GetRange(Setting)).FirstOrDefault() : null;
 
         // The text for 0 also says what it means, so the range does not have to mention it.
-        string?[] parts = [range is { } allowed ? Describe(allowed with { AllowsZero = false }) : null, zero];
+        string?[] parts = [range is { } allowed ? Localizer.DescribeRange(allowed with { AllowsZero = false }, Format) : null, zero];
         var texts = parts.OfType<string>().ToArray();
 
         return texts.Length > 0 ? string.Join(HintSeparator, texts) : null;
@@ -120,7 +118,7 @@ internal sealed class NumberField : SettingField
 
             if (!allowed.Includes(value))
             {
-                var text = Describe(allowed);
+                var text = Localizer.DescribeRange(allowed, Format);
 
                 return slots.All(x => x.Range == range)
                     ? Localizer.Format(TextKey.AllowedValues, text)
@@ -129,7 +127,7 @@ internal sealed class NumberField : SettingField
 
             if (value % allowed.Step != 0)
             {
-                return Localizer.Format(TextKey.AllowedSteps, Format.Format(allowed.Step, Localizer.Culture), Format.Unit);
+                return Localizer.DescribeSteps(allowed, Format);
             }
         }
 
@@ -158,15 +156,6 @@ internal sealed class NumberField : SettingField
         }
 
         ReportChange();
-    }
-
-    private string Describe(AllowedRange range)
-    {
-        return Localizer.Format(
-            range.AllowsZero ? TextKey.RangeOrZero : TextKey.Range,
-            Format.FormatForReading(range.Minimum, Localizer.Culture),
-            Format.FormatForReading(range.Maximum, Localizer.Culture),
-            Format.Unit).TrimEnd();
     }
 
     #endregion

@@ -83,18 +83,25 @@ internal sealed class PresetService
             : null;
     }
 
+    /// <summary>Returns the preset with this name, no matter whether it has capital letters.</summary>
+    internal Preset? Find(string name) => _presets.Find(preset => string.Equals(preset.Name, name, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Returns the name, or the name with a number if there is already a preset with it.</summary>
-    internal string CreateName(string name)
+    /// <param name="name">The wanted name.</param>
+    /// <param name="reserved">More names that must not be used.</param>
+    internal string CreateName(string name, IReadOnlyCollection<string>? reserved = null)
     {
         var result = name;
 
-        for (var number = FirstCopy; CheckName(result) is not null; number++)
+        for (var number = FirstCopy; IsTaken(result); number++)
         {
             var suffix = $" ({number})";
             result = name[..Math.Min(name.Length, Preset.MaximumNameLength - suffix.Length)] + suffix;
         }
 
         return result;
+
+        bool IsTaken(string text) => CheckName(text) is not null || reserved?.Contains(text, StringComparer.OrdinalIgnoreCase) == true;
     }
 
     internal void Add(Preset preset)
@@ -108,6 +115,28 @@ internal sealed class PresetService
         _presets[_presets.IndexOf(old)] = preset;
         Save();
     }
+
+    /// <summary>Adds or replaces several presets and saves them together.</summary>
+    /// <param name="imports">Each new preset, and the one that it replaces, or null to add it.</param>
+    internal void Import(IReadOnlyList<(Preset Preset, Preset? Replaced)> imports)
+    {
+        foreach (var (preset, replaced) in imports)
+        {
+            if (replaced is not null && _presets.IndexOf(replaced) is >= 0 and var index)
+            {
+                _presets[index] = preset;
+            }
+            else
+            {
+                _presets.Add(preset with { Name = CreateName(preset.Name) });
+            }
+        }
+
+        Save();
+    }
+
+    /// <summary>True for a file in the folder of the app, where an export could overwrite something important.</summary>
+    internal bool IsInAppFolder(string path) => _store.IsInAppFolder(path);
 
     internal void Remove(Preset preset)
     {

@@ -17,6 +17,9 @@ internal sealed class TemporaryFolder : IDisposable
 
     internal string LockFile => Path.Combine(_folder.FullName, "settings", "app.lock");
 
+    /// <summary>A file outside of the folder of the app, for exports and imports.</summary>
+    internal string ExchangeFile => Path.Combine(_folder.FullName, "exchange.json");
+
     /// <summary>The names of all files that the test has created.</summary>
     internal IReadOnlyList<string> FileNames => [.. _folder.EnumerateFiles("*", SearchOption.AllDirectories).Select(file => file.Name).Order()];
 

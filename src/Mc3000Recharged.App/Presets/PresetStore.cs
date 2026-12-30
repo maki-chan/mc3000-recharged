@@ -11,12 +11,6 @@ internal sealed class PresetStore(string file)
 {
     #region Constants
 
-    /// <summary>
-    /// Has to be raised if an older app would misunderstand the file, for example because a value has another meaning or a new one is
-    /// important for safety.
-    /// </summary>
-    internal const int CurrentVersion = 1;
-
     private const string FileName = "presets.json";
 
     #endregion
@@ -45,27 +39,15 @@ internal sealed class PresetStore(string file)
     /// <summary>Returns all presets that can be read and that the charger allows.</summary>
     internal IReadOnlyList<Preset> Load()
     {
-        var presets = new List<Preset>();
+        IReadOnlyList<Preset> presets = [];
 
         try
         {
             using var stream = File.OpenRead(file);
-            var content = JsonSerializer.Deserialize(stream, PresetsFileContext.Default.PresetsFile);
-            IsFromNewerApp = content?.Version > CurrentVersion;
-            IsComplete = !IsFromNewerApp && content is { Version: null or CurrentVersion, Presets: not null };
-
-            // The values of an unknown version could mean something else, which would be dangerous.
-            foreach (var entry in IsFromNewerApp ? [] : content?.Presets ?? [])
-            {
-                if (Read(entry) is { } preset)
-                {
-                    presets.Add(preset);
-                }
-                else
-                {
-                    IsComplete = false;
-                }
-            }
+            var content = PresetFormat.Read(stream);
+            presets = content.Presets;
+            IsFromNewerApp = content.IsFromNewerApp;
+            IsComplete = content is { IsFromNewerApp: false, IsKnownFormat: true, Rejected.Count: 0 };
         }
         catch (JsonException)
         {
@@ -88,31 +70,17 @@ internal sealed class PresetStore(string file)
     /// <summary>Returns false if the file cannot be written, or if this would destroy presets that could not be read.</summary>
     internal bool TrySave(IReadOnlyList<Preset> presets)
     {
-        if (_isProtected)
-        {
-            return false;
-        }
-
-        var context = PresetsFileContext.Default;
-        var entries = presets.Select(preset => JsonSerializer.SerializeToElement(PresetEntry.Create(preset), context.PresetEntry));
-
-        return SafeFile.TryWrite(file, JsonSerializer.Serialize(new PresetsFile(CurrentVersion, [.. entries]), context.PresetsFile));
+        return !_isProtected && SafeFile.TryWrite(file, PresetFormat.Write(presets));
     }
 
-    #endregion
-
-    #region Private Methods
-
-    private static Preset? Read(JsonElement entry)
+    /// <summary>True for every file beside the one with the presets, for example the settings of the app.</summary>
+    internal bool IsInAppFolder(string path)
     {
-        try
-        {
-            return entry.Deserialize(PresetsFileContext.Default.PresetEntry)?.ToPreset();
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        // Not every system has file names with capital letters, so this must rather be too strict.
+        return string.Equals(
+            Path.GetDirectoryName(Path.GetFullPath(path)),
+            Path.GetDirectoryName(Path.GetFullPath(file)),
+            StringComparison.OrdinalIgnoreCase);
     }
 
     #endregion

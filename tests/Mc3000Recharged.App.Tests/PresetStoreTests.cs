@@ -81,6 +81,8 @@ public sealed class PresetStoreTests
     [InlineData("\"chargeEndVoltageMv\": 1660", "\"chargeEndVoltageMv\": 4200")]
     [InlineData("\"name\": \"Second\"", "\"name\": \" \"")]
     [InlineData("\"name\": \"Second\"", "\"name\": null")]
+    [InlineData("\"name\": \"Second\"", "\"name\": \"Sec\\nond\"")]
+    [InlineData("\"name\": \"Second\"", "\"name\": \"\\ud800\"")]
     [InlineData("\"nominalCapacityMah\": 1", "\"nominalCapacityMah\": -1")]
     public void Load_OnePresetNotAllowed_KeepsTheOthersAndACopy(string old, string replacement)
     {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Resources;
 using Avalonia.Controls;
+using Mc3000Recharged.App.Editing;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.Core.Protocol;
@@ -83,6 +84,27 @@ internal sealed class Localizer(AppLanguage language)
 
         return $"{settings.BatteryType.DisplayName}, {program} {format.FormatForReading(settings.Get(current), Culture)} {format.Unit}";
     }
+
+    /// <summary>Returns a value with its unit, for example "1.00 A".</summary>
+    internal string DescribeValue(int value, ValueFormat format) => $"{format.FormatForReading(value, Culture)} {format.Unit}".TrimEnd();
+
+    /// <summary>Returns the lowest and the highest allowed value.</summary>
+    internal string DescribeRange(AllowedRange range, ValueFormat format)
+    {
+        return Format(
+            range.AllowsZero ? TextKey.RangeOrZero : TextKey.Range,
+            format.FormatForReading(range.Minimum, Culture),
+            format.FormatForReading(range.Maximum, Culture),
+            format.Unit).TrimEnd();
+    }
+
+    internal string DescribeSteps(AllowedRange range, ValueFormat format)
+    {
+        return Format(TextKey.AllowedSteps, format.Format(range.Step, Culture), format.Unit);
+    }
+
+    /// <summary>Returns a number of presets, for example "3 presets".</summary>
+    internal string CountPresets(int count) => count == 1 ? this[TextKey.OnePreset] : Format(TextKey.PresetCount, count);
 
     /// <summary>Creates resources with all texts, which XAML can use.</summary>
     internal ResourceDictionary CreateResources()
