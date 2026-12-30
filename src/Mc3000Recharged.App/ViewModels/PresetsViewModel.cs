@@ -347,6 +347,8 @@ internal sealed class PresetsViewModel : ObservableObject
             _isDeleteRequested = false;
         }
 
+        // Whether a name can be used depends on all saved presets, also on the old version of a preset that is just being saved.
+        _editors.ForEach(editor => editor.Refresh());
         Refresh();
     }
 

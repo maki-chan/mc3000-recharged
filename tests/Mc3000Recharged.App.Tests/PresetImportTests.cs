@@ -206,6 +206,28 @@ public sealed class PresetImportTests
         });
     }
 
+    /// <summary>The name of a new preset was free before the import, and is not any more.</summary>
+    [Fact]
+    public Task Import_NameOfUnsavedPreset_ShowsThatItIsTaken()
+    {
+        return RunAsync(async (session, window, folder) =>
+        {
+            var page = ShowPresets(session);
+            page.NewCommand.Execute(null);
+            page.Selected!.Name = "Custom";
+            Dispatcher.UIThread.RunJobs();
+            var before = FindTexts(window);
+            Write(folder, new Preset("Custom", 0, Settings));
+
+            await ImportAsync(window, session, folder.ExchangeFile);
+            Click(window, Find<Button>(window, "ConfirmImportButton"));
+
+            before.Should().NotContain("There is already a preset with this name");
+            FindTexts(window).Should().Contain("There is already a preset with this name");
+            page.CanSave.Should().BeFalse();
+        });
+    }
+
     [Fact]
     public Task Import_NameWithNumberExists_CountsOn()
     {
@@ -268,6 +290,52 @@ public sealed class PresetImportTests
             page.Selected!.Capacity = "800";
             page.SaveCommand.Execute(null);
             session.Presets.Presets.Should().Equal(new Preset("a", 800, OtherSettings));
+        });
+    }
+
+    /// <summary>The values go back to those of an older version, like when a user restores a backup and then changes it again.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Save_ReplacedByImportBefore_DoesNotComplainAboutItsOwnName(bool hasUnsavedChanges)
+    {
+        return RunAsync(async (session, window, folder) =>
+        {
+            var preset = new Preset("Custom NiMH", 0, Settings);
+            var changed = preset with { Settings = Settings with { CutTemperature = 40 } };
+            session.Presets.Add(preset);
+            var page = ShowPresets(session);
+            page.SelectedItem = page.Items[0];
+            Write(folder, preset);
+            Dispatcher.UIThread.RunJobs();
+            var errors = new List<bool>();
+            SaveTemperature("40");
+
+            if (hasUnsavedChanges)
+            {
+                Find<TextBox>(window, "NameBox").Text = "Other";
+            }
+
+            await ImportAsync(window, session, folder.ExchangeFile);
+            var item = page.ImportDialog.Items[0];
+            item.SelectedOption = item.Options[1];
+            Click(window, Find<Button>(window, "ConfirmImportButton"));
+            var imported = session.Presets.Presets[0];
+            SaveTemperature("40");
+
+            errors.Should().Equal(false, false);
+            imported.Should().Be(preset);
+            session.Presets.Presets.Should().Equal(changed);
+            page.Selected?.Original.Should().Be(changed);
+            FindTexts(window).Should().NotContain("There is already a preset with this name");
+
+            void SaveTemperature(string value)
+            {
+                (page.Selected?.Fields ?? []).OfType<NumberField>().Single(field => field.Label == "Cut-off temperature").Text = value;
+                Dispatcher.UIThread.RunJobs();
+                Click(window, Find<Button>(window, "SaveButton"));
+                errors.Add(FindTexts(window).Contains("There is already a preset with this name") || page.Selected?.NameError is not null);
+            }
         });
     }
 
