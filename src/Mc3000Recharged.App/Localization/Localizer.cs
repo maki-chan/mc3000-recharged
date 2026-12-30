@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Resources;
 using Avalonia.Controls;
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Extensions;
+using Mc3000Recharged.Core.Protocol;
 
 namespace Mc3000Recharged.App.Localization;
 
@@ -71,6 +73,16 @@ internal sealed class Localizer(AppLanguage language)
     /// <summary>Returns the names of the slots, for example "Slot 3" or "Slots 1, 2 and 4".</summary>
     /// <param name="slots">Zero-based indexes, at least one.</param>
     internal string NameSlots(IReadOnlyList<int> slots) => Format(slots.Count > 1 ? TextKey.SlotList : TextKey.Slot, ListSlots(slots));
+
+    /// <summary>Returns the most important settings in one line, for example "Eneloop, Charge 1.00 A".</summary>
+    internal string Summarize(SlotSettings settings)
+    {
+        var current = settings.Program == SlotProgram.Discharge ? SlotSetting.DischargeCurrent : SlotSetting.ChargeCurrent;
+        var format = current.GetFormat(settings.TemperatureUnit);
+        var program = Format(settings.Program.Text, (int)settings.Mode);
+
+        return $"{settings.BatteryType.DisplayName}, {program} {format.FormatForReading(settings.Get(current), Culture)} {format.Unit}";
+    }
 
     /// <summary>Creates resources with all texts, which XAML can use.</summary>
     internal ResourceDictionary CreateResources()

@@ -185,6 +185,16 @@ Click one or more slots to see their settings at the side. If the slots differ, 
 as it is until you enter a new value. With the simulated charger or in the test mode, the changes can be written to all
 selected slots at once. Writing does not start anything. The charger can only start and stop all four slots together.
 
+### Presets
+
+A preset is a complete program with a name, for example for one type of battery. Create it on the page "Presets", or save
+the settings of a slot with "Save as preset". At the side of the overview, a preset only fills in the settings, so that
+you can check them before you write them. "Use for slots…" on the page "Presets" writes them directly, but never to a
+running slot. **A preset does not know which battery is in the slot. Check the battery type before you start.**
+
+A slot shows the name of a preset as long as all settings are the same. Changing or deleting a preset does not change any
+slot. Presets are stored on this computer, and resetting the settings of the application does not delete them.
+
 ## Command line
 
 ```

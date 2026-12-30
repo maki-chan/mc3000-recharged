@@ -1,0 +1,384 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Mc3000Recharged.App.Controls"
+             xmlns:p="using:Mc3000Recharged.App.Presets"
+             xmlns:v="using:Mc3000Recharged.App.Views"
+             xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+             x:Class="Mc3000Recharged.App.Views.PresetsView"
+             x:ClassModifier="internal"
+             x:DataType="vm:PresetsViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="18,14,18,10" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Border.card TextBlock.section">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+    <Style Selector="ListBox#PresetList > ListBoxItem">
+      <Setter Property="AutomationProperties.Name" Value="{Binding Title}" x:DataType="vm:PresetEditor" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+      <Setter Property="Padding" Value="11,8" />
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+      </Style>
+      <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      </Style>
+      <Style Selector="^ StackPanel.actions">
+        <Setter Property="IsVisible" Value="False" />
+        <Style Selector="^ > Button">
+          <Setter Property="Height" Value="30" />
+          <Setter Property="Padding" Value="7,0" />
+        </Style>
+        <Style Selector="^ > Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+          <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+        </Style>
+      </Style>
+      <Style Selector="^:pointerover StackPanel.actions">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^:pointerover StackPanel.details">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+    </Style>
+    <Style Selector="ToggleButton#MorePresetSettings">
+      <Style Selector="^ c|Icon">
+        <Setter Property="Data" Value="{StaticResource ChevronRightIcon}" />
+      </Style>
+      <Style Selector="^:checked c|Icon">
+        <Setter Property="Data" Value="{StaticResource ChevronDownIcon}" />
+      </Style>
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Left"
+            Width="300"
+            Background="{DynamicResource CardBrush}"
+            BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="0,0,1,0">
+      <DockPanel Margin="12,14,12,12">
+        <DockPanel DockPanel.Dock="Top" Margin="6,0,0,10">
+          <Button Name="NewPresetButton"
+                  DockPanel.Dock="Right"
+                  Classes="outlined"
+                  Click="OnNewClick"
+                  Command="{Binding NewCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <c:Icon VerticalAlignment="Center" Data="{StaticResource PlusIcon}" Size="15" />
+              <TextBlock Text="{DynamicResource Text.AddPreset}" />
+            </StackPanel>
+          </Button>
+          <TextBlock VerticalAlignment="Center" Classes="strong" Text="{DynamicResource Text.Presets}" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <TextBox Name="FilterBox"
+                 DockPanel.Dock="Top"
+                 Margin="0,0,0,10"
+                 Classes="field"
+                 AutomationProperties.Name="{DynamicResource Text.PresetFilter}"
+                 PlaceholderText="{DynamicResource Text.PresetFilter}"
+                 Text="{Binding Filter}">
+          <TextBox.InnerLeftContent>
+            <c:Icon Margin="10,0,0,0" VerticalAlignment="Center" Data="{StaticResource SearchIcon}" Foreground="{DynamicResource MutedTextBrush}" Size="15" />
+          </TextBox.InnerLeftContent>
+        </TextBox>
+        <DockPanel DockPanel.Dock="Bottom"
+                   Margin="6,10,0,0"
+                   HorizontalSpacing="6"
+                   IsVisible="{Binding FileWarning, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   TextElement.Foreground="{DynamicResource WarningBrush}">
+          <c:Icon DockPanel.Dock="Left" VerticalAlignment="Top" Data="{StaticResource TriangleAlertIcon}" />
+          <TextBlock Classes="small" Text="{Binding FileWarning}" TextWrapping="Wrap" />
+        </DockPanel>
+        <Panel>
+          <ListBox Name="PresetList"
+                   Background="Transparent"
+                   AutomationProperties.Name="{DynamicResource Text.Presets}"
+                   ItemsSource="{Binding Items}"
+                   KeyDown="OnListKeyDown"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   SelectedItem="{Binding SelectedItem}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:PresetEditor">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted small" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Classes="details" Spacing="2">
+                    <TextBlock HorizontalAlignment="Right" Classes="muted small" Text="{Binding CapacityText}" />
+                    <TextBlock HorizontalAlignment="Right"
+                               Classes="small"
+                               Foreground="{DynamicResource AccentBrush}"
+                               IsVisible="{Binding IsChangeVisible}"
+                               Text="{DynamicResource Text.PresetChanged}" />
+                  </StackPanel>
+                  <!-- Only for the mouse. The keyboard has the keys in the tooltips, and the buttons above the settings. -->
+                  <Panel Grid.Column="1" IsVisible="{Binding CanDelete}">
+                    <StackPanel Classes="actions" VerticalAlignment="Center" Orientation="Horizontal" Spacing="2">
+                      <Button Classes="icon"
+                              Click="OnDuplicateItemClick"
+                              Focusable="False"
+                              IsEnabled="{Binding CanDuplicate}"
+                              AutomationProperties.Name="{DynamicResource Text.Duplicate}"
+                              ToolTip.Tip="{DynamicResource Text.DuplicateWithKey}">
+                        <c:Icon Data="{StaticResource CopyIcon}" Size="16" />
+                      </Button>
+                      <Button Classes="icon"
+                              Click="OnDeleteItemClick"
+                              Focusable="False"
+                              AutomationProperties.Name="{DynamicResource Text.Delete}"
+                              ToolTip.Tip="{DynamicResource Text.DeleteWithKey}">
+                        <c:Icon Data="{StaticResource TrashIcon}" Size="16" />
+                      </Button>
+                    </StackPanel>
+                  </Panel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Margin="6,8"
+                     Classes="muted small"
+                     IsVisible="{Binding EmptyText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     Text="{Binding EmptyText}"
+                     TextWrapping="Wrap" />
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <Panel>
+      <v:MessageView IsVisible="{Binding IsEmpty}" Title="{DynamicResource Text.NoPresets}" Message="{DynamicResource Text.NoPresetsHint}" />
+      <v:MessageView IsVisible="{Binding IsNothingSelected}" Title="{DynamicResource Text.NoPresetSelected}" />
+      <Grid IsVisible="{Binding HasSelection}" RowDefinitions="Auto,Auto,*,Auto">
+        <DockPanel Grid.Row="0" Margin="20,14,20,12">
+          <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+            <Button Name="DuplicateButton"
+                    Classes="outlined"
+                    Command="{Binding DuplicateCommand}"
+                    IsEnabled="{Binding CanDuplicate}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource CopyIcon}" Size="15" />
+                <TextBlock Text="{DynamicResource Text.Duplicate}" />
+              </StackPanel>
+            </Button>
+            <Button Name="DeleteButton"
+                    Classes="outlined"
+                    Command="{Binding RequestDeleteCommand}"
+                    IsEnabled="{Binding CanDelete}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource TrashIcon}" Size="15" />
+                <TextBlock Text="{DynamicResource Text.Delete}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <StackPanel Margin="0,0,16,0" Spacing="2">
+            <TextBlock Classes="strong" FontSize="18" Text="{Binding Selected.Title}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="muted small" Text="{Binding UsedText}" />
+          </StackPanel>
+        </DockPanel>
+
+        <Border Name="DeleteWarning"
+                Grid.Row="1"
+                Margin="20,0,20,12"
+                Padding="14,12"
+                Background="{DynamicResource ErrorNoticeBrush}"
+                CornerRadius="10"
+                IsVisible="{Binding IsDeleteWarningVisible}"
+                TextElement.Foreground="{DynamicResource OnErrorNoticeBrush}">
+          <DockPanel HorizontalSpacing="10">
+            <c:Icon DockPanel.Dock="Left" VerticalAlignment="Top" Data="{StaticResource TriangleAlertIcon}" Size="18" />
+            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+              <Button Name="CancelDeleteButton"
+                      Command="{Binding CancelDeleteCommand}"
+                      Content="{DynamicResource Text.Cancel}"
+                      Height="36"
+                      Theme="{StaticResource NoticeActionTheme}" />
+              <Button Name="ConfirmDeleteButton" Classes="stop filled" Command="{Binding DeleteCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <c:Icon VerticalAlignment="Center" Data="{StaticResource TrashIcon}" Size="15" />
+                  <TextBlock Text="{DynamicResource Text.Delete}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Classes="strong" Text="{Binding DeleteQuestion}" TextWrapping="Wrap" />
+              <TextBlock Text="{DynamicResource Text.DeletePresetWarning}" TextWrapping="Wrap" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="2">
+          <StackPanel Margin="20,0,20,16" DataContext="{Binding Selected}" Spacing="12">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <StackPanel Spacing="12">
+                <Border Classes="card">
+                  <StackPanel>
+                    <TextBlock Classes="section" Text="{DynamicResource Text.Battery}" />
+                    <Grid Margin="0,0,0,8" ColumnDefinitions="*,220" ColumnSpacing="12">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Text.PresetName}" />
+                        <TextBlock Classes="hint"
+                                   Foreground="{DynamicResource ErrorBrush}"
+                                   IsVisible="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                   Text="{Binding NameError}"
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+                      <TextBox Name="NameBox"
+                               Grid.Column="1"
+                               VerticalAlignment="Center"
+                               Classes="field"
+                               Classes.invalid="{Binding NameError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               AutomationProperties.HelpText="{Binding NameError}"
+                               AutomationProperties.Name="{DynamicResource Text.PresetName}"
+                               MaxLength="{x:Static p:Preset.MaximumNameLength}"
+                               Text="{Binding Name}" />
+                    </Grid>
+                    <v:SettingRow DataContext="{Binding BatteryFields[0]}" />
+                    <Grid Margin="0,0,0,8" ColumnDefinitions="*,116" ColumnSpacing="12">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{DynamicResource Text.NominalCapacity}" />
+                        <TextBlock Classes="muted hint"
+                                   IsVisible="{Binding CapacityError, Converter={x:Static ObjectConverters.IsNull}}"
+                                   Text="{DynamicResource Text.NominalCapacityHint}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Classes="hint"
+                                   Foreground="{DynamicResource ErrorBrush}"
+                                   IsVisible="{Binding CapacityError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                   Text="{Binding CapacityError}"
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+                      <TextBox Name="CapacityBox"
+                               Grid.Column="1"
+                               VerticalAlignment="Center"
+                               Classes="field"
+                               Classes.invalid="{Binding CapacityError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               AutomationProperties.HelpText="{Binding CapacityError}"
+                               AutomationProperties.Name="{DynamicResource Text.NominalCapacity}"
+                               Text="{Binding Capacity}">
+                        <TextBox.InnerRightContent>
+                          <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Classes="muted small" Text="{Binding CapacityUnit}" />
+                        </TextBox.InnerRightContent>
+                      </TextBox>
+                    </Grid>
+                    <v:SettingRow DataContext="{Binding BatteryFields[1]}" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="card">
+                  <StackPanel>
+                    <TextBlock Classes="section" Text="{DynamicResource Text.Program}" />
+                    <ItemsControl ItemsSource="{Binding ProgramFields}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SettingField">
+                          <v:SettingRow IsVisible="{Binding IsImportant}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="12">
+                <Border Classes="card">
+                  <StackPanel>
+                    <TextBlock Classes="section" Text="{DynamicResource Text.Protection}" />
+                    <ItemsControl ItemsSource="{Binding ProtectionFields}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SettingField">
+                          <v:SettingRow />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+                <Border Classes="card">
+                  <StackPanel>
+                    <TextBlock Classes="section" Text="{DynamicResource Text.AfterCharging}" />
+                    <ItemsControl ItemsSource="{Binding AfterChargingFields}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SettingField">
+                          <v:SettingRow />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+                <Border Classes="card" Padding="10,8">
+                  <StackPanel>
+                    <ToggleButton Name="MorePresetSettings" Classes="more" IsChecked="{Binding IsMoreOpen}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <c:Icon VerticalAlignment="Center" Size="16" />
+                        <TextBlock Text="{DynamicResource Text.MoreSettings}" />
+                      </StackPanel>
+                    </ToggleButton>
+                    <ItemsControl Margin="8,8,8,0" IsVisible="{Binding IsMoreOpen}" ItemsSource="{Binding MoreFields}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SettingField">
+                          <v:SettingRow IsVisible="{Binding !IsImportant}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="3"
+                Padding="20,12"
+                Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="0,1,0,0">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+              <Button Name="DiscardPresetButton"
+                      Classes="outlined"
+                      Command="{Binding DiscardCommand}"
+                      IsVisible="{Binding CanDiscard}">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <c:Icon VerticalAlignment="Center" Data="{StaticResource UndoIcon}" Size="15" />
+                  <TextBlock Text="{DynamicResource Text.Discard}" />
+                </StackPanel>
+              </Button>
+              <Panel Background="Transparent" ToolTip.Tip="{Binding UseExplanation}">
+                <Button Name="UseButton"
+                        Classes="outlined"
+                        Command="{Binding UseCommand}"
+                        IsEnabled="{Binding CanUse}"
+                        AutomationProperties.HelpText="{Binding UseExplanation}">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <c:Icon VerticalAlignment="Center" Data="{StaticResource SendIcon}" Size="15" />
+                    <TextBlock Text="{DynamicResource Text.UseForSlots}" />
+                  </StackPanel>
+                </Button>
+              </Panel>
+              <Button Name="SaveButton"
+                      Classes="primary"
+                      Command="{Binding SaveCommand}"
+                      IsEnabled="{Binding CanSave}">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <c:Icon VerticalAlignment="Center" Data="{StaticResource SaveIcon}" Size="15" />
+                  <TextBlock Text="{DynamicResource Text.SavePreset}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+            <TextBlock Margin="0,0,16,0" VerticalAlignment="Center" Classes="muted small" Text="{Binding StateText}" TextWrapping="Wrap" />
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Panel>
+  </DockPanel>
+
+</UserControl>

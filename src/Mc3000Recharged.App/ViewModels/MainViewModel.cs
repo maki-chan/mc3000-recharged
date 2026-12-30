@@ -2,6 +2,7 @@ using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.App.Localization;
+using Mc3000Recharged.App.Presets;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.Core.Enums;
 
@@ -24,7 +25,12 @@ internal sealed class MainViewModel : ObservableObject
 
     public MonitorViewModel Monitor { get; }
 
+    public PresetsViewModel Presets { get; }
+
     public SettingsViewModel Settings { get; }
+
+    /// <summary>The dialog that saves the settings of a slot as a preset.</summary>
+    public SavePresetViewModel SavePreset { get; }
 
     public IReadOnlyList<Choice> Pages { get; }
 
@@ -32,6 +38,11 @@ internal sealed class MainViewModel : ObservableObject
     public IReadOnlyList<Notice> Notices { get; }
 
     public bool IsMonitorPage => _page == AppPage.Monitor;
+
+    public bool IsPresetsPage => _page == AppPage.Presets;
+
+    /// <summary>True if the page only says that it follows later.</summary>
+    public bool IsMessagePage => !IsMonitorPage && !IsPresetsPage;
 
     public string PageTitle => Pages.First(page => page.IsSelected).Text;
 
@@ -102,12 +113,15 @@ internal sealed class MainViewModel : ObservableObject
 
     #region Constructors
 
-    internal MainViewModel(SettingsService settings, Localizer localizer, ChargerMonitor monitor)
+    internal MainViewModel(SettingsService settings, PresetService presets, Localizer localizer, ChargerMonitor monitor)
     {
         _settings = settings;
         _localizer = localizer;
         _monitor = monitor;
-        Monitor = new MonitorViewModel(settings, localizer, monitor);
+        Monitor = new MonitorViewModel(settings, presets, localizer, monitor);
+        Presets = new PresetsViewModel(presets, localizer, monitor, Monitor);
+        SavePreset = new SavePresetViewModel(presets, localizer);
+        Monitor.SlotSettings.SavePresetRequested += (_, slotSettings) => SavePreset.Open(slotSettings);
         var control = Monitor.ProgramControl;
         Settings = new SettingsViewModel(settings, localizer, () => IsSettingsOpen = false);
         OpenSettingsCommand = new Command(() => IsSettingsOpen = true);
@@ -149,10 +163,12 @@ internal sealed class MainViewModel : ObservableObject
                 GetActionText = () => localizer[TextKey.ShowSettings],
                 ActionCommand = new Command(() => ShowSettings(control.ResetSlots)),
             },
+            CreateNotice(NoticeKind.Warning, TextKey.PresetsNotSavedTitle, TextKey.PresetsNotSavedMessage, () => presets.HasSaveFailed),
             CreateNotice(NoticeKind.Warning, TextKey.WriteTestTitle, TextKey.WriteTestMessage, () => monitor is { IsSimulated: false, CanWrite: true }),
         ];
 
         settings.Changed += (_, _) => Refresh();
+        presets.Changed += (_, _) => RefreshNotices();
         localizer.LanguageChanged += (_, _) => Refresh();
         monitor.StateChanged += (_, _) => Refresh();
         control.PropertyChanged += (_, _) =>

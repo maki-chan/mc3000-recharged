@@ -13,6 +13,11 @@ internal sealed class TemporaryFolder : IDisposable
 
     internal string SettingsFile => Path.Combine(_folder.FullName, "settings", "settings.json");
 
+    internal string PresetsFile => Path.Combine(_folder.FullName, "settings", "presets.json");
+
+    /// <summary>The names of all files that the test has created.</summary>
+    internal IReadOnlyList<string> FileNames => [.. _folder.EnumerateFiles("*", SearchOption.AllDirectories).Select(file => file.Name).Order()];
+
     #endregion
 
     #region Public Methods
@@ -27,6 +32,12 @@ internal sealed class TemporaryFolder : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_folder.FullName, "settings"));
         File.WriteAllText(SettingsFile, content);
+    }
+
+    internal void WritePresets(string content)
+    {
+        Directory.CreateDirectory(Path.Combine(_folder.FullName, "settings"));
+        File.WriteAllText(PresetsFile, content);
     }
 
     #endregion

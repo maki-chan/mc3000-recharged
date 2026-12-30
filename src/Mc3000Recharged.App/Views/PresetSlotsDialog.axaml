@@ -1,0 +1,122 @@
+<v:DialogView xmlns="https://github.com/avaloniaui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:c="using:Mc3000Recharged.App.Controls"
+              xmlns:e="using:Mc3000Recharged.App.Enums"
+              xmlns:v="using:Mc3000Recharged.App.Views"
+              xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+              x:Class="Mc3000Recharged.App.Views.PresetSlotsDialog"
+              x:ClassModifier="internal"
+              x:DataType="vm:PresetSlotsViewModel"
+              Background="{DynamicResource ScrimBrush}"
+              AutomationProperties.Name="{Binding Title}"
+              KeyboardNavigation.TabNavigation="Cycle">
+
+  <v:DialogView.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}" />
+  </v:DialogView.KeyBindings>
+
+  <v:DialogView.Styles>
+    <Style Selector="c|Icon#ResultIcon">
+      <Setter Property="IsVisible" Value="False" />
+      <Style Selector="^.readonly">
+        <Setter Property="Data" Value="{StaticResource LockIcon}" />
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^.warning">
+        <Setter Property="Data" Value="{StaticResource TriangleAlertIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="^.success">
+        <Setter Property="Data" Value="{StaticResource CircleCheckIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource FinishedBrush}" />
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+    </Style>
+  </v:DialogView.Styles>
+
+  <Border Width="500"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Background="{DynamicResource CardBrush}"
+          BoxShadow="0 18 60 0 #59000000"
+          CornerRadius="16">
+    <StackPanel>
+      <Border Padding="20,14,14,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+        <DockPanel>
+          <Button DockPanel.Dock="Right"
+                  VerticalAlignment="Top"
+                  Classes="icon"
+                  Command="{Binding CloseCommand}"
+                  AutomationProperties.Name="{DynamicResource Text.Close}" ToolTip.Tip="{DynamicResource Text.Close}">
+            <c:Icon Data="{StaticResource XIcon}" Size="16" />
+          </Button>
+          <StackPanel Spacing="2">
+            <TextBlock Classes="strong" FontSize="20" Text="{Binding Title}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted small" Text="{Binding Summary}" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <ItemsControl Margin="20,14" ItemsSource="{Binding Slots}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="10" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SlotOption">
+            <CheckBox AutomationProperties.HelpText="{Binding Hint}"
+                      AutomationProperties.Name="{Binding Name}"
+                      IsChecked="{Binding IsSelected}"
+                      IsEnabled="{Binding CanSelect}">
+              <StackPanel Margin="4,0,0,0" Orientation="Horizontal" Spacing="12">
+                <TextBlock Classes="strong" Text="{Binding Name}" />
+                <TextBlock Classes="muted" MaxWidth="340" Text="{Binding Hint}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+              </StackPanel>
+            </CheckBox>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Padding="20,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+        <StackPanel Spacing="12">
+          <!-- Usually high enough for every message, so that the dialog keeps its size. -->
+          <DockPanel MinHeight="72" HorizontalSpacing="10">
+            <c:Icon Name="ResultIcon"
+                    DockPanel.Dock="Left"
+                    Margin="0,1,0,0"
+                    VerticalAlignment="Top"
+                    Classes.readonly="{Binding FooterKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:FooterKind.ReadOnly}}"
+                    Classes.success="{Binding FooterKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:FooterKind.Success}}"
+                    Classes.warning="{Binding FooterKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:FooterKind.Warning}}"
+                    Size="18" />
+            <StackPanel Spacing="2">
+              <TextBlock Classes="strong"
+                         IsVisible="{Binding FooterTitle, Converter={x:Static ObjectConverters.IsNotNull}}"
+                         Text="{Binding FooterTitle}"
+                         TextWrapping="Wrap" />
+              <TextBlock Classes="muted small" Text="{Binding FooterText}" TextWrapping="Wrap" />
+              <ScrollViewer MaxHeight="120" IsVisible="{Binding FooterDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Classes="small" Text="{Binding FooterDetails}" TextWrapping="Wrap" />
+              </ScrollViewer>
+            </StackPanel>
+          </DockPanel>
+          <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+            <Button Name="CloseButton" Classes="outlined" Command="{Binding CloseCommand}" Content="{DynamicResource Text.Close}" />
+            <Button Name="WritePresetButton"
+                    Classes="primary"
+                    Command="{Binding WriteCommand}"
+                    IsEnabled="{Binding CanWrite}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource SendIcon}" Size="15" />
+                <TextBlock Text="{Binding WriteText}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </Border>
+
+</v:DialogView>

@@ -77,4 +77,30 @@ public sealed record SlotSettings
     public int RestartVoltageMv { get; init; }
 
     #endregion
+
+    #region Public Methods
+
+    /// <summary>
+    /// Returns the same settings for a charger that is set to this unit. A cut temperature between two whole degrees is rounded down,
+    /// so that the charger never stops a slot later than intended.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The old or the new unit is unknown.</exception>
+    public SlotSettings ConvertTo(TemperatureUnit unit)
+    {
+        if (!Enum.IsDefined(unit) || !Enum.IsDefined(TemperatureUnit))
+        {
+            throw new ArgumentOutOfRangeException(nameof(unit), $"Cannot convert from unit {TemperatureUnit} to unit {unit}.");
+        }
+
+        if (unit == TemperatureUnit)
+        {
+            return this;
+        }
+
+        var celsius = TemperatureUnit.ToCelsius(CutTemperature);
+
+        return this with { CutTemperature = (int)decimal.Floor(unit.FromCelsius(celsius)), TemperatureUnit = unit };
+    }
+
+    #endregion
 }

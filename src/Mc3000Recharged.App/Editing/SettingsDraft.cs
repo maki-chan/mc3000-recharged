@@ -89,6 +89,20 @@ internal sealed class SettingsDraft
         }
     }
 
+    /// <summary>Changes all settings in all slots to these ones, and drops all other changes.</summary>
+    /// <param name="settings">Can have another temperature unit than the slots.</param>
+    internal void ChangeAll(SlotSettings settings)
+    {
+        var converted = settings.ConvertTo(TemperatureUnit);
+        _changes.Clear();
+
+        // The battery type and the mode come first. The voltages that they reset are changed afterwards.
+        foreach (var setting in Enum.GetValues<SlotSetting>())
+        {
+            Change(setting, converted.Get(setting));
+        }
+    }
+
     /// <summary>
     /// Returns the settings with all changes. A temperature is left out if it was entered in another unit, which only happens if the
     /// unit of the charger was changed while the settings of the slots were being read.

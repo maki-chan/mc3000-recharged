@@ -325,7 +325,7 @@
     <value>Alle Einstellungen der App zurücksetzen?</value>
   </data>
   <data name="ResetSettingsWarning" xml:space="preserve">
-    <value>Deine jetzigen Einstellungen gehen verloren. Das lässt sich nicht rückgängig machen.</value>
+    <value>Deine jetzigen Einstellungen gehen verloren, deine Voreinstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.</value>
   </data>
   <data name="ResetSettingsMemory" xml:space="preserve">
     <value>Der Speicher für Diagramme sinkt von {0} auf {1}. Dadurch können alte Werte sofort ausgedünnt werden.</value>
@@ -686,5 +686,128 @@
   </data>
   <data name="TryAgain" xml:space="preserve">
     <value>Erneut versuchen</value>
+  </data>
+  <data name="AddPreset" xml:space="preserve">
+    <value>Neu</value>
+  </data>
+  <data name="NewPreset" xml:space="preserve">
+    <value>Neue Voreinstellung</value>
+  </data>
+  <data name="PresetFilter" xml:space="preserve">
+    <value>Nach Namen filtern</value>
+  </data>
+  <data name="NoPresets" xml:space="preserve">
+    <value>Noch keine Voreinstellungen</value>
+  </data>
+  <data name="NoPresetsHint" xml:space="preserve">
+    <value>Lege hier eine an, oder speichere im Monitor die Einstellungen eines Slots als Voreinstellung.</value>
+  </data>
+  <data name="NoPresetSelected" xml:space="preserve">
+    <value>Keine Voreinstellung ausgewählt</value>
+  </data>
+  <data name="NoPresetFound" xml:space="preserve">
+    <value>Keine Voreinstellung enthält „{0}“.</value>
+  </data>
+  <data name="PresetsUnreadable" xml:space="preserve">
+    <value>Einige Voreinstellungen waren nicht lesbar. Die alte Datei bleibt mit der Endung „.damaged“ erhalten.</value>
+  </data>
+  <data name="PresetsFromNewerApp" xml:space="preserve">
+    <value>Eine neuere Version der App hat deine Voreinstellungen gespeichert. Diese Version kann sie nicht anzeigen und keine neuen speichern. Deine Datei bleibt unverändert.</value>
+  </data>
+  <data name="PresetsNotSavedTitle" xml:space="preserve">
+    <value>Die Voreinstellungen konnten nicht gespeichert werden.</value>
+  </data>
+  <data name="PresetsNotSavedMessage" xml:space="preserve">
+    <value>Die letzten Änderungen gehen verloren, wenn du die App schließt.</value>
+  </data>
+  <data name="PresetNotSavedYet" xml:space="preserve">
+    <value>Noch nicht gespeichert</value>
+  </data>
+  <data name="PresetChanged" xml:space="preserve">
+    <value>Geändert</value>
+  </data>
+  <data name="PresetHasChanges" xml:space="preserve">
+    <value>Es gibt noch nicht gespeicherte Änderungen.</value>
+  </data>
+  <data name="SavingChangesNoSlot" xml:space="preserve">
+    <value>Speichern ändert nichts am Ladegerät.</value>
+  </data>
+  <data name="PresetUsed" xml:space="preserve">
+    <value>Gleiche Einstellungen: {0}</value>
+  </data>
+  <data name="PresetNotUsed" xml:space="preserve">
+    <value>Kein Slot hat diese Einstellungen.</value>
+  </data>
+  <data name="PresetOfSlot" xml:space="preserve">
+    <value>Voreinstellung: {0}</value>
+  </data>
+  <data name="PresetName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="PresetNameMissing" xml:space="preserve">
+    <value>Bitte einen Namen eingeben</value>
+  </data>
+  <data name="PresetNameExists" xml:space="preserve">
+    <value>Es gibt schon eine Voreinstellung mit diesem Namen</value>
+  </data>
+  <data name="NominalCapacity" xml:space="preserve">
+    <value>Nennkapazität</value>
+  </data>
+  <data name="NominalCapacityHint" xml:space="preserve">
+    <value>Nur für die Anzeige, 0 = unbekannt</value>
+  </data>
+  <data name="AfterCharging" xml:space="preserve">
+    <value>Nach dem Laden</value>
+  </data>
+  <data name="Duplicate" xml:space="preserve">
+    <value>Duplizieren</value>
+  </data>
+  <data name="DuplicateWithKey" xml:space="preserve">
+    <value>Duplizieren (Strg+D)</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Löschen</value>
+  </data>
+  <data name="DeleteWithKey" xml:space="preserve">
+    <value>Löschen (Entf)</value>
+  </data>
+  <data name="DeletePresetQuestion" xml:space="preserve">
+    <value>„{0}“ löschen?</value>
+  </data>
+  <data name="DeletePresetWarning" xml:space="preserve">
+    <value>Das lässt sich nicht rückgängig machen. Slots mit diesen Einstellungen behalten sie.</value>
+  </data>
+  <data name="SavePreset" xml:space="preserve">
+    <value>Voreinstellung speichern</value>
+  </data>
+  <data name="SavePresetFirst" xml:space="preserve">
+    <value>Speichere zuerst die Voreinstellung.</value>
+  </data>
+  <data name="UseForSlots" xml:space="preserve">
+    <value>Für Slots verwenden…</value>
+  </data>
+  <data name="UsePresetTitle" xml:space="preserve">
+    <value>„{0}“ für Slots verwenden</value>
+  </data>
+  <data name="UsePresetHint" xml:space="preserve">
+    <value>Alle Einstellungen der ausgewählten Slots werden ersetzt. Es startet noch nichts.</value>
+  </data>
+  <data name="SlotIsRunning" xml:space="preserve">
+    <value>{0}, Schreiben geht gerade nicht</value>
+  </data>
+  <data name="WriteToSelectedSlots" xml:space="preserve">
+    <value>In Slots schreiben</value>
+  </data>
+  <data name="ChoosePreset" xml:space="preserve">
+    <value>Voreinstellung wählen</value>
+  </data>
+  <data name="SaveAsPreset" xml:space="preserve">
+    <value>Als Voreinstellung speichern…</value>
+  </data>
+  <data name="SaveAsPresetTitle" xml:space="preserve">
+    <value>Als Voreinstellung speichern</value>
+  </data>
+  <data name="PresetNeedsSameSettings" xml:space="preserve">
+    <value>Die ausgewählten Slots haben verschiedene Einstellungen.</value>
   </data>
 </root>

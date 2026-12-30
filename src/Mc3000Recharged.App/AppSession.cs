@@ -2,6 +2,7 @@ using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Localization;
+using Mc3000Recharged.App.Presets;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.ViewModels;
 
@@ -13,6 +14,9 @@ internal sealed class AppSession
     #region Properties
 
     internal SettingsService Settings { get; }
+
+    /// <summary>Not a part of the settings, so that resetting them never deletes a preset.</summary>
+    internal PresetService Presets { get; }
 
     internal Localizer Localizer { get; }
 
@@ -27,12 +31,13 @@ internal sealed class AppSession
 
     #region Constructors
 
-    internal AppSession(SettingsStore store, IChargerConnector connector)
+    internal AppSession(SettingsStore settings, PresetStore presets, IChargerConnector connector)
     {
-        Settings = new SettingsService(store);
+        Settings = new SettingsService(settings);
+        Presets = new PresetService(presets);
         Localizer = new Localizer(Settings.Current.Language);
         Monitor = new ChargerMonitor(connector, Settings.Current.PollingRate);
-        MainViewModel = new MainViewModel(Settings, Localizer, Monitor);
+        MainViewModel = new MainViewModel(Settings, Presets, Localizer, Monitor);
         HistoryLimiter = new HistoryLimiter([.. MainViewModel.Monitor.Slots.Select(slot => slot.Readings)], Settings.Current.ChartMemory.Bytes);
         Settings.Changed += OnSettingsChanged;
     }

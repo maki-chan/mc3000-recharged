@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
+using Mc3000Recharged.App.Presets;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.Views;
 
@@ -52,7 +53,10 @@ internal sealed class RechargedApp : Application
 
     private void Start(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        var session = new AppSession(new SettingsStore(SettingsStore.DefaultFile), AppOptions.Parse(desktop.Args ?? []).CreateConnector());
+        var session = new AppSession(
+            new SettingsStore(SettingsStore.DefaultFile),
+            new PresetStore(PresetStore.DefaultFile),
+            AppOptions.Parse(desktop.Args ?? []).CreateConnector());
         Attach(session);
         desktop.MainWindow = new MainWindow { DataContext = session.MainViewModel };
 

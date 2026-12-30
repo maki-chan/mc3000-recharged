@@ -2,6 +2,7 @@ using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Localization;
+using Mc3000Recharged.App.Presets;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.Core.Client;
 
@@ -52,13 +53,17 @@ internal sealed class MonitorViewModel : ObservableObject
 
     public bool IsConnected => _monitor.State == ConnectionState.Connected;
 
+    internal SettingsWriter SettingsWriter { get; }
+
+    internal PresetTracker PresetTracker { get; }
+
     private int SelectedCount => Slots.Count(slot => slot.IsSelected);
 
     #endregion
 
     #region Constructors
 
-    internal MonitorViewModel(SettingsService settings, Localizer localizer, ChargerMonitor monitor)
+    internal MonitorViewModel(SettingsService settings, PresetService presets, Localizer localizer, ChargerMonitor monitor)
     {
         _settings = settings;
         _localizer = localizer;
@@ -73,7 +78,9 @@ internal sealed class MonitorViewModel : ObservableObject
         // Registered first, because the other view models read the slots when they get the same event.
         monitor.ReadingReceived += (_, reading) => Slots[reading.Slot].Update(reading);
         ProgramControl = new ProgramControlViewModel(monitor, localizer, Slots);
-        SlotSettings = new SlotSettingsViewModel(monitor, localizer, Slots, ProgramControl);
+        SettingsWriter = new SettingsWriter(monitor, ProgramControl);
+        SlotSettings = new SlotSettingsViewModel(monitor, localizer, presets, Slots, ProgramControl, SettingsWriter);
+        PresetTracker = new PresetTracker(monitor, presets, localizer, Slots, ProgramControl);
         SelectAllCommand = new Command(() => Select(Slots));
         ClearSelectionCommand = new Command(() => Select([]));
         TimeRanges = [.. Enum.GetValues<TimeRange>().Select(range => new Choice(

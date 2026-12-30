@@ -1,10 +1,11 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Editing;
 using Mc3000Recharged.App.Enums;
-using Mc3000Recharged.App.Exceptions;
 using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.App.Localization;
+using Mc3000Recharged.App.Presets;
 using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Exceptions;
 using Mc3000Recharged.Core.Protocol;
@@ -20,7 +21,6 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     #region Constants
 
     private const int SlotsCalledBoth = 2;
-    private const string LineSeparator = "\n";
 
     #endregion
 
@@ -34,7 +34,9 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
     private readonly ChargerMonitor _monitor;
     private readonly Localizer _localizer;
+    private readonly PresetService _presets;
     private readonly IReadOnlyList<SlotViewModel> _slots;
+    private readonly SettingsWriter _writer;
     private readonly SettingsDraft _draft = new();
     private readonly IReadOnlyList<SettingField> _fields;
 
@@ -63,17 +65,23 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     /// <summary>True if the sidebar had any content when it was hidden, and if the user has not removed the selection since then.</summary>
     private bool _wasOpenBeforeHiding;
 
-    /// <summary>The slots of the last write that did not work, and the most important reason.</summary>
-    private (IReadOnlyList<int> Slots, ChargerException Reason)? _failure;
+    /// <summary>The last attempt to write, if it did not work.</summary>
+    private WriteResult? _failure;
 
-    /// <summary>The slots that reported other settings after the last write than those that were written.</summary>
-    private IReadOnlyList<(int Slot, SlotSettings Wanted, SlotSettings Stored)> _deviations = [];
+    /// <summary>The preset that the user has chosen last. It only matters if several presets have the same settings.</summary>
+    private Preset? _chosenPreset;
+
+    /// <summary>True for a moment while the options of the combo box are replaced.</summary>
+    private bool _isSelectionHidden;
 
     #endregion
 
     #region Events
 
     internal event EventHandler? HiddenChanged;
+
+    /// <summary>Raised if the user wants to save these settings as a preset.</summary>
+    internal event EventHandler<SlotSettings>? SavePresetRequested;
 
     #endregion
 
@@ -103,6 +111,56 @@ internal sealed class SlotSettingsViewModel : ObservableObject
             };
         }
     }
+
+    /// <summary>
+    /// The presets by name. Always the same collection, because a combo box can show a wrong selection after its options were replaced.
+    /// </summary>
+    public ObservableCollection<Preset> Presets { get; } = [];
+
+    /// <summary>
+    /// The preset that all fields agree with. Null if there is none, for example after another value was entered. Choosing one only fills
+    /// the fields, and nothing is written yet.
+    /// </summary>
+    public Preset? SelectedPreset
+    {
+        get => _isSelectionHidden ? null : FindPreset();
+        set
+        {
+            // Null only means that the list has changed.
+            if (value is null || !CanChoosePreset || value == SelectedPreset)
+            {
+                return;
+            }
+
+            _chosenPreset = value;
+            ForgetResult();
+            _draft.ChangeAll(value.Settings);
+            ForgetInputs();
+        }
+    }
+
+    public bool CanChoosePreset => CanEdit && IsReady && HasSettings && Presets.Count > 0 && Enum.IsDefined(_draft.TemperatureUnit);
+
+    public string PresetPlaceholder => _localizer[Presets.Count > 0 ? TextKey.ChoosePreset : TextKey.NoPresets];
+
+    /// <summary>Also possible if the charger can only be read, because this changes nothing in the charger.</summary>
+    public bool CanSaveAsPreset => IsReady && HasSettings && SavePresetExplanation is null;
+
+    /// <summary>Why the settings cannot be saved as a preset. Null if they can.</summary>
+    public string? SavePresetExplanation
+    {
+        get
+        {
+            if (HasInvalidValues)
+            {
+                return _localizer[TextKey.InvalidTitle];
+            }
+
+            return _draft.Wanted.Select(slot => slot.Settings).Distinct().Skip(1).Any() ? _localizer[TextKey.PresetNeedsSameSettings] : null;
+        }
+    }
+
+    public Command SaveAsPresetCommand { get; }
 
     public IReadOnlyList<SettingField> BatteryFields { get; }
 
@@ -152,11 +210,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     public string? FooterText => GetFooter().Text;
 
     /// <summary>One line for each value that the charger has not stored as it was written. Null if there is none.</summary>
-    public string? FooterDetails => _deviations.Count == 0
-        ? null
-        : string.Join(
-            LineSeparator,
-            _deviations.SelectMany(x => _fields.Select(setting => setting.DescribeDeviation(x.Slot, x.Wanted, x.Stored)).OfType<string>()));
+    public string? FooterDetails => _failure?.DescribeDeviations(_fields);
 
     public string WriteText => Selection.Count == 1
         ? _localizer.Format(TextKey.WriteToSlot, Selection[0] + 1)
@@ -241,11 +295,18 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     #region Constructors
 
     internal SlotSettingsViewModel(
-        ChargerMonitor monitor, Localizer localizer, IReadOnlyList<SlotViewModel> slots, ProgramControlViewModel programControl)
+        ChargerMonitor monitor,
+        Localizer localizer,
+        PresetService presets,
+        IReadOnlyList<SlotViewModel> slots,
+        ProgramControlViewModel programControl,
+        SettingsWriter writer)
     {
         _monitor = monitor;
         _localizer = localizer;
+        _presets = presets;
         _slots = slots;
+        _writer = writer;
         _programs = [.. slots.Select(slot => slot.Program)];
         _checkedAt = new long[slots.Count];
         ProgramControl = programControl;
@@ -253,6 +314,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         RetryCommand = new Command(() => LoadAsync(isRequested: true));
         DiscardCommand = new Command(Discard);
         WriteCommand = new Command(WriteAsync);
+        SaveAsPresetCommand = new Command(SaveAsPreset);
         BatteryFields = [CreateChoice(SlotSetting.BatteryType), CreateNumber(SlotSetting.CapacityLimit)];
         ProgramFields =
         [
@@ -279,7 +341,13 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         ];
         _fields = [.. BatteryFields, .. MoreFields, .. ProtectionFields];
 
-        localizer.LanguageChanged += (_, _) => ForgetInputs();
+        RefreshPresets();
+        presets.Changed += (_, _) => RefreshPresets();
+        localizer.LanguageChanged += (_, _) =>
+        {
+            RefreshPresets();
+            ForgetInputs();
+        };
         programControl.PropertyChanged += (_, _) => OnProgramControlChanged();
         monitor.StateChanged += (_, _) => OnStateChanged();
         monitor.ReadingReceived += (_, reading) => OnReadingReceived(reading.Slot);
@@ -325,7 +393,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
 
         if (_failure is { } failure)
         {
-            return DescribeFailure(failure.Slots, failure.Reason);
+            return failure.DescribeFailure(_localizer);
         }
 
         if (_monitor.State != ConnectionState.Connected)
@@ -348,29 +416,7 @@ internal sealed class SlotSettingsViewModel : ObservableObject
             return (_localizer[TextKey.RunningTitle], _localizer.Format(TextKey.RunningMessage, _localizer.NameSlots(running)));
         }
 
-        return IsWriteConfirmed ? (_localizer[TextKey.WrittenTitle], DescribeStart()) : (null, DescribeChanges());
-    }
-
-    private (string? Title, string? Text) DescribeFailure(IReadOnlyList<int> slots, ChargerException reason)
-    {
-        var (title, text) = reason switch
-        {
-            SettingsNotVerifiedException => (TextKey.UncertainTitle, TextKey.UncertainMessage),
-            SettingsChangedException => (TextKey.NotWrittenTitle, TextKey.ChangedMeanwhileMessage),
-            SettingsRejectedException => (TextKey.NotWrittenTitle, TextKey.WriteRejectedMessage),
-            _ => (TextKey.NotWrittenTitle, TextKey.WriteFailedMessage),
-        };
-
-        return (_localizer.Format(title, _localizer.NameSlots(slots)), _localizer[text]);
-    }
-
-    private string DescribeStart()
-    {
-        var text = Selection.Count < _slots.Count
-            ? _localizer.Format(TextKey.StartsOtherSlots, _localizer.ListSlots(Selection))
-            : _localizer[TextKey.StartsAllSlots];
-
-        return _monitor.IsSimulated ? text : $"{_localizer[TextKey.CompareWithDisplay]} {text}";
+        return IsWriteConfirmed ? (_localizer[TextKey.WrittenTitle], ProgramControl.DescribeStart(Selection)) : (null, DescribeChanges());
     }
 
     private string DescribeChanges()
@@ -507,7 +553,6 @@ internal sealed class SlotSettingsViewModel : ObservableObject
     {
         _isWritten = false;
         _failure = null;
-        _deviations = [];
     }
 
     private void Discard()
@@ -515,6 +560,39 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         ForgetResult();
         _draft.Discard();
         ForgetInputs();
+    }
+
+    private void SaveAsPreset()
+    {
+        if (CanSaveAsPreset)
+        {
+            SavePresetRequested?.Invoke(this, _draft.Wanted.First().Settings);
+        }
+    }
+
+    private Preset? FindPreset()
+    {
+        if (!HasSettings || _fields.Any(x => x.Error is not null))
+        {
+            return null;
+        }
+
+        var matches = Presets.Where(preset => _draft.Wanted.All(slot => preset.Matches(slot.Settings))).ToArray();
+
+        return matches.Contains(_chosenPreset) ? _chosenPreset : matches.FirstOrDefault();
+    }
+
+    private void RefreshPresets()
+    {
+        // The combo box forgets its selection if the selected option moves, so it has to be told again.
+        if (Presets.Synchronize(_presets.Sort(_localizer.Culture)))
+        {
+            _isSelectionHidden = true;
+            RaiseChanged(nameof(SelectedPreset));
+            _isSelectionHidden = false;
+        }
+
+        RaiseChanged();
     }
 
     /// <summary>Shows the values of the draft in all fields, in the current language.</summary>
@@ -647,58 +725,26 @@ internal sealed class SlotSettingsViewModel : ObservableObject
         _isWriting = true;
         ForgetResult();
         Refresh();
-        var failedSlots = new List<int>();
-        var deviations = new List<(int Slot, SlotSettings Wanted, SlotSettings Stored)>();
-        ChargerException? reason = null;
 
-        // The selection can change while the settings are being written.
+        // The selection and the draft can change while the settings are being written.
         var selection = Selection;
-        var slots = _draft.Originals.Select(slot => (slot.Key, Expected: slot.Value, Wanted: _draft.Apply(slot.Value))).ToArray();
-
-        foreach (var (slot, expected, wanted) in slots)
-        {
-            try
-            {
-                await _monitor.WriteSettingsAsync(slot, expected, wanted);
-                ProgramControl.Expect(slot, wanted);
-            }
-            catch (ChargerException exception)
-            {
-                failedSlots.Add(slot);
-
-                // If they were stored after all, the slot may start. Otherwise, the user has to look at the settings first.
-                if (exception is SettingsNotVerifiedException)
-                {
-                    ProgramControl.Expect(slot, wanted);
-                }
-
-                if (exception is SettingsNotVerifiedException { Wanted: { } sent, Stored: { } stored })
-                {
-                    deviations.Add((slot, sent, stored));
-                }
-
-                // An uncertain result is more important than settings that were certainly not written.
-                reason = reason is null || exception is SettingsNotVerifiedException ? exception : reason;
-            }
-        }
-
+        var slots = _draft.Originals.ToDictionary(slot => slot.Key, slot => (Expected: slot.Value, Wanted: _draft.Apply(slot.Value)));
+        var result = await _writer.WriteAsync([.. slots.Keys.Order()], slot => Task.FromResult(slots[slot]));
         _isWriting = false;
 
-        if (reason is null)
+        if (result.IsSuccess)
         {
             _isWritten = Selection.SequenceEqual(selection);
             _draft.Discard();
-            ProgramControl.ForgetProblems();
         }
         else
         {
-            _failure = (failedSlots, reason);
-            _deviations = deviations;
+            _failure = result;
         }
 
         await LoadAsync(isRequested: false);
 
-        if (reason is null)
+        if (result.IsSuccess)
         {
             ForgetInputs();
         }

@@ -325,7 +325,7 @@
     <value>Reset all settings of the app?</value>
   </data>
   <data name="ResetSettingsWarning" xml:space="preserve">
-    <value>Your current settings will be lost. This cannot be undone.</value>
+    <value>Your current settings will be lost, but your presets are kept. This cannot be undone.</value>
   </data>
   <data name="ResetSettingsMemory" xml:space="preserve">
     <value>The memory for charts goes down from {0} to {1}, which can thin out old values at once.</value>
@@ -686,5 +686,128 @@
   </data>
   <data name="TryAgain" xml:space="preserve">
     <value>Try again</value>
+  </data>
+  <data name="AddPreset" xml:space="preserve">
+    <value>New preset</value>
+  </data>
+  <data name="NewPreset" xml:space="preserve">
+    <value>New preset</value>
+  </data>
+  <data name="PresetFilter" xml:space="preserve">
+    <value>Filter by name</value>
+  </data>
+  <data name="NoPresets" xml:space="preserve">
+    <value>No presets yet</value>
+  </data>
+  <data name="NoPresetsHint" xml:space="preserve">
+    <value>Create one here, or save the settings of a slot as a preset in the monitor.</value>
+  </data>
+  <data name="NoPresetSelected" xml:space="preserve">
+    <value>No preset selected</value>
+  </data>
+  <data name="NoPresetFound" xml:space="preserve">
+    <value>No preset contains “{0}”.</value>
+  </data>
+  <data name="PresetsUnreadable" xml:space="preserve">
+    <value>Some presets could not be read. The old file was kept with the ending “.damaged”.</value>
+  </data>
+  <data name="PresetsFromNewerApp" xml:space="preserve">
+    <value>A newer version of the app saved your presets. This version cannot show them or save new ones. Your file stays unchanged.</value>
+  </data>
+  <data name="PresetsNotSavedTitle" xml:space="preserve">
+    <value>The presets could not be saved.</value>
+  </data>
+  <data name="PresetsNotSavedMessage" xml:space="preserve">
+    <value>The latest changes will be lost when you close the app.</value>
+  </data>
+  <data name="PresetNotSavedYet" xml:space="preserve">
+    <value>Not saved yet</value>
+  </data>
+  <data name="PresetChanged" xml:space="preserve">
+    <value>Changed</value>
+  </data>
+  <data name="PresetHasChanges" xml:space="preserve">
+    <value>There are changes that are not saved yet.</value>
+  </data>
+  <data name="SavingChangesNoSlot" xml:space="preserve">
+    <value>Saving does not change the charger.</value>
+  </data>
+  <data name="PresetUsed" xml:space="preserve">
+    <value>Same settings: {0}</value>
+  </data>
+  <data name="PresetNotUsed" xml:space="preserve">
+    <value>No slot has these settings.</value>
+  </data>
+  <data name="PresetOfSlot" xml:space="preserve">
+    <value>Preset: {0}</value>
+  </data>
+  <data name="PresetName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="PresetNameMissing" xml:space="preserve">
+    <value>Enter a name</value>
+  </data>
+  <data name="PresetNameExists" xml:space="preserve">
+    <value>There is already a preset with this name</value>
+  </data>
+  <data name="NominalCapacity" xml:space="preserve">
+    <value>Nominal capacity</value>
+  </data>
+  <data name="NominalCapacityHint" xml:space="preserve">
+    <value>For the display only, 0 = unknown</value>
+  </data>
+  <data name="AfterCharging" xml:space="preserve">
+    <value>After charging</value>
+  </data>
+  <data name="Duplicate" xml:space="preserve">
+    <value>Duplicate</value>
+  </data>
+  <data name="DuplicateWithKey" xml:space="preserve">
+    <value>Duplicate (Ctrl+D)</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="DeleteWithKey" xml:space="preserve">
+    <value>Delete (Del)</value>
+  </data>
+  <data name="DeletePresetQuestion" xml:space="preserve">
+    <value>Delete “{0}”?</value>
+  </data>
+  <data name="DeletePresetWarning" xml:space="preserve">
+    <value>This cannot be undone. Slots with these settings keep them.</value>
+  </data>
+  <data name="SavePreset" xml:space="preserve">
+    <value>Save preset</value>
+  </data>
+  <data name="SavePresetFirst" xml:space="preserve">
+    <value>Save the preset first.</value>
+  </data>
+  <data name="UseForSlots" xml:space="preserve">
+    <value>Use for slots…</value>
+  </data>
+  <data name="UsePresetTitle" xml:space="preserve">
+    <value>Use “{0}” for slots</value>
+  </data>
+  <data name="UsePresetHint" xml:space="preserve">
+    <value>All settings of the selected slots are replaced. Nothing starts yet.</value>
+  </data>
+  <data name="SlotIsRunning" xml:space="preserve">
+    <value>{0}, cannot be written now</value>
+  </data>
+  <data name="WriteToSelectedSlots" xml:space="preserve">
+    <value>Write to slots</value>
+  </data>
+  <data name="ChoosePreset" xml:space="preserve">
+    <value>Choose a preset</value>
+  </data>
+  <data name="SaveAsPreset" xml:space="preserve">
+    <value>Save as preset…</value>
+  </data>
+  <data name="SaveAsPresetTitle" xml:space="preserve">
+    <value>Save as preset</value>
+  </data>
+  <data name="PresetNeedsSameSettings" xml:space="preserve">
+    <value>The selected slots have different settings.</value>
   </data>
 </root>

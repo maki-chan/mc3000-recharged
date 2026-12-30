@@ -9,18 +9,17 @@ internal sealed class SettingsStore(string file)
     #region Constants
 
     private const string FileName = "settings.json";
-    private const string TemporarySuffix = ".new";
-    private const string DamagedSuffix = ".damaged";
 
     #endregion
 
     #region Properties
 
     /// <summary>For example %APPDATA%\MC3000 Recharged on Windows, and ~/.config/mc3000-recharged on Linux.</summary>
-    internal static string DefaultFile => Path.Combine(
+    internal static string DefaultFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-        OperatingSystem.IsLinux() ? "mc3000-recharged" : "MC3000 Recharged",
-        FileName);
+        OperatingSystem.IsLinux() ? "mc3000-recharged" : "MC3000 Recharged");
+
+    internal static string DefaultFile => Path.Combine(DefaultFolder, FileName);
 
     #endregion
 
@@ -36,7 +35,8 @@ internal sealed class SettingsStore(string file)
         }
         catch (JsonException)
         {
-            KeepDamagedFile();
+            // The next change would overwrite the file, which the user may want to repair.
+            SafeFile.TryKeepDamaged(file);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -60,23 +60,7 @@ internal sealed class SettingsStore(string file)
             settings.OverviewChart.Layout.ToString(),
             settings.ChartMemory.ToString());
 
-        try
-        {
-            if (Path.GetDirectoryName(file) is { Length: > 0 } folder)
-            {
-                Directory.CreateDirectory(folder);
-            }
-
-            // Replaced in one step, so that a crash cannot leave half a file.
-            File.WriteAllText(file + TemporarySuffix, JsonSerializer.Serialize(content, SettingsFileContext.Default.SettingsFile));
-            File.Move(file + TemporarySuffix, file, overwrite: true);
-
-            return true;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+        return SafeFile.TryWrite(file, JsonSerializer.Serialize(content, SettingsFileContext.Default.SettingsFile));
     }
 
     #endregion
@@ -114,19 +98,6 @@ internal sealed class SettingsStore(string file)
     private static Quantity ParseQuantities(string? text, Quantity fallback)
     {
         return Enum.TryParse<Quantity>(text, out var value) && (value & ~Quantity.All) == Quantity.None ? value : fallback;
-    }
-
-    /// <summary>The next change would overwrite the file, which the user may want to repair.</summary>
-    private void KeepDamagedFile()
-    {
-        try
-        {
-            File.Copy(file, file + DamagedSuffix, overwrite: true);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Only a copy for the user. The app works without it.
-        }
     }
 
     #endregion

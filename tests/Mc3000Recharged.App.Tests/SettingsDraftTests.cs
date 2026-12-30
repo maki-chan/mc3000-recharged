@@ -49,6 +49,46 @@ public sealed class SettingsDraftTests
         draft.ChangeCount.Should().Be(0);
     }
 
+    /// <summary>The battery type and the mode replace voltages, so no combination may leave one of them behind.</summary>
+    [Fact]
+    public void ChangeAll_EveryBatteryTypeAndMode_ReplacesAllValuesInAllSlots()
+    {
+        var types = Enum.GetValues<BatteryType>().Where(SettingsValidator.IsWritable).ToArray();
+        var wrong = new List<string>();
+
+        foreach (var (old, type, mode) in types.SelectMany(old => types.SelectMany(type => Enum.GetValues<ChargeMode>().Select(mode => (old, type, mode)))))
+        {
+            var limits = BatteryLimits.For(type);
+            var wanted = SimulatedCharger.CreateSettings(type) with
+            {
+                Mode = mode,
+                ChargeCurrentMa = 650,
+                ChargeCutoffMv = limits.ChargeCutoffFor(mode).Minimum,
+                DischargeCutoffMv = limits.DischargeCutoff.Maximum,
+                RestartVoltageMv = limits.Restart.Minimum,
+                CutTimeMinutes = 77,
+            };
+            var draft = Create(SimulatedCharger.CreateSettings(old), SimulatedCharger.CreateSettings(old) with { Mode = ChargeMode.StorageOrBreakIn });
+            draft.Change(SlotSetting.Cycles, 9);
+
+            draft.ChangeAll(wanted);
+
+            wrong.AddRange(draft.Wanted.Where(slot => slot.Settings != wanted).Select(slot => $"{old} to {type}, {mode}, slot {slot.Slot}"));
+        }
+
+        wrong.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ChangeAll_OtherUnit_ConvertsTheTemperature()
+    {
+        var draft = Create(LiIon with { CutTemperature = 140, TemperatureUnit = TemperatureUnit.Fahrenheit });
+
+        draft.ChangeAll(Eneloop with { CutTemperature = 45, TemperatureUnit = TemperatureUnit.Celsius });
+
+        draft.Wanted.Single().Settings.Should().Be(Eneloop with { CutTemperature = 113, TemperatureUnit = TemperatureUnit.Fahrenheit });
+    }
+
     [Fact]
     public void Load_OtherTemperatureUnit_DropsAllChanges()
     {

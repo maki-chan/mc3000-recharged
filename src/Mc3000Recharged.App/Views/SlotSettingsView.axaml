@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Mc3000Recharged.App.Controls"
              xmlns:e="using:Mc3000Recharged.App.Enums"
+             xmlns:p="using:Mc3000Recharged.App.Presets"
              xmlns:v="using:Mc3000Recharged.App.Views"
              xmlns:vm="using:Mc3000Recharged.App.ViewModels"
              x:Class="Mc3000Recharged.App.Views.SlotSettingsView"
@@ -86,18 +87,29 @@
             </StackPanel>
           </DockPanel>
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsWriteOffered}">
-            <Button Classes="outlined"
+            <!-- Less space than usual, because both have to fit in one line in every language. -->
+            <Button Padding="8,0"
+                    Classes="outlined"
                     Command="{Binding DiscardCommand}"
-                    Content="{DynamicResource Text.Discard}"
-                    IsEnabled="{Binding CanDiscard}" />
+                    IsEnabled="{Binding CanDiscard}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource UndoIcon}" Size="15" />
+                <TextBlock Text="{DynamicResource Text.Discard}" />
+              </StackPanel>
+            </Button>
             <Button Name="WriteButton"
                     Grid.Column="1"
+                    Padding="8,0"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
                     Classes="primary"
                     Command="{Binding WriteCommand}"
-                    Content="{Binding WriteText}"
-                    IsEnabled="{Binding CanWrite}" />
+                    IsEnabled="{Binding CanWrite}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource SendIcon}" Size="15" />
+                <TextBlock Text="{Binding WriteText}" />
+              </StackPanel>
+            </Button>
           </Grid>
           <Panel Background="Transparent" IsVisible="{Binding IsStartOffered}" ToolTip.Tip="{Binding ProgramControl.StartExplanation}">
             <Button Name="StartButton"
@@ -121,12 +133,48 @@
           <TextBlock Classes="muted" Text="{DynamicResource Text.SettingsNotRead}" TextAlignment="Center" TextWrapping="Wrap" />
           <Button HorizontalAlignment="Center"
                   Classes="outlined"
-                  Command="{Binding RetryCommand}"
-                  Content="{DynamicResource Text.TryAgain}" />
+                  Command="{Binding RetryCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <c:Icon VerticalAlignment="Center" Data="{StaticResource RefreshIcon}" Size="15" />
+              <TextBlock Text="{DynamicResource Text.TryAgain}" />
+            </StackPanel>
+          </Button>
         </StackPanel>
 
         <ScrollViewer IsVisible="{Binding HasSettings}">
           <StackPanel Margin="20,4,20,12" IsEnabled="{Binding IsReady}">
+            <StackPanel Name="PresetArea" Margin="0,8,0,4" Spacing="8">
+              <ComboBox Name="PresetBox"
+                        Classes="field"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="{DynamicResource Text.ChoosePreset}"
+                        IsEnabled="{Binding CanChoosePreset}"
+                        IsVisible="{Binding CanEdit}"
+                        ItemsSource="{Binding Presets}"
+                        PlaceholderText="{Binding PresetPlaceholder}"
+                        SelectedItem="{Binding SelectedPreset}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="p:Preset">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Panel Background="Transparent" ToolTip.Tip="{Binding SavePresetExplanation}">
+                <Button Name="SaveAsPresetButton"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Classes="outlined"
+                        Command="{Binding SaveAsPresetCommand}"
+                        IsEnabled="{Binding CanSaveAsPreset}"
+                        AutomationProperties.HelpText="{Binding SavePresetExplanation}">
+                  <StackPanel Orientation="Horizontal" Spacing="7">
+                    <c:Icon VerticalAlignment="Center" Data="{StaticResource SaveIcon}" Size="15" />
+                    <TextBlock Text="{DynamicResource Text.SaveAsPreset}" />
+                  </StackPanel>
+                </Button>
+              </Panel>
+            </StackPanel>
+
             <TextBlock Classes="section" Text="{DynamicResource Text.Battery}" />
             <ItemsControl ItemsSource="{Binding BatteryFields}">
               <ItemsControl.ItemTemplate>

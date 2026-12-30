@@ -26,6 +26,9 @@
       </Style>
     </Style>
     <!-- In a narrow card, the battery type, the voltage, the text about an old voltage and the curve are below each other. -->
+    <Style Selector="DockPanel#BatteryLine">
+      <Setter Property="Margin" Value="0,4,0,3" />
+    </Style>
     <Style Selector="TextBlock#OldVoltageText">
       <Setter Property="Grid.Row" Value="2" />
       <Setter Property="Grid.ColumnSpan" Value="2" />
@@ -66,7 +69,12 @@
         <Setter Property="Grid.ColumnSpan" Value="1" />
         <Setter Property="Margin" Value="16,-16,-4,6" />
       </Style>
-      <Style Selector="ch|Sparkline.old">
+      <!-- Leaves room for the text about an old voltage in the same line. -->
+      <Style Selector="DockPanel#BatteryLine.old">
+        <Setter Property="Margin" Value="0,4,130,3" />
+      </Style>
+      <Style Selector="ch|Sparkline.old, ch|Sparkline.named">
+        <Setter Property="Height" Value="32" />
         <Setter Property="Margin" Value="16,0,-4,6" />
       </Style>
       <Style Selector="Grid#Values">
@@ -120,7 +128,21 @@
       </DockPanel>
       <StackPanel IsVisible="{Binding !#Root.IsCompact}">
         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
-          <TextBlock Margin="0,4,0,3" Classes="muted small" Text="{Binding Battery}" />
+          <DockPanel Name="BatteryLine" Grid.ColumnSpan="2" Classes.old="{Binding IsVoltageOld}" HorizontalSpacing="10">
+            <TextBlock DockPanel.Dock="Left" Classes="muted small" Text="{Binding Battery}" />
+            <DockPanel HorizontalAlignment="Left"
+                       Background="Transparent"
+                       HorizontalSpacing="5"
+                       IsVisible="{Binding PresetName, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       ToolTip.Tip="{Binding PresetHint}">
+              <c:Icon DockPanel.Dock="Left" VerticalAlignment="Center" Data="{StaticResource SlidersIcon}" Foreground="{DynamicResource MutedTextBrush}" Size="13" />
+              <TextBlock Name="PresetText"
+                         AutomationProperties.Name="{Binding PresetHint}"
+                         Classes="small"
+                         Text="{Binding PresetName}"
+                         TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+          </DockPanel>
           <!-- The styles above set the positions of the text and the curve, because they depend on the width of the card. -->
           <TextBlock Name="OldVoltageText"
                      Classes="muted small"
@@ -137,7 +159,8 @@
             <TextBlock Classes="strong" FontSize="32" LetterSpacing="-0.64" Text="{Binding Voltage}" />
             <TextBlock Margin="0,0,0,5" VerticalAlignment="Bottom" Classes="muted" FontSize="17" FontWeight="Medium" Text="V" />
           </StackPanel>
-          <ch:Sparkline Classes.old="{Binding IsVoltageOld}"
+          <ch:Sparkline Classes.named="{Binding PresetName, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Classes.old="{Binding IsVoltageOld}"
                         AutomationProperties.Name="{DynamicResource Text.VoltageCurve}"
                         Curve="{Binding Curve}"
                         Ring="{DynamicResource CardBrush}"
