@@ -29,21 +29,28 @@ internal sealed class SettingsStore(string file)
     {
         try
         {
-            using var stream = File.OpenRead(file);
-
-            return Convert(JsonSerializer.Deserialize(stream, SettingsFileContext.Default.SettingsFile));
+            return Read();
         }
         catch (JsonException)
         {
             // The next change would overwrite the file, which the user may want to repair.
             SafeFile.TryKeepDamaged(file);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // There is no file before the first change.
-        }
 
-        return new AppSettings();
+            return new AppSettings();
+        }
+    }
+
+    /// <summary>Like <see cref="Load"/>, but never writes anything, because the files belong to another instance of the app.</summary>
+    internal AppSettings Peek()
+    {
+        try
+        {
+            return Read();
+        }
+        catch (JsonException)
+        {
+            return new AppSettings();
+        }
     }
 
     /// <summary>Returns false if the file cannot be written.</summary>
@@ -66,6 +73,22 @@ internal sealed class SettingsStore(string file)
     #endregion
 
     #region Private Methods
+
+    /// <exception cref="JsonException">The file is damaged.</exception>
+    private AppSettings Read()
+    {
+        try
+        {
+            using var stream = File.OpenRead(file);
+
+            return Convert(JsonSerializer.Deserialize(stream, SettingsFileContext.Default.SettingsFile));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // There is no file before the first change.
+            return new AppSettings();
+        }
+    }
 
     private static AppSettings Convert(SettingsFile? content)
     {

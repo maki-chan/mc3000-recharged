@@ -1,0 +1,34 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Mc3000Recharged.App.Controls"
+        x:Class="Mc3000Recharged.App.Views.AlreadyOpenWindow"
+        x:ClassModifier="internal"
+        Title="MC3000 Recharged"
+        Width="440"
+        Background="{DynamicResource CardBrush}"
+        CanMaximize="False"
+        CanMinimize="False"
+        CanResize="False"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterScreen">
+
+  <StackPanel Margin="20" Spacing="18">
+    <DockPanel HorizontalSpacing="14">
+      <c:Icon DockPanel.Dock="Left" VerticalAlignment="Top" Data="{StaticResource AppWindowIcon}" Foreground="{DynamicResource AccentBrush}" Size="26" />
+      <StackPanel Spacing="6">
+        <TextBlock Classes="strong" FontSize="16" Text="{DynamicResource Text.AlreadyOpenTitle}" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" Text="{DynamicResource Text.AlreadyOpenMessage}" TextWrapping="Wrap" />
+      </StackPanel>
+    </DockPanel>
+    <Button Name="OkButton"
+            MinWidth="90"
+            HorizontalAlignment="Right"
+            HorizontalContentAlignment="Center"
+            Classes="primary"
+            Click="OnOkClick"
+            Content="{DynamicResource Text.Ok}"
+            IsCancel="True"
+            IsDefault="True" />
+  </StackPanel>
+
+</Window>

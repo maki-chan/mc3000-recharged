@@ -47,6 +47,7 @@ Inside `Core`:
 
 Inside `App`:
 
+- `SingleInstance` lets each user open the app only once, also with `--simulate`, by locking `app.lock` beside the settings. `Program` checks this before anything else. A second instance only shows `AlreadyOpenWindow`: it reads the language and the theme, and must never create an `AppSession`, use the charger or write a file. Tests use a lock in a temporary folder.
 - `AppSession` creates and connects all parts. There is no package for dependency injection or MVVM.
 - `Connection` connects to the charger and reads it in the background. `ChargerMonitor` is the only class that uses the charger, also for writing, starting and stopping. It keeps trying to connect while there is no charger or after the connection was lost.
 - `IChargerConnector.Access` decides what a connection may change, and `CommandGuard` in the library enforces it. A real charger is read-only, unless the app was started with `--allow-writing`. Then, settings can be written, and the slots can be started and stopped. Never change that without the explicit approval of the person you work for.
@@ -113,7 +114,7 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Give content of variable height its own row of a `Grid` if buttons follow below it. In a `DockPanel`, the buttons can keep an old width.
 - The charger can only start or stop all slots at once. Say so wherever the user could expect something else.
 - Never let a control change a setting by itself. A `ComboBox`, for example, sets its selection again when its list changes. The fields ignore everything that is set while they refresh or while the settings can only be read.
-- Give important actions a visible label, and every button with a label an icon from the start, also in dialogs. Only "Cancel", "Close", "Done" and links have none. The same action has the same icon everywhere. A button with only an icon needs a tooltip and `AutomationProperties.Name`.
+- Give important actions a visible label, and every button with a label an icon from the start, also in dialogs. Only "Cancel", "Close", "Done", "OK" and links have none. The same action has the same icon everywhere. A button with only an icon needs a tooltip and `AutomationProperties.Name`.
 - Icons come from [Lucide](https://lucide.dev). Copy only the paths of the icons that are used to `Styles/Icons.axaml`. Do not add an icon package. If Lucide has no matching icon, derive it from one of its icons in the same style, and add it to the list at the end of `licenses/app/Lucide.txt`. Fill a status icon with `IsFilled` if its shape is closed and can still be recognized.
 - Every setting survives a restart. An unknown or damaged value falls back to its default and must not reset the others.
 - Show values that are no longer updated differently from current ones.

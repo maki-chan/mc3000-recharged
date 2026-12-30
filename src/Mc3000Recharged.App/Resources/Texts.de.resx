@@ -357,6 +357,15 @@
   <data name="Done" xml:space="preserve">
     <value>Fertig</value>
   </data>
+  <data name="Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="AlreadyOpenTitle" xml:space="preserve">
+    <value>MC3000 Recharged ist bereits geöffnet</value>
+  </data>
+  <data name="AlreadyOpenMessage" xml:space="preserve">
+    <value>Die App kann nur einmal geöffnet sein, damit nie zwei Fenster gleichzeitig das Ladegerät steuern. Verwende das bereits geöffnete Fenster.</value>
+  </data>
   <data name="NoSlotSelected" xml:space="preserve">
     <value>Slots auswählen, um ihre Einstellungen zu sehen</value>
   </data>

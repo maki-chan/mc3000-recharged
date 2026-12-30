@@ -15,6 +15,8 @@ internal sealed class TemporaryFolder : IDisposable
 
     internal string PresetsFile => Path.Combine(_folder.FullName, "settings", "presets.json");
 
+    internal string LockFile => Path.Combine(_folder.FullName, "settings", "app.lock");
+
     /// <summary>The names of all files that the test has created.</summary>
     internal IReadOnlyList<string> FileNames => [.. _folder.EnumerateFiles("*", SearchOption.AllDirectories).Select(file => file.Name).Order()];
 

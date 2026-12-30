@@ -357,6 +357,15 @@
   <data name="Done" xml:space="preserve">
     <value>Done</value>
   </data>
+  <data name="Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="AlreadyOpenTitle" xml:space="preserve">
+    <value>MC3000 Recharged is already open</value>
+  </data>
+  <data name="AlreadyOpenMessage" xml:space="preserve">
+    <value>The app can only be open once, so that two windows never control the charger at the same time. Use the window that is already open.</value>
+  </data>
   <data name="NoSlotSelected" xml:space="preserve">
     <value>Select slots to see their settings</value>
   </data>
