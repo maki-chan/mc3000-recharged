@@ -206,6 +206,22 @@ public sealed class PresetImportTests
         });
     }
 
+    [Fact]
+    public Task Import_NameWithNumberExists_CountsOn()
+    {
+        return RunAsync(async (session, window, folder) =>
+        {
+            session.Presets.Add(new Preset("NiMH", 0, Settings));
+            session.Presets.Add(new Preset("NiMH (2)", 0, Settings));
+            Write(folder, new Preset("NiMH (2)", 1, Settings), new Preset("NiMH", 2, Settings));
+
+            await ImportAsync(window, session, folder.ExchangeFile);
+            Click(window, Find<Button>(window, "ConfirmImportButton"));
+
+            session.Presets.Presets.Select(preset => preset.Name).Should().Equal("NiMH", "NiMH (2)", "NiMH (3)", "NiMH (4)");
+        });
+    }
+
     /// <summary>If both could replace the existing one, the first of them would get lost without a word.</summary>
     [Fact]
     public Task Import_SameNameTwiceInTheFile_OnlyFirstCanReplace()
