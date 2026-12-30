@@ -5,7 +5,9 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Mc3000Recharged.App.Controls;
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Presets;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.Tests.Support;
 using Mc3000Recharged.App.ViewModels;
@@ -1411,18 +1413,23 @@ public sealed class SlotSettingsTests
     {
         var connector = new TestConnector();
 
-        return RunAsync(connector, async (session, _) =>
+        return RunAsync(connector, async (session, window) =>
         {
             var sidebar = session.MainViewModel.Monitor.SlotSettings;
             connector.Unplug();
             await TestApp.WaitUntilAsync(() => session.Monitor.State == ConnectionState.Lost);
 
             await SelectAsync(session, 0);
+            Dispatcher.UIThread.RunJobs();
             var hasFailed = sidebar.HasLoadFailed;
+            var button = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.IsEffectivelyVisible && button.Command == sidebar.RetryCommand);
+            var iconCount = button.GetVisualDescendants().OfType<Icon>().Count();
             connector.IsPluggedIn = true;
             await TestApp.WaitUntilAsync(() => sidebar.HasSettings);
 
             hasFailed.Should().BeTrue();
+            iconCount.Should().Be(1);
             sidebar.HasLoadFailed.Should().BeFalse();
         });
     }
@@ -1442,7 +1449,7 @@ public sealed class SlotSettingsTests
         {
             using var folder = new TemporaryFolder();
             using var stop = new CancellationTokenSource();
-            var session = new AppSession(new SettingsStore(folder.SettingsFile), connector);
+            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), connector);
             session.Settings.Change(settings => settings with { PollingRate = PollingRate.HighestResolution });
             ((RechargedApp?)Application.Current)?.Attach(session);
             var window = new MainWindow { DataContext = session.MainViewModel };

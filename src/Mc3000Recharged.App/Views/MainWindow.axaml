@@ -188,10 +188,13 @@
 
       <Panel>
         <v:MonitorView DataContext="{Binding Monitor}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsMonitorPage}" />
-        <v:MessageView IsVisible="{Binding !IsMonitorPage}" Title="{Binding PageTitle}" Message="{DynamicResource Text.PageFollows}" />
+        <v:PresetsView DataContext="{Binding Presets}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsPresetsPage}" />
+        <v:MessageView IsVisible="{Binding IsMessagePage}" Title="{Binding PageTitle}" Message="{DynamicResource Text.PageFollows}" />
       </Panel>
     </DockPanel>
 
+    <v:SavePresetDialog DataContext="{Binding SavePreset}" IsVisible="{Binding IsOpen}" />
+    <v:PresetSlotsDialog DataContext="{Binding Presets.SlotsDialog}" IsVisible="{Binding IsOpen}" />
     <v:SettingsDialog DataContext="{Binding Settings}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsSettingsOpen}" />
   </Panel>
 

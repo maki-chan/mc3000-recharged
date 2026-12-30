@@ -64,6 +64,23 @@ internal sealed class SlotViewModel : ObservableObject
 
     public string Battery => _data?.BatteryType.DisplayName ?? NoValue;
 
+    /// <summary>The preset whose settings the slot has. Null if there is none, or if the settings are not known.</summary>
+    public string? PresetName
+    {
+        get;
+        internal set
+        {
+            if (field != value)
+            {
+                field = value;
+                RaiseAllChanged();
+            }
+        }
+    }
+
+    /// <summary>The complete name for a tooltip, because the card may be too small for it.</summary>
+    public string? PresetHint => PresetName is { } name ? _localizer.Format(TextKey.PresetOfSlot, name) : null;
+
     public string Voltage => Format(HasVoltage ? _data?.VoltageMv / MilliPerUnit : null, "F2");
 
     /// <summary>True if the voltage is probably the one from the end of the last program.</summary>

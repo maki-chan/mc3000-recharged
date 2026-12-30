@@ -65,7 +65,8 @@ function Assert-Version([string] $Name, [string] $Version) {
     }
 }
 
-# Only checks that the app keeps running, not what its window shows. The simulated charger keeps real ones untouched.
+# Only checks that the app keeps running, not what its window shows. Close the app before, because a second one only says that it is
+# already open. The simulated charger keeps real ones untouched.
 function Test-App([string] $Program) {
     $arguments = @('--simulate')
 

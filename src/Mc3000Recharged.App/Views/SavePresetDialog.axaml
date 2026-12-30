@@ -1,0 +1,64 @@
+<v:DialogView xmlns="https://github.com/avaloniaui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:c="using:Mc3000Recharged.App.Controls"
+              xmlns:p="using:Mc3000Recharged.App.Presets"
+              xmlns:v="using:Mc3000Recharged.App.Views"
+              xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+              x:Class="Mc3000Recharged.App.Views.SavePresetDialog"
+              x:ClassModifier="internal"
+              x:DataType="vm:SavePresetViewModel"
+              Background="{DynamicResource ScrimBrush}"
+              AutomationProperties.Name="{DynamicResource Text.SaveAsPresetTitle}"
+              KeyboardNavigation.TabNavigation="Cycle">
+
+  <v:DialogView.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}" />
+    <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
+  </v:DialogView.KeyBindings>
+
+  <Border Width="420"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Background="{DynamicResource CardBrush}"
+          BoxShadow="0 18 60 0 #59000000"
+          CornerRadius="16">
+    <StackPanel>
+      <Border Padding="20,14,14,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding CloseCommand}" AutomationProperties.Name="{DynamicResource Text.Close}" ToolTip.Tip="{DynamicResource Text.Close}">
+            <c:Icon Data="{StaticResource XIcon}" Size="16" />
+          </Button>
+          <TextBlock VerticalAlignment="Center" Classes="strong" FontSize="20" Text="{DynamicResource Text.SaveAsPresetTitle}" />
+        </DockPanel>
+      </Border>
+      <StackPanel Margin="20,16" Spacing="6">
+        <TextBlock Classes="muted small" Text="{Binding Summary}" />
+        <TextBlock Margin="0,6,0,0" Classes="strong" Text="{DynamicResource Text.PresetName}" />
+        <TextBox Name="NameBox"
+                 Classes="field"
+                 Classes.invalid="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 AutomationProperties.HelpText="{Binding Error}"
+                 AutomationProperties.Name="{DynamicResource Text.PresetName}"
+                 MaxLength="{x:Static p:Preset.MaximumNameLength}"
+                 Text="{Binding Name}" />
+        <!-- Always as high as the text, so that the dialog keeps its size. -->
+        <TextBlock Height="18" Classes="hint" Foreground="{DynamicResource ErrorBrush}" Text="{Binding Error}" />
+      </StackPanel>
+      <Border Padding="20,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+          <Button Classes="outlined" Command="{Binding CloseCommand}" Content="{DynamicResource Text.Cancel}" />
+          <Button Name="SavePresetButton"
+                  Classes="primary"
+                  Command="{Binding SaveCommand}"
+                  IsEnabled="{Binding CanSave}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <c:Icon VerticalAlignment="Center" Data="{StaticResource SaveIcon}" Size="15" />
+              <TextBlock Text="{DynamicResource Text.SavePreset}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </Border>
+
+</v:DialogView>

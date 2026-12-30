@@ -9,18 +9,17 @@ internal sealed class SettingsStore(string file)
     #region Constants
 
     private const string FileName = "settings.json";
-    private const string TemporarySuffix = ".new";
-    private const string DamagedSuffix = ".damaged";
 
     #endregion
 
     #region Properties
 
     /// <summary>For example %APPDATA%\MC3000 Recharged on Windows, and ~/.config/mc3000-recharged on Linux.</summary>
-    internal static string DefaultFile => Path.Combine(
+    internal static string DefaultFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-        OperatingSystem.IsLinux() ? "mc3000-recharged" : "MC3000 Recharged",
-        FileName);
+        OperatingSystem.IsLinux() ? "mc3000-recharged" : "MC3000 Recharged");
+
+    internal static string DefaultFile => Path.Combine(DefaultFolder, FileName);
 
     #endregion
 
@@ -30,20 +29,28 @@ internal sealed class SettingsStore(string file)
     {
         try
         {
-            using var stream = File.OpenRead(file);
-
-            return Convert(JsonSerializer.Deserialize(stream, SettingsFileContext.Default.SettingsFile));
+            return Read();
         }
         catch (JsonException)
         {
-            KeepDamagedFile();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // There is no file before the first change.
-        }
+            // The next change would overwrite the file, which the user may want to repair.
+            SafeFile.TryKeepDamaged(file);
 
-        return new AppSettings();
+            return new AppSettings();
+        }
+    }
+
+    /// <summary>Like <see cref="Load"/>, but never writes anything, because the files belong to another instance of the app.</summary>
+    internal AppSettings Peek()
+    {
+        try
+        {
+            return Read();
+        }
+        catch (JsonException)
+        {
+            return new AppSettings();
+        }
     }
 
     /// <summary>Returns false if the file cannot be written.</summary>
@@ -60,28 +67,28 @@ internal sealed class SettingsStore(string file)
             settings.OverviewChart.Layout.ToString(),
             settings.ChartMemory.ToString());
 
-        try
-        {
-            if (Path.GetDirectoryName(file) is { Length: > 0 } folder)
-            {
-                Directory.CreateDirectory(folder);
-            }
-
-            // Replaced in one step, so that a crash cannot leave half a file.
-            File.WriteAllText(file + TemporarySuffix, JsonSerializer.Serialize(content, SettingsFileContext.Default.SettingsFile));
-            File.Move(file + TemporarySuffix, file, overwrite: true);
-
-            return true;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+        return SafeFile.TryWrite(file, JsonSerializer.Serialize(content, SettingsFileContext.Default.SettingsFile));
     }
 
     #endregion
 
     #region Private Methods
+
+    /// <exception cref="JsonException">The file is damaged.</exception>
+    private AppSettings Read()
+    {
+        try
+        {
+            using var stream = File.OpenRead(file);
+
+            return Convert(JsonSerializer.Deserialize(stream, SettingsFileContext.Default.SettingsFile));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // There is no file before the first change.
+            return new AppSettings();
+        }
+    }
 
     private static AppSettings Convert(SettingsFile? content)
     {
@@ -114,19 +121,6 @@ internal sealed class SettingsStore(string file)
     private static Quantity ParseQuantities(string? text, Quantity fallback)
     {
         return Enum.TryParse<Quantity>(text, out var value) && (value & ~Quantity.All) == Quantity.None ? value : fallback;
-    }
-
-    /// <summary>The next change would overwrite the file, which the user may want to repair.</summary>
-    private void KeepDamagedFile()
-    {
-        try
-        {
-            File.Copy(file, file + DamagedSuffix, overwrite: true);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Only a copy for the user. The app works without it.
-        }
     }
 
     #endregion

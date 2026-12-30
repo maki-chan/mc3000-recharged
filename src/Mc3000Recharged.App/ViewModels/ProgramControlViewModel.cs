@@ -226,6 +226,16 @@ internal sealed class ProgramControlViewModel : ObservableObject
 
     internal bool IsExpected(int slot, SlotSettings settings) => _expected.GetValueOrDefault(slot) == settings;
 
+    /// <summary>Warns after the settings of these slots were written that the charger can only start all slots at once.</summary>
+    internal string DescribeStart(IReadOnlyList<int> slots)
+    {
+        var text = slots.Count < _slots.Count
+            ? _localizer.Format(TextKey.StartsOtherSlots, _localizer.ListSlots(slots))
+            : _localizer[TextKey.StartsAllSlots];
+
+        return _monitor.IsSimulated ? text : $"{_localizer[TextKey.CompareWithDisplay]} {text}";
+    }
+
     /// <summary>
     /// Says what to do about the errors of these slots. An interrupted connection to a battery is different: the error can stay until
     /// the charger has noticed that the battery was taken out.

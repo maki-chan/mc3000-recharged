@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Presets;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.Tests.Support;
 using Mc3000Recharged.App.ViewModels;
@@ -113,12 +114,12 @@ public sealed class ResetSettingsTests
             using var otherFolder = new TemporaryFolder();
             new SettingsStore(otherFolder.SettingsFile).TrySave(new AppSettings());
             session.Settings.Change(_ => Changed);
-            var before = new AppSession(new SettingsStore(folder.SettingsFile), new TestConnector());
+            var before = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new TestConnector());
             OpenAdvanced(session, window);
 
             Click(window, Find<Button>(window, "RequestResetButton"));
             Click(window, Find<Button>(window, "ResetButton"));
-            var after = new AppSession(new SettingsStore(folder.SettingsFile), new TestConnector());
+            var after = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new TestConnector());
 
             before.Settings.Current.Should().Be(Changed);
             after.Settings.Current.Should().Be(new AppSettings());
@@ -229,6 +230,31 @@ public sealed class ResetSettingsTests
         });
     }
 
+    /// <summary>Resetting the app must never delete the presets, neither in the app nor in their file.</summary>
+    [Fact]
+    public Task Reset_WithPresets_KeepsAllOfThem()
+    {
+        return RunAsync((session, window, folder) =>
+        {
+            session.Settings.Change(_ => Changed with { Language = AppLanguage.English });
+            session.Presets.Add(new Preset("Eneloop AA", 2000, PresetDefaults.Create(TemperatureUnit.Celsius)));
+            session.Presets.Add(new Preset("Eneloop AAA", 800, PresetDefaults.Create(TemperatureUnit.Fahrenheit)));
+            var before = session.Presets.Presets.ToArray();
+            var content = File.ReadAllText(folder.PresetsFile);
+            OpenAdvanced(session, window);
+
+            Click(window, Find<Button>(window, "RequestResetButton"));
+            var warning = FindTexts(window);
+            Click(window, Find<Button>(window, "ResetButton"));
+
+            warning.Should().Contain(text => text != null && text.Contains("your presets are kept"));
+            session.Settings.Current.Should().Be(new AppSettings());
+            session.Presets.Presets.Should().Equal(before);
+            File.ReadAllText(folder.PresetsFile).Should().Be(content);
+            new PresetStore(folder.PresetsFile).Load().Should().Equal(before);
+        });
+    }
+
     [Fact]
     public Task Reset_ClickedOnce_OnlyWarns()
     {
@@ -268,7 +294,7 @@ public sealed class ResetSettingsTests
 
             Click(window, Find<Button>(window, "RequestResetButton"));
 
-            FindTexts(window).Should().Contain("Your current settings will be lost. This cannot be undone.");
+            FindTexts(window).Should().Contain("Your current settings will be lost, but your presets are kept. This cannot be undone.");
         });
     }
 
@@ -386,7 +412,7 @@ public sealed class ResetSettingsTests
         {
             using var folder = new TemporaryFolder();
             using var stop = new CancellationTokenSource();
-            var session = new AppSession(new SettingsStore(folder.SettingsFile), connector);
+            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), connector);
             ((RechargedApp?)Application.Current)?.Attach(session);
             var window = new MainWindow { DataContext = session.MainViewModel };
             window.Show();

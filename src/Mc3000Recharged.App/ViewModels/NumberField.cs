@@ -9,6 +9,12 @@ namespace Mc3000Recharged.App.ViewModels;
 /// <summary>A setting that is entered as a number.</summary>
 internal sealed class NumberField : SettingField
 {
+    #region Constants
+
+    private const string HintSeparator = ", ";
+
+    #endregion
+
     #region Fields
 
     /// <summary>What the user has entered, exactly as it was typed. Null if the text comes from the draft.</summary>
@@ -36,6 +42,9 @@ internal sealed class NumberField : SettingField
             }
         }
     }
+
+    /// <summary>True to always explain below the name which values are allowed, and not only after a mistake.</summary>
+    internal bool ShowsRange { get; init; }
 
     private ValueFormat Format => Setting.GetFormat(Draft.TemperatureUnit);
 
@@ -76,7 +85,22 @@ internal sealed class NumberField : SettingField
         return $"{format.FormatForReading(value, Localizer.Culture)} {format.Unit}".TrimEnd();
     }
 
-    private protected override string? GetGeneralHint() => CanEdit && Setting.ZeroText is { } key ? Localizer[key] : null;
+    private protected override string? GetGeneralHint()
+    {
+        if (!CanEdit)
+        {
+            return null;
+        }
+
+        var zero = Setting.ZeroText is { } key ? Localizer[key] : null;
+        var range = ShowsRange ? Draft.Wanted.Select(slot => slot.Settings.GetRange(Setting)).FirstOrDefault() : null;
+
+        // The text for 0 also says what it means, so the range does not have to mention it.
+        string?[] parts = [range is { } allowed ? Describe(allowed with { AllowsZero = false }) : null, zero];
+        var texts = parts.OfType<string>().ToArray();
+
+        return texts.Length > 0 ? string.Join(HintSeparator, texts) : null;
+    }
 
     private protected override string? FindError()
     {

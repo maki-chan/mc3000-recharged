@@ -205,7 +205,12 @@
                           Content="{DynamicResource Text.Cancel}"
                           Height="36"
                           Theme="{StaticResource NoticeActionTheme}" />
-                  <Button Name="ResetButton" Classes="stop filled" Command="{Binding ResetCommand}" Content="{DynamicResource Text.Reset}" />
+                  <Button Name="ResetButton" Classes="stop filled" Command="{Binding ResetCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                      <c:Icon VerticalAlignment="Center" Data="{StaticResource RotateCcwIcon}" Size="15" />
+                      <TextBlock Text="{DynamicResource Text.Reset}" />
+                    </StackPanel>
+                  </Button>
                 </StackPanel>
               </StackPanel>
             </DockPanel>

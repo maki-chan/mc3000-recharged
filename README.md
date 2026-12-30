@@ -143,6 +143,10 @@ The first command connects to a real charger by USB and only reads from it. Clos
 is no charger, or if the connection is lost, the application keeps trying to connect. The last values stay visible until
 then, but are dimmed. The battery type is the one that is set for the slot, because the charger does not detect it.
 
+The application can only be open once for each user, also with the simulated charger. If you start it again, it only
+tells you so. Close it before you use the command line program with the same charger, because both could receive
+the answers.
+
 The second command uses the simulated charger. `--speed` makes it run faster, and the time axis of the curves with it.
 Language, appearance, polling rate, and time range are stored on this computer and kept after a restart.
 
@@ -184,6 +188,16 @@ this case.**
 Click one or more slots to see their settings at the side. If the slots differ, a setting is shown as mixed and stays
 as it is until you enter a new value. With the simulated charger or in the test mode, the changes can be written to all
 selected slots at once. Writing does not start anything. The charger can only start and stop all four slots together.
+
+### Presets
+
+A preset is a complete program with a name, for example for one type of battery. Create it on the page "Presets", or save
+the settings of a slot with "Save as preset". At the side of the overview, a preset only fills in the settings, so that
+you can check them before you write them. "Use for slots…" on the page "Presets" writes them directly, but never to a
+running slot. **A preset does not know which battery is in the slot. Check the battery type before you start.**
+
+A slot shows the name of a preset as long as all settings are the same. Changing or deleting a preset does not change any
+slot. Presets are stored on this computer, and resetting the settings of the application does not delete them.
 
 ## Command line
 

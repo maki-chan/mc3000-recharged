@@ -50,6 +50,12 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
 
     internal event EventHandler? StateChanged;
 
+    /// <summary>
+    /// Raised whenever the settings of a slot were read or written, no matter for which part of the app. They are null if nobody knows
+    /// them after a failed attempt to write.
+    /// </summary>
+    internal event EventHandler<(int Slot, SlotSettings? Settings)>? SettingsReceived;
+
     #endregion
 
     #region Properties
@@ -106,7 +112,13 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
     }
 
     /// <exception cref="ChargerException">The settings could not be read.</exception>
-    internal async Task<SlotSettings> ReadSettingsAsync(int slot) => (await GetClient().ReadSettingsAsync(slot)).Settings;
+    internal async Task<SlotSettings> ReadSettingsAsync(int slot)
+    {
+        var settings = (await GetClient().ReadSettingsAsync(slot)).Settings;
+        SettingsReceived?.Invoke(this, (slot, settings));
+
+        return settings;
+    }
 
     /// <summary>Writes the settings if the slot still has the expected ones.</summary>
     /// <exception cref="SettingsChangedException">The slot has other settings than expected. Nothing was written.</exception>
@@ -114,7 +126,17 @@ internal sealed class ChargerMonitor(IChargerConnector connector, PollingRate po
     /// <exception cref="ChargerException">Nothing was written.</exception>
     internal async Task WriteSettingsAsync(int slot, SlotSettings expected, SlotSettings wanted)
     {
-        await GetClient(CanWrite).UpdateSettingsAsync(slot, current => current == expected ? wanted : throw new SettingsChangedException());
+        var client = GetClient(CanWrite);
+        SlotSettings? stored = null;
+
+        try
+        {
+            stored = await client.UpdateSettingsAsync(slot, current => current == expected ? wanted : throw new SettingsChangedException());
+        }
+        finally
+        {
+            SettingsReceived?.Invoke(this, (slot, stored));
+        }
     }
 
     /// <param name="expected">The settings that the user has last seen or written, by slot.</param>
