@@ -535,13 +535,21 @@ public sealed class Mc3000ClientTests
     public async Task ReadLiveAsync_UnitChangedAndSettingsRead_UsesNewUnitAtOnce()
     {
         var charger = new SimulatedCharger();
-        await using var client = await Mc3000Client.ConnectAsync(charger, new Mc3000ClientOptions { TimeProvider = new FakeTimeProvider() });
+        var unitCount = 0;
+        var transport = new AnswerInterceptor(
+            charger, response => unitCount += response[ResponseLayout.Command] == (byte)ChargerCommand.ReadSystem ? 1 : 0);
+        await using var client = await Mc3000Client.ConnectAsync(transport, new Mc3000ClientOptions { TimeProvider = new FakeTimeProvider() });
+        await client.ReadLiveAsync(0);
         charger.TemperatureUnit = TemperatureUnit.Fahrenheit;
         await client.ReadSettingsAsync(0);
+        var countBefore = unitCount;
 
         var data = await client.ReadLiveAsync(0);
 
         (data.TemperatureUnit, data.BatteryTemperatureC).Should().Be((TemperatureUnit.Fahrenheit, 23));
+
+        // The settings already contain the new unit, so the client does not have to ask for it again.
+        unitCount.Should().Be(countBefore);
     }
 
     [Theory]
