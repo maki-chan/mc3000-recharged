@@ -54,6 +54,14 @@
         <Setter Property="IsVisible" Value="False" />
       </Style>
     </Style>
+    <Style Selector="DockPanel#TransferResult > c|Icon">
+      <Setter Property="Data" Value="{StaticResource CircleCheckIcon}" />
+      <Setter Property="Foreground" Value="{DynamicResource FinishedBrush}" />
+      <Style Selector="^.failed">
+        <Setter Property="Data" Value="{StaticResource TriangleAlertIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+      </Style>
+    </Style>
     <Style Selector="ToggleButton#MorePresetSettings">
       <Style Selector="^ c|Icon">
         <Setter Property="Data" Value="{StaticResource ChevronRightIcon}" />
@@ -95,6 +103,70 @@
             <c:Icon Margin="10,0,0,0" VerticalAlignment="Center" Data="{StaticResource SearchIcon}" Foreground="{DynamicResource MutedTextBrush}" Size="15" />
           </TextBox.InnerLeftContent>
         </TextBox>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" Spacing="8">
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Name="ImportButton" Classes="outlined" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="6,0" Click="OnImportClick">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource FileInputIcon}" Size="15" />
+                <TextBlock Text="{DynamicResource Text.ImportPresets}" />
+              </StackPanel>
+            </Button>
+            <Button Name="ExportButton"
+                    Grid.Column="1"
+                    Classes="outlined"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Padding="6,0"
+                    IsEnabled="{Binding CanExport}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource FileOutputIcon}" Size="15" />
+                <TextBlock Text="{DynamicResource Text.ExportPresets}" />
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource ChevronDownIcon}" />
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout FlyoutPresenterClasses="menu" Placement="TopEdgeAlignedLeft">
+                  <StackPanel Width="280" Spacing="2">
+                    <Button Name="ExportSelectedButton"
+                            Theme="{StaticResource MenuActionTheme}"
+                            Click="OnExportSelectedClick"
+                            AutomationProperties.HelpText="{Binding ExportSelectedText}"
+                            AutomationProperties.Name="{DynamicResource Text.ExportSelected}"
+                            IsEnabled="{Binding CanExportSelected}">
+                      <DockPanel HorizontalSpacing="10">
+                        <c:Icon DockPanel.Dock="Left" VerticalAlignment="Center" Data="{StaticResource FileIcon}" Size="16" />
+                        <StackPanel>
+                          <TextBlock Text="{DynamicResource Text.ExportSelected}" />
+                          <TextBlock Classes="muted hint" Text="{Binding ExportSelectedText}" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </DockPanel>
+                    </Button>
+                    <Button Name="ExportAllButton"
+                            Theme="{StaticResource MenuActionTheme}"
+                            Click="OnExportAllClick"
+                            AutomationProperties.HelpText="{Binding ExportAllText}"
+                            AutomationProperties.Name="{DynamicResource Text.ExportAll}"
+                            IsEnabled="{Binding CanExport}">
+                      <DockPanel HorizontalSpacing="10">
+                        <c:Icon DockPanel.Dock="Left" VerticalAlignment="Center" Data="{StaticResource FilesIcon}" Size="16" />
+                        <StackPanel>
+                          <TextBlock Text="{DynamicResource Text.ExportAll}" />
+                          <TextBlock Classes="muted hint" Text="{Binding ExportAllText}" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </DockPanel>
+                    </Button>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </Grid>
+          <DockPanel Name="TransferResult"
+                     Margin="6,0,0,0"
+                     HorizontalSpacing="6"
+                     IsVisible="{Binding TransferText, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <c:Icon DockPanel.Dock="Left" VerticalAlignment="Top" Classes.failed="{Binding HasTransferFailed}" />
+            <TextBlock Classes="small" AutomationProperties.LiveSetting="Polite" Text="{Binding TransferText}" TextWrapping="Wrap" />
+          </DockPanel>
+        </StackPanel>
         <DockPanel DockPanel.Dock="Bottom"
                    Margin="6,10,0,0"
                    HorizontalSpacing="6"

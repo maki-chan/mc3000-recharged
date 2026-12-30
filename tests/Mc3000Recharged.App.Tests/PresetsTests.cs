@@ -1,3 +1,4 @@
+using System.Text;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -300,6 +301,19 @@ public sealed class PresetsTests
             page.UseCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             buttons.AddRange(FindButtons(window.GetVisualDescendants().OfType<PresetSlotsDialog>().Single()));
+            page.SlotsDialog.CloseCommand.Execute(null);
+            Click(window, Find<Button>(window, "ExportButton"));
+            var menu = FindButtons((Visual)(Find<Button>(window, "ExportButton").Flyout as Flyout)!.Content!);
+            buttons.AddRange(menu);
+
+            // A closed menu has no texts any more.
+            var menuNames = menu.Select(button => ControlAutomationPeer.CreatePeerForElement(button).GetName()).ToArray();
+            Find<Button>(window, "ExportButton").Flyout!.Hide();
+            var file = Encoding.UTF8.GetBytes(PresetFormat.Write([new Preset("B", 0, Settings)]));
+            await page.ImportAsync("b.json", () => Task.FromResult<Stream>(new MemoryStream(file)));
+            Dispatcher.UIThread.RunJobs();
+            buttons.AddRange(FindButtons(window.GetVisualDescendants().OfType<PresetImportDialog>().Single()));
+            page.ImportDialog.CloseCommand.Execute(null);
             session.MainViewModel.Monitor.SlotSettings.SaveAsPresetCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             buttons.AddRange(FindButtons(window.GetVisualDescendants().OfType<SavePresetDialog>().Single()));
@@ -312,8 +326,10 @@ public sealed class PresetsTests
             Dispatcher.UIThread.RunJobs();
             buttons.AddRange(FindButtons(window.GetVisualDescendants().OfType<SettingsDialog>().Single()).Where(button => button is not ToggleButton));
 
-            buttons.Should().HaveCountGreaterThan(15).And.Contain(button => button.Name == "ResetButton");
-            buttons.Where(button => string.IsNullOrEmpty(ControlAutomationPeer.CreatePeerForElement(button).GetName()))
+            buttons.Should().HaveCountGreaterThan(20).And.Contain(button => button.Name == "ResetButton")
+                .And.Contain(button => button.Name == "ExportAllButton").And.Contain(button => button.Name == "ConfirmImportButton");
+            menuNames.Should().Equal("Selected preset…", "All presets…");
+            buttons.Except(menu).Where(button => string.IsNullOrEmpty(ControlAutomationPeer.CreatePeerForElement(button).GetName()))
                 .Select(button => button.Name ?? "?").Should().BeEmpty();
             buttons.Where(button => !button.GetVisualDescendants().OfType<Icon>().Any()).Select(button => button.Content as string)
                 .Should().BeSubsetOf(["Cancel", "Close", "Done"]);

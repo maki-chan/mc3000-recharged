@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls.Platform;
 using Avalonia.Headless;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -19,6 +20,9 @@ internal static class TestApp
 
     internal static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>The file dialogs. Each test has to set the choice that it needs.</summary>
+    internal static readonly TestStorage Storage = new();
+
     private static readonly Lazy<HeadlessUnitTestSession> Session = new(() => HeadlessUnitTestSession.StartNew(typeof(TestApp)));
 
     #endregion
@@ -32,7 +36,9 @@ internal static class TestApp
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .WithInterFont()
-            .AfterPlatformServicesSetup(_ => AvaloniaLocator.CurrentMutable.Bind<IPlatformSettings>().ToConstant(new TestPlatformSettings()));
+            .AfterPlatformServicesSetup(_ => AvaloniaLocator.CurrentMutable
+                .Bind<IPlatformSettings>().ToConstant(new TestPlatformSettings())
+                .Bind<IStorageProviderFactory>().ToConstant(Storage));
     }
 
     #endregion

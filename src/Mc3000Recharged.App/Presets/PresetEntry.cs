@@ -90,10 +90,9 @@ internal sealed record PresetEntry
         };
     }
 
-    /// <summary>Returns null if the name is missing or a value is not allowed.</summary>
-    internal Preset? ToPreset()
+    /// <summary>Nothing is checked, see <see cref="Preset.IsAllowed"/>.</summary>
+    internal Preset ToPreset()
     {
-        var name = Name.Trim();
         var settings = new SlotSettings
         {
             BatteryType = BatteryType,
@@ -117,11 +116,8 @@ internal sealed record PresetEntry
             TemperatureUnit = TemperatureUnit,
             CutTimeMinutes = TimeLimitMinutes,
         };
-        var isValid = name.Length is > 0 and <= Preset.MaximumNameLength
-            && NominalCapacityMah is >= 0 and <= Preset.MaximumNominalCapacityMah
-            && SettingsValidator.Validate(settings).Count == 0;
 
-        return isValid ? new Preset(name, NominalCapacityMah, settings) : null;
+        return new Preset(Name.Trim(), NominalCapacityMah, settings);
     }
 
     #endregion

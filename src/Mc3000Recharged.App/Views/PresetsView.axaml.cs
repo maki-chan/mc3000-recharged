@@ -2,7 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Extensions;
+using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.App.ViewModels;
 
 namespace Mc3000Recharged.App.Views;
@@ -10,6 +14,19 @@ namespace Mc3000Recharged.App.Views;
 /// <summary>The list of the presets, and the values of the selected one.</summary>
 internal sealed partial class PresetsView : UserControl
 {
+    #region Constants
+
+    private const string FileExtension = "json";
+
+    #endregion
+
+    #region Fields
+
+    /// <summary>True while the user chooses a file. Not every system blocks the window behind that dialog.</summary>
+    private bool _isChoosingFile;
+
+    #endregion
+
     #region Constructors
 
     public PresetsView()
@@ -52,6 +69,87 @@ internal sealed partial class PresetsView : UserControl
                 break;
         }
     }
+
+    private void OnImportClick(object? sender, RoutedEventArgs e) => ChooseFileAsync(ImportAsync).EndAppOnError();
+
+    private void OnExportSelectedClick(object? sender, RoutedEventArgs e) => Export(isOnlySelected: true);
+
+    private void OnExportAllClick(object? sender, RoutedEventArgs e) => Export(isOnlySelected: false);
+
+    private void Export(bool isOnlySelected)
+    {
+        ExportButton.Flyout?.Hide();
+        ChooseFileAsync((page, storage) => ExportAsync(page, storage, isOnlySelected)).EndAppOnError();
+    }
+
+    private async Task ChooseFileAsync(Func<PresetsViewModel, IStorageProvider, Task> action)
+    {
+        if (_isChoosingFile || DataContext is not PresetsViewModel page || TopLevel.GetTopLevel(this) is not { StorageProvider: var storage })
+        {
+            return;
+        }
+
+        _isChoosingFile = true;
+
+        try
+        {
+            await action(page, storage);
+        }
+        finally
+        {
+            _isChoosingFile = false;
+        }
+    }
+
+    private async Task ImportAsync(PresetsViewModel page, IStorageProvider storage)
+    {
+        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = FindText(TextKey.ImportPresetsTitle),
+            FileTypeFilter = [CreateFileType()],
+        });
+
+        if (files is [var file, ..])
+        {
+            await page.ImportAsync(file.Name, file.OpenReadAsync);
+        }
+    }
+
+    private async Task ExportAsync(PresetsViewModel page, IStorageProvider storage, bool isOnlySelected)
+    {
+        var (presets, fileName) = page.PrepareExport(isOnlySelected);
+
+        if (presets.Count == 0)
+        {
+            return;
+        }
+
+        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = FindText(TextKey.ExportPresets),
+            SuggestedFileName = $"{fileName}.{FileExtension}",
+            DefaultExtension = FileExtension,
+            FileTypeChoices = [CreateFileType()],
+            ShowOverwritePrompt = true,
+        });
+
+        if (file is not null)
+        {
+            await page.ExportAsync(presets, file.Name, file.TryGetLocalPath(), file.OpenWriteAsync);
+        }
+    }
+
+    private FilePickerFileType CreateFileType()
+    {
+        return new FilePickerFileType(FindText(TextKey.PresetFiles))
+        {
+            Patterns = [$"*.{FileExtension}"],
+            MimeTypes = ["application/json"],
+            AppleUniformTypeIdentifiers = ["public.json"],
+        };
+    }
+
+    private string FindText(TextKey key) => this.TryFindResource(Localizer.ResourcePrefix + key, out var text) && text is string known ? known : "";
 
     private void Duplicate(object? item)
     {

@@ -56,6 +56,31 @@ public sealed class PresetServiceTests
         problems.Should().Equal(TextKey.PresetNameExists, null, TextKey.PresetNameMissing, null);
     }
 
+    /// <summary>A copy of a copy counts on, exactly like another copy of the first one.</summary>
+    [Theory]
+    [InlineData("NiMH", "NiMH (4)")]
+    [InlineData("nimh (2)", "nimh (4)")]
+    [InlineData("NiMH (3)", "NiMH (4)")]
+    [InlineData("NiMH (7)", "NiMH (4)")]
+    [InlineData("NiMH (2) (2)", "NiMH (4)")]
+    [InlineData("NiMH (5)", "NiMH (5)")]
+    [InlineData("Set 2", "Set 2 (2)")]
+    [InlineData("NiMH (AA)", "NiMH (AA) (2)")]
+    [InlineData("(2)", "(2) (2)")]
+    public void CreateName_NameExists_UsesNextFreeNumber(string name, string expected)
+    {
+        using var folder = new TemporaryFolder();
+        var service = new PresetService(new PresetStore(folder.PresetsFile));
+        string[] names = ["NiMH", "NiMH (2)", "NiMH (3)", "NiMH (7)", "NiMH (2) (2)", "Set 2", "NiMH (AA)", "(2)"];
+        service.Import([.. names.Select(x => (new Preset(x, 0, Settings), (Preset?)null))]);
+        var saved = service.Presets.Select(preset => preset.Name).ToArray();
+
+        var result = service.CreateName(name);
+
+        saved.Should().Equal(names);
+        result.Should().Be(expected);
+    }
+
     [Fact]
     public void CreateName_LongNameExists_StaysUniqueAndShortEnough()
     {

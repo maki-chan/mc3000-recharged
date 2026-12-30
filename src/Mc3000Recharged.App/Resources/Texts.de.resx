@@ -819,4 +819,100 @@
   <data name="PresetNeedsSameSettings" xml:space="preserve">
     <value>Die ausgewählten Slots haben verschiedene Einstellungen.</value>
   </data>
+  <data name="ImportPresets" xml:space="preserve">
+    <value>Importieren…</value>
+  </data>
+  <data name="ImportPresetsTitle" xml:space="preserve">
+    <value>Voreinstellungen importieren</value>
+  </data>
+  <data name="ImportCount" xml:space="preserve">
+    <value>{0} importieren</value>
+  </data>
+  <data name="Imported" xml:space="preserve">
+    <value>{0} importiert.</value>
+  </data>
+  <data name="ImportHint" xml:space="preserve">
+    <value>Die Werte liegen innerhalb der Grenzen des Ladegeräts, aber niemand weiß, ob sie zu deinem Akku passen. Prüfe sie vor dem Start.</value>
+  </data>
+  <data name="ImportNotReadable" xml:space="preserve">
+    <value>Die Datei konnte nicht gelesen werden.</value>
+  </data>
+  <data name="ImportNoPresets" xml:space="preserve">
+    <value>Diese Datei enthält keine Voreinstellungen dieser App.</value>
+  </data>
+  <data name="ImportNewerApp" xml:space="preserve">
+    <value>Eine neuere Version der App hat diese Datei erstellt. Diese Version kann sie nicht importieren.</value>
+  </data>
+  <data name="ImportKnown" xml:space="preserve">
+    <value>Diese Voreinstellung hast du schon.</value>
+  </data>
+  <data name="ImportReplaces" xml:space="preserve">
+    <value>Ersetzt deine Voreinstellung: {0}</value>
+  </data>
+  <data name="ImportLosesChanges" xml:space="preserve">
+    <value>Deine nicht gespeicherten Änderungen daran gehen verloren.</value>
+  </data>
+  <data name="ImportRenamed" xml:space="preserve">
+    <value>Den Namen gibt es schon. Der neue Name ist „{0}“.</value>
+  </data>
+  <data name="ImportRejected" xml:space="preserve">
+    <value>Nicht möglich</value>
+  </data>
+  <data name="NameConflict" xml:space="preserve">
+    <value>Den Namen gibt es schon</value>
+  </data>
+  <data name="KeepBoth" xml:space="preserve">
+    <value>Beide behalten</value>
+  </data>
+  <data name="ReplacePreset" xml:space="preserve">
+    <value>Ersetzen</value>
+  </data>
+  <data name="PresetWithoutName" xml:space="preserve">
+    <value>Ohne Namen</value>
+  </data>
+  <data name="RejectedUnreadable" xml:space="preserve">
+    <value>Ein Wert fehlt oder ist unbekannt.</value>
+  </data>
+  <data name="RejectedName" xml:space="preserve">
+    <value>Der Name fehlt, hat mehr als {0} Zeichen oder enthält nicht darstellbare.</value>
+  </data>
+  <data name="RejectedBattery" xml:space="preserve">
+    <value>Die App kann noch keine Einstellungen für {0} schreiben.</value>
+  </data>
+  <data name="RejectedValue" xml:space="preserve">
+    <value>{0}: {1}. {2}</value>
+  </data>
+  <data name="RejectedValues" xml:space="preserve">
+    <value>Ein Wert ist nicht erlaubt.</value>
+  </data>
+  <data name="ExportPresets" xml:space="preserve">
+    <value>Exportieren</value>
+  </data>
+  <data name="ExportSelected" xml:space="preserve">
+    <value>Ausgewählte Voreinstellung…</value>
+  </data>
+  <data name="ExportAll" xml:space="preserve">
+    <value>Alle Voreinstellungen…</value>
+  </data>
+  <data name="ExportWithoutChanges" xml:space="preserve">
+    <value>Nicht gespeicherte Änderungen fehlen.</value>
+  </data>
+  <data name="Exported" xml:space="preserve">
+    <value>{0} nach „{1}“ exportiert.</value>
+  </data>
+  <data name="ExportFailed" xml:space="preserve">
+    <value>„{0}“ konnte nicht geschrieben werden.</value>
+  </data>
+  <data name="ExportToAppFolder" xml:space="preserve">
+    <value>Die App braucht diesen Ordner für ihre eigenen Dateien. Wähle einen anderen.</value>
+  </data>
+  <data name="PresetFiles" xml:space="preserve">
+    <value>Voreinstellungen</value>
+  </data>
+  <data name="OnePreset" xml:space="preserve">
+    <value>1 Voreinstellung</value>
+  </data>
+  <data name="PresetCount" xml:space="preserve">
+    <value>{0} Voreinstellungen</value>
+  </data>
 </root>

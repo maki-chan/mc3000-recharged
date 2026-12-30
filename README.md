@@ -199,6 +199,11 @@ running slot. **A preset does not know which battery is in the slot. Check the b
 A slot shows the name of a preset as long as all settings are the same. Changing or deleting a preset does not change any
 slot. Presets are stored on this computer, and resetting the settings of the application does not delete them.
 
+"Export" saves the selected preset or all of them as a JSON file, for example as a backup or for another computer.
+"Import…" first shows what is in such a file. You select the presets, and decide for each name that already exists
+whether to keep both or to replace yours. Presets with values that the charger does not allow are not imported.
+**The application cannot know whether imported values fit your battery. Check them before you start.**
+
 ## Command line
 
 ```
