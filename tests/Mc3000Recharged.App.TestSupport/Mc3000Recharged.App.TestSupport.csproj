@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <!-- Only for TestPlatformSettings. There is no public way to set the time for a double-click. Avalonia warns about this option. -->
+    <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
+    <NoWarn>$(NoWarn);AVA3001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Mc3000Recharged.App\Mc3000Recharged.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mc3000Recharged.App.ChartTests" />
+    <InternalsVisibleTo Include="Mc3000Recharged.App.SlotTests" />
+    <InternalsVisibleTo Include="Mc3000Recharged.App.Tests" />
+  </ItemGroup>
+
+</Project>

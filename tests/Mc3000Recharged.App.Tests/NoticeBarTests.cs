@@ -5,7 +5,7 @@ using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Controls;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Localization;
-using Mc3000Recharged.App.Tests.Support;
+using Mc3000Recharged.App.TestSupport;
 using Mc3000Recharged.App.ViewModels;
 using Mc3000Recharged.App.Views;
 using Mc3000Recharged.Core.Client;

@@ -1,6 +1,6 @@
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Settings;
-using Mc3000Recharged.App.Tests.Support;
+using Mc3000Recharged.App.TestSupport;
 using Mc3000Recharged.Core.Enums;
 
 namespace Mc3000Recharged.App.Tests;

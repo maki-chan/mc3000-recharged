@@ -9,7 +9,7 @@ using Avalonia.VisualTree;
 using Mc3000Recharged.App.Controls;
 using Mc3000Recharged.App.Presets;
 using Mc3000Recharged.App.Settings;
-using Mc3000Recharged.App.Tests.Support;
+using Mc3000Recharged.App.TestSupport;
 using Mc3000Recharged.App.ViewModels;
 using Mc3000Recharged.App.Views;
 
