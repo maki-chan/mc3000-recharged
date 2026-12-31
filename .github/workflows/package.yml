@@ -20,8 +20,14 @@ env:
   AVALONIA_TELEMETRY_OPTOUT: 1
 
 jobs:
+  # First, so that there are no packages if it fails.
+  check-code:
+    name: Code
+    uses: ./.github/workflows/check-code.yml
+
   package:
     name: ${{ matrix.runtime }}
+    needs: check-code
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:

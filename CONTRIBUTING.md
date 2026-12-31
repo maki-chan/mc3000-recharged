@@ -24,7 +24,7 @@ Open an issue and discuss the idea before you write code. This avoids work on ch
 3. Add or update tests where possible, and run the checks below.
 4. Open a pull request to `main` and describe how you tested the change.
 
-GitHub builds and tests every pull request on Windows, Linux and macOS, and `main` again after the merge. All checks must succeed.
+GitHub builds and tests every pull request on Windows, Linux and macOS, and `main` again after the merge. In every pull request, it also checks the format and runs the inspections of Rider. All checks must succeed.
 
 Pull requests are merged with a merge commit, never squashed or rebased. This keeps your commits and their signatures as they are, so tidy them up before the merge. If `main` has changed in the meantime and there are conflicts, rebase your branch. Delete the branch after the merge.
 
@@ -96,7 +96,7 @@ The version comes from the latest Git tag and is set by [MinVer](https://github.
 
 Only the maintainer creates releases:
 
-1. If the packages or their contents have changed, start the workflow `Package` by hand on GitHub. It builds and starts the programs on Windows, Linux and macOS without creating a release. For Windows and Linux with ARM processors, this is the only check before the tag, because pull requests are not tested there.
+1. If the packages or their contents have changed, start the workflow `Package` by hand on GitHub. It checks the code, and builds and starts the programs on Windows, Linux and macOS without creating a release. For Windows and Linux with ARM processors, this is the only check before the tag, because pull requests are not tested there.
 2. Create a signed tag on a commit of `main` and push it. Versions with a suffix, such as `v0.2.0-beta.1`, become pre-releases.
 
    ```
@@ -104,7 +104,7 @@ Only the maintainer creates releases:
    git push origin v0.1.0
    ```
 
-3. GitHub checks the signature of the tag, runs the tests on Windows and Linux (x64 and ARM64) and on macOS, builds the packages of the app and of the command line program on each of them, records [where they were built](README.md#check-where-a-package-was-built) and creates a draft of the release with the checksums in `SHA256SUMS`. The names of the Windows packages end with `-unsigned`.
+3. GitHub checks the signature of the tag and the format and inspections of the code, runs the tests on Windows and Linux (x64 and ARM64) and on macOS, builds the packages of the app and of the command line program on each of them, records [where they were built](README.md#check-where-a-package-was-built) and creates a draft of the release with the checksums in `SHA256SUMS`. The names of the Windows packages end with `-unsigned`.
 4. Create the signed Windows packages. Download `SHA256SUMS` and the four `-unsigned` packages from the draft and connect SimplySign Desktop, which makes the certificate from Certum available to Windows. The first command shows its thumbprint, which the second one needs:
 
    ```
