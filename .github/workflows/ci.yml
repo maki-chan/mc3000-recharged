@@ -43,10 +43,6 @@ jobs:
       - name: Build
         run: dotnet build
 
-      - name: Check format
-        if: runner.os == 'Linux'
-        run: dotnet format --verify-no-changes --no-restore
-
       - name: Test
         if: runner.os != 'Linux'
         run: dotnet test --no-build
@@ -65,8 +61,3 @@ jobs:
           path: artifacts/coverage/report
           if-no-files-found: ignore
           retention-days: 14
-
-      - name: Inspect code
-        if: runner.os == 'Linux'
-        shell: pwsh
-        run: ./build/Inspect-Code.ps1

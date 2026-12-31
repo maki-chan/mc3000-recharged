@@ -1,0 +1,48 @@
+name: Check code
+
+# Checks the format and the inspections, but does not run any test. It does not run on main, because every change has already passed it
+# in its pull request. The packages need it too, so that no release is built from code with warnings.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-code-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+  # Otherwise, the build tools of Avalonia send usage data.
+  AVALONIA_TELEMETRY_OPTOUT: 1
+
+jobs:
+  check-code:
+    # The rules for main require this name, so change it there too.
+    name: Check code
+    # Once is enough, because the result is the same on every system.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # MinVer needs the history to find the last version tag.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build
+
+      - name: Check format
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Inspect code
+        shell: pwsh
+        run: ./build/Inspect-Code.ps1
