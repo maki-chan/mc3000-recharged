@@ -1458,7 +1458,7 @@ public sealed class SlotSettingsTests
 
             try
             {
-                await TestApp.WaitUntilAsync(() => session.MainViewModel.Monitor.Slots.All(slot => slot.HasResistance));
+                await TestApp.WaitForValuesAsync(session);
                 await TestApp.WaitUntilAsync(() => !session.MainViewModel.Monitor.ProgramControl.IsWaiting);
                 await test(session, window);
             }

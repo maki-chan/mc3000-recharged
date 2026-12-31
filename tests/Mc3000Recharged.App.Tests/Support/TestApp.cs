@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Mc3000Recharged.App.Controls;
+using Mc3000Recharged.Core.Enums;
 
 namespace Mc3000Recharged.App.Tests.Support;
 
@@ -34,7 +35,13 @@ internal static class TestApp
     {
         return AppBuilder.Configure<RechargedApp>()
             .UseSkia()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions
+            {
+                UseHeadlessDrawing = false,
+
+                // Skia draws in this format. With the default one, it would have to convert every pixel of every frame.
+                FrameBufferFormat = PixelFormat.Bgra8888,
+            })
             .WithInterFont()
             .AfterPlatformServicesSetup(_ => AvaloniaLocator.CurrentMutable
                 .Bind<IPlatformSettings>().ToConstant(new TestPlatformSettings())
@@ -58,6 +65,18 @@ internal static class TestApp
                 return true;
             },
             CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Waits until all slots show values. Reads them with the highest rate until then, because a round through all slots takes a second
+    /// with the usual one, and more than a hundred tests begin this way. After that, the rate is the same as before.
+    /// </summary>
+    internal static async Task WaitForValuesAsync(AppSession session)
+    {
+        var rate = session.Monitor.PollingRate;
+        session.Monitor.PollingRate = PollingRate.HighestResolution;
+        await WaitUntilAsync(() => session.MainViewModel.Monitor.Slots.All(slot => slot.HasResistance));
+        session.Monitor.PollingRate = rate;
     }
 
     /// <summary>Waits without blocking the user interface.</summary>

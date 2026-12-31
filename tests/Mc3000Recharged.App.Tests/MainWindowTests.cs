@@ -26,9 +26,9 @@ public sealed class MainWindowTests
     [Fact]
     public Task Window_SimulatedCharger_ShowsLiveValuesOfAllSlots()
     {
-        return RunAsync(new TestConnector(), async (_, window) =>
+        return RunAsync(new TestConnector(), async (session, window) =>
         {
-            await WaitForValuesAsync(window);
+            await TestApp.WaitForValuesAsync(session);
 
             var cards = window.GetVisualDescendants().OfType<SlotCard>().Select(FindTexts).ToArray();
 
@@ -60,9 +60,9 @@ public sealed class MainWindowTests
     public Task Window_RealCharger_IsNotCalledSimulated()
     {
         // The simulator only stands in for the real charger here.
-        return RunAsync(new TestConnector { IsSimulated = false }, async (_, window) =>
+        return RunAsync(new TestConnector { IsSimulated = false }, async (session, window) =>
         {
-            await WaitForValuesAsync(window);
+            await TestApp.WaitForValuesAsync(session);
 
             var texts = FindTexts(window);
 
@@ -75,7 +75,7 @@ public sealed class MainWindowTests
     {
         return RunAsync(new TestConnector(), async (session, window) =>
         {
-            await WaitForValuesAsync(window);
+            await TestApp.WaitForValuesAsync(session);
 
             session.MainViewModel.Settings.SelectedLanguage = session.MainViewModel.Settings.Languages[1];
             Dispatcher.UIThread.RunJobs();
@@ -256,7 +256,7 @@ public sealed class MainWindowTests
 
         return RunAsync(connector, async (session, window) =>
         {
-            await WaitForValuesAsync(window);
+            await TestApp.WaitForValuesAsync(session);
             var readings = 0;
             session.Monitor.ReadingReceived += (_, _) => readings++;
 
@@ -273,9 +273,9 @@ public sealed class MainWindowTests
     {
         var connector = new TestConnector();
 
-        return RunAsync(connector, async (session, window) =>
+        return RunAsync(connector, async (session, _) =>
         {
-            await WaitForValuesAsync(window);
+            await TestApp.WaitForValuesAsync(session);
 
             connector.Charger.DropNextResponses(1);
             await TestApp.WaitUntilAsync(() => session.MainViewModel.WarningText is not null);
@@ -294,7 +294,7 @@ public sealed class MainWindowTests
 
         return RunAsync(connector, async (session, window) =>
         {
-            await WaitForValuesAsync(window);
+            await TestApp.WaitForValuesAsync(session);
 
             var temperature = session.MainViewModel.ChargerTemperatureText;
             connector.Unplug();
@@ -334,7 +334,7 @@ public sealed class MainWindowTests
 
         return RunAsync(connector, async (session, window) =>
         {
-            await WaitForValuesAsync(window);
+            await TestApp.WaitForValuesAsync(session);
             var before = FindTexts(window);
 
             connector.Unplug();
@@ -381,13 +381,6 @@ public sealed class MainWindowTests
                 window.Close();
             }
         });
-    }
-
-    private static Task WaitForValuesAsync(MainWindow window)
-    {
-        var slots = ((MainViewModel?)window.DataContext)?.Monitor.Slots ?? [];
-
-        return TestApp.WaitUntilAsync(() => slots.All(slot => slot.HasResistance));
     }
 
     private static IEnumerable<RadioButton> FindRadioButtons(Visual visual) => visual.GetVisualDescendants().OfType<RadioButton>();

@@ -603,7 +603,7 @@ public sealed class OverviewChartTests
 
             try
             {
-                await TestApp.WaitUntilAsync(() => session.MainViewModel.Monitor.Slots.All(slot => slot.HasResistance));
+                await TestApp.WaitForValuesAsync(session);
 
                 await test(session, session.MainViewModel.Monitor, window);
             }
