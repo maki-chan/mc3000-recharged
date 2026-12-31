@@ -21,7 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Mc3000Recharged.App.ChartTests" />
+    <InternalsVisibleTo Include="Mc3000Recharged.App.SlotTests" />
     <InternalsVisibleTo Include="Mc3000Recharged.App.Tests" />
+    <InternalsVisibleTo Include="Mc3000Recharged.App.TestSupport" />
   </ItemGroup>
 
 </Project>

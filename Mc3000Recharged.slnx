@@ -5,7 +5,10 @@
     <Project Path="src/Mc3000Recharged.Core/Mc3000Recharged.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Mc3000Recharged.App.ChartTests/Mc3000Recharged.App.ChartTests.csproj" />
+    <Project Path="tests/Mc3000Recharged.App.SlotTests/Mc3000Recharged.App.SlotTests.csproj" />
     <Project Path="tests/Mc3000Recharged.App.Tests/Mc3000Recharged.App.Tests.csproj" />
+    <Project Path="tests/Mc3000Recharged.App.TestSupport/Mc3000Recharged.App.TestSupport.csproj" />
     <Project Path="tests/Mc3000Recharged.Cli.Tests/Mc3000Recharged.Cli.Tests.csproj" />
     <Project Path="tests/Mc3000Recharged.Core.Tests/Mc3000Recharged.Core.Tests.csproj" />
   </Folder>

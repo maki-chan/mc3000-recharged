@@ -6,7 +6,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mc3000Recharged.App.Settings;
-using Mc3000Recharged.App.Tests.Support;
+using Mc3000Recharged.App.TestSupport;
 
 namespace Mc3000Recharged.App.Tests;
 

@@ -9,7 +9,7 @@ using Avalonia.VisualTree;
 using Mc3000Recharged.App.Controls;
 using Mc3000Recharged.App.Presets;
 using Mc3000Recharged.App.Settings;
-using Mc3000Recharged.App.Tests.Support;
+using Mc3000Recharged.App.TestSupport;
 using Mc3000Recharged.App.ViewModels;
 using Mc3000Recharged.App.Views;
 
@@ -226,7 +226,7 @@ public sealed class SidebarTests
 
             try
             {
-                await TestApp.WaitUntilAsync(() => session.MainViewModel.Monitor.Slots.All(slot => slot.HasResistance));
+                await TestApp.WaitForValuesAsync(session);
 
                 await test(session.MainViewModel.Monitor, window);
             }

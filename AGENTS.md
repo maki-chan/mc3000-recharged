@@ -27,6 +27,9 @@ Wrong charging values can damage batteries and cause fires. These rules have no 
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the app, which run its windows without a screen |
+| `tests/Mc3000Recharged.App.ChartTests` | The same for everything about the charts |
+| `tests/Mc3000Recharged.App.SlotTests` | The same for the settings of the slots, and for starting and stopping |
+| `tests/Mc3000Recharged.App.TestSupport` | `TestApp`, the simulated connection and other helpers for the three projects with tests of the app. Contains no tests |
 | `build/Create-Package.ps1` | Builds, tries out and packs the app (`mc3000`) and the command line program (`mc3000-cli`) for one system. `Info.plist` describes the app for macOS |
 | `build/Sign-WindowsPackages.ps1` | Creates the signed Windows packages of a release from the `-unsigned` ones in its draft. Only the maintainer can run it, because it needs the certificate |
 | `build/Check-Coverage.ps1` | Runs all tests and checks how much of the code they reach |
@@ -120,6 +123,7 @@ The build, `dotnet format`, the tests and the inspections find most violations. 
 - Show values that are no longer updated differently from current ones.
 - Move things only briefly when something changes, never all the time, and not at all if the system has switched off animations (`SystemMotion`). Numbers never wait for a movement.
 - Tests of windows use `TestApp` and a temporary folder. They must never read or write the settings of the user. `TestApp` also decides whether animations are on and counts two clicks at the same position as a double-click, so that the tests do not depend on the system or the speed of the computer.
+- All tests of windows in one project share one thread, so they run one after the other. Only different projects run at the same time. Therefore, the tests of the app are split into three projects that take about equally long. Keep it that way when you add tests. If a test needs the values of all slots, begin it with `TestApp.WaitForValuesAsync`, which is faster than waiting for them with the usual polling rate.
 - Check a visible change in the running app, in light and dark and in both languages.
 
 ## Versions, workflows and releases

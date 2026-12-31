@@ -23,6 +23,9 @@ have been tried only a few times.**
 | `tests/Mc3000Recharged.Core.Tests` | Tests of the library, which only use the simulated charger |
 | `tests/Mc3000Recharged.Cli.Tests` | Tests of the command line program, also without a real charger |
 | `tests/Mc3000Recharged.App.Tests` | Tests of the desktop application, also without a real charger |
+| `tests/Mc3000Recharged.App.ChartTests` | Tests of its charts |
+| `tests/Mc3000Recharged.App.SlotTests` | Tests of the settings of the slots, and of starting and stopping |
+| `tests/Mc3000Recharged.App.TestSupport` | What the tests of the desktop application have in common |
 
 ## Download and start
 
