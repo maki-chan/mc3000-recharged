@@ -1330,7 +1330,9 @@ public sealed class SlotSettingsTests
                 slot => connector.Charger.Insert(slot, CreateBattery(), SimulatedCharger.CreateSettings(BatteryType.Eneloop)));
             await TestApp.WaitUntilAsync(() => monitor.ProgramControl.CanStart);
             monitor.ProgramControl.StartAllCommand.Execute(null);
-            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.RunTime != "0:00:00"));
+
+            // The run time alone could still be the one of the previous program.
+            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.IsRunning && slot.RunTime != "0:00:00"));
             await StopAsync(session);
             await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.IsVoltageOld));
             await SelectAsync(session, 0);
@@ -1362,7 +1364,9 @@ public sealed class SlotSettingsTests
                 slot => connector.Charger.Insert(slot, CreateBattery(), SimulatedCharger.CreateSettings(BatteryType.Eneloop)));
             await TestApp.WaitUntilAsync(() => monitor.ProgramControl.CanStart);
             monitor.ProgramControl.StartAllCommand.Execute(null);
-            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.RunTime != "0:00:00"));
+
+            // The run time alone could still be the one of the previous program.
+            await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.IsRunning && slot.RunTime != "0:00:00"));
 
             Enumerable.Range(0, 4).ToList().ForEach(slot => connector.Charger.SetError(slot, SlotStatus.OverloadOrShortCircuit));
             await TestApp.WaitUntilAsync(() => monitor.Slots.All(slot => slot.IsFaulty));
