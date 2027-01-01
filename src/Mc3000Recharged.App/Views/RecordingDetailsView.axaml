@@ -1,0 +1,179 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Mc3000Recharged.App.Controls"
+             xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+             x:Class="Mc3000Recharged.App.Views.RecordingDetailsView"
+             x:ClassModifier="internal"
+             x:DataType="vm:RecordingDetailsViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,18,0,8" />
+    </Style>
+    <Style Selector="Border.sample">
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Height" Value="4" />
+      <Style Selector="^.first">
+        <Setter Property="Background" Value="{DynamicResource Slot1Brush}" />
+      </Style>
+      <Style Selector="^.second">
+        <Setter Property="Background" Value="{DynamicResource Slot2Brush}" />
+      </Style>
+      <Style Selector="^.third">
+        <Setter Property="Background" Value="{DynamicResource Slot3Brush}" />
+      </Style>
+      <Style Selector="^.fourth">
+        <Setter Property="Background" Value="{DynamicResource Slot4Brush}" />
+      </Style>
+    </Style>
+    <!-- Without a line around it, because that would go through the longer labels. -->
+    <Style Selector="Border.column">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+      </Style>
+    </Style>
+    <Style Selector="ToggleButton#SettingsButton c|Icon">
+      <Setter Property="Data" Value="{StaticResource ChevronRightIcon}" />
+    </Style>
+    <Style Selector="ToggleButton#SettingsButton:checked c|Icon">
+      <Setter Property="Data" Value="{StaticResource ChevronDownIcon}" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+    <x:Int32 x:Key="ChartIndex0">0</x:Int32>
+    <x:Int32 x:Key="ChartIndex1">1</x:Int32>
+    <x:Int32 x:Key="ChartIndex2">2</x:Int32>
+    <x:Int32 x:Key="ChartIndex3">3</x:Int32>
+    <!-- The name on the left side and the only value on the right side. -->
+    <DataTemplate x:Key="SingleValue" x:DataType="vm:RecordingValue">
+      <Grid Margin="0,0,0,7" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock Classes="muted small" Text="{Binding Label}" TextWrapping="Wrap" />
+        <TextBlock Grid.Column="1" MaxWidth="160" Classes="small" Text="{Binding Text}" TextAlignment="Right" TextWrapping="Wrap" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
+    <ScrollViewer>
+      <StackPanel Margin="18,16,18,16">
+        <TextBlock Classes="strong" FontSize="18" Text="{Binding Title}" TextWrapping="Wrap" />
+        <TextBlock Classes="muted small" IsVisible="{Binding IsSingle}" Text="{Binding Subtitle}" />
+
+        <Grid Margin="0,12,0,0" IsVisible="{Binding IsComparison}">
+          <!-- Everything in front of these areas ignores the mouse, so that each of them is a whole column. -->
+          <ItemsControl Name="ColumnAreas" Margin="-6,-8,6,0" ItemsSource="{Binding Columns}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Rows="1" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:RecordingColumn">
+                <Border Classes="column" PointerEntered="OnColumnEntered" PointerExited="OnColumnExited" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel IsHitTestVisible="False">
+            <ItemsControl Margin="0,0,0,8" ItemsSource="{Binding Columns}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecordingColumn">
+                  <StackPanel Margin="0,0,6,0" Spacing="5">
+                    <Border Margin="0,0,6,0"
+                            Classes="sample"
+                            Classes.first="{Binding ChartIndex, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={StaticResource ChartIndex0}}"
+                            Classes.second="{Binding ChartIndex, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={StaticResource ChartIndex1}}"
+                            Classes.third="{Binding ChartIndex, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={StaticResource ChartIndex2}}"
+                            Classes.fourth="{Binding ChartIndex, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={StaticResource ChartIndex3}}" />
+                    <TextBlock Classes="strong hint" Text="{Binding Name}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding Values}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecordingValue">
+                  <StackPanel Margin="0,0,0,8" Spacing="1">
+                    <TextBlock Classes="muted hint" Text="{Binding Label}" />
+                    <ItemsControl ItemsSource="{Binding Texts}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <TextBlock Classes="strong small" Text="{Binding}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Grid>
+
+        <ItemsControl Margin="0,14,0,0" IsVisible="{Binding IsSingle}" ItemTemplate="{StaticResource SingleValue}" ItemsSource="{Binding Values}" />
+        <DockPanel Margin="0,4,0,0" HorizontalSpacing="7" IsVisible="{Binding IsStartMissing}">
+          <c:Icon DockPanel.Dock="Left" VerticalAlignment="Top" Data="{StaticResource TriangleAlertIcon}" Foreground="{DynamicResource WarningBrush}" />
+          <TextBlock Classes="muted hint" Text="{DynamicResource Text.StartMissing}" TextWrapping="Wrap" />
+        </DockPanel>
+
+        <StackPanel IsVisible="{Binding HasSteps}">
+          <TextBlock Classes="section" Text="{DynamicResource Text.Steps}" />
+          <ItemsControl Name="Steps" ItemsSource="{Binding Steps}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:RecordingStepRow">
+                <Grid Margin="0,0,0,6" ColumnDefinitions="*,62,78">
+                  <TextBlock Classes="small" Text="{Binding Name}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="1" HorizontalAlignment="Right" Classes="muted small" Text="{Binding Duration}" />
+                  <TextBlock Grid.Column="2" HorizontalAlignment="Right" Classes="small" Text="{Binding Capacity}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <TextBlock Classes="section" Text="{DynamicResource Text.Note}" />
+        <TextBox Name="NoteBox"
+                 MinHeight="76"
+                 MaxHeight="200"
+                 Padding="10,8"
+                 Classes="field"
+                 VerticalContentAlignment="Top"
+                 AcceptsReturn="True"
+                 AutomationProperties.HelpText="{Binding NoteScope}"
+                 AutomationProperties.Name="{DynamicResource Text.Note}"
+                 IsReadOnly="{Binding IsNoteReadOnly}"
+                 MaxLength="{x:Static vm:RecordingDetailsViewModel.MaximumNoteLength}"
+                 PlaceholderText="{Binding NotePlaceholder}"
+                 Text="{Binding Note}"
+                 TextWrapping="Wrap" />
+        <TextBlock Margin="0,5,0,0"
+                   Classes="muted hint"
+                   IsVisible="{Binding NoteScope, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   Text="{Binding NoteScope}" />
+
+        <StackPanel IsVisible="{Binding HasSettings}">
+          <ToggleButton Name="SettingsButton" Margin="-8,12,0,4" Classes="more" IsChecked="{Binding AreSettingsOpen}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <c:Icon VerticalAlignment="Center" />
+              <TextBlock Text="{DynamicResource Text.SettingsOfRecording}" />
+            </StackPanel>
+          </ToggleButton>
+          <ItemsControl Name="Settings" IsVisible="{Binding AreSettingsOpen}" ItemTemplate="{StaticResource SingleValue}" ItemsSource="{Binding Settings}" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+
+</UserControl>

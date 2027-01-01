@@ -52,6 +52,12 @@ internal sealed record ChartFrame(
     /// <summary>True if the next frames will have other heights, so that this one only has to look similar.</summary>
     internal bool IsResizing { get; init; }
 
+    /// <summary>Labels the time axis with the time of day. Null for the time since the start.</summary>
+    internal ChartClock? Clock { get; init; }
+
+    /// <summary>True if the slots always have their names next to their curves. Then, the time axis ends a little later.</summary>
+    internal bool HasFixedNames { get; init; }
+
     /// <summary>True if there are several fields, one below the other. Otherwise, all curves share one.</summary>
     internal bool IsStacked => Layout != ChartLayout.Mixed;
 
@@ -229,6 +235,8 @@ internal sealed record ChartFrame(
             && Fields.Count == other.Fields.Count
             && TemperatureUnit == other.TemperatureUnit
             && Highlight == other.Highlight
+            && Clock == other.Clock
+            && HasFixedNames == other.HasFixedNames
             && Ranges.Count == other.Ranges.Count
             && Ranges.All(range => other.Ranges.TryGetValue(range.Key, out var axis) && axis == range.Value)
             && IsNear(GetX(other.Start), Plot.Left, tolerance)
@@ -263,7 +271,12 @@ internal sealed record ChartFrame(
             curve = curve.BlendFrom(new CurveReducer(slot.History, quantity, area, state.PreviousCount).Reduce(), (float)state.Blend);
         }
 
-        return curve.Trim(float.NegativeInfinity, area.GetX(state.Head));
+        // The first readings are drawn as one point in their middle, which can be a little later than the head. Without that point, the
+        // curve and its name would disappear for a moment.
+        var end = area.GetX(state.Head);
+        var start = curve.Parts.Count > 0 ? curve.Parts[0][0].X : end;
+
+        return curve.Trim(float.NegativeInfinity, start > end && start - end <= CurveReducer.MaximumBlockWidth ? start : end);
     }
 
     private bool IsSameHeight(ChartSlot slot, Quantity quantity, float first, float second, double tolerance)

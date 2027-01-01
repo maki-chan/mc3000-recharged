@@ -22,6 +22,12 @@ internal sealed record AppSettings
     /// <summary>For the chart of several slots. With all quantities, there would be up to 16 curves.</summary>
     internal ChartOptions OverviewChart { get; init; } = new(Quantity.Voltage, ChartLayout.Mixed);
 
+    /// <summary>For the chart of one recording.</summary>
+    internal ChartOptions RecordingChart { get; init; } = new(Quantity.All, ChartLayout.Mixed);
+
+    /// <summary>For the chart of several recordings.</summary>
+    internal ChartOptions ComparisonChart { get; init; } = new(Quantity.Voltage, ChartLayout.Mixed);
+
     internal ChartMemory ChartMemory { get; init; } = ChartMemory.OneGigabyte;
 
     #endregion

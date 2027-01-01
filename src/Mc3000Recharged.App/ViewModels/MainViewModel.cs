@@ -26,6 +26,8 @@ internal sealed class MainViewModel : ObservableObject
 
     public MonitorViewModel Monitor { get; }
 
+    public RecordingsViewModel Recordings { get; }
+
     public PresetsViewModel Presets { get; }
 
     public SettingsViewModel Settings { get; }
@@ -43,12 +45,9 @@ internal sealed class MainViewModel : ObservableObject
 
     public bool IsMonitorPage => _page == AppPage.Monitor;
 
+    public bool IsRecordingsPage => _page == AppPage.Recordings;
+
     public bool IsPresetsPage => _page == AppPage.Presets;
-
-    /// <summary>True if the page only says that it follows later.</summary>
-    public bool IsMessagePage => !IsMonitorPage && !IsPresetsPage;
-
-    public string PageTitle => Pages.First(page => page.IsSelected).Text;
 
     public bool IsSettingsOpen
     {
@@ -123,6 +122,7 @@ internal sealed class MainViewModel : ObservableObject
         _localizer = localizer;
         _monitor = monitor;
         Monitor = new MonitorViewModel(settings, presets, localizer, monitor);
+        Recordings = new RecordingsViewModel(recorder, settings, localizer, monitor, Monitor.Slots, TimeZoneInfo.Local);
         Presets = new PresetsViewModel(presets, localizer, monitor, Monitor);
         SavePreset = new SavePresetViewModel(presets, localizer);
         CloseApp = new CloseAppViewModel(recorder, localizer, monitor);
@@ -233,6 +233,12 @@ internal sealed class MainViewModel : ObservableObject
     private void ShowPage(AppPage page)
     {
         _page = page;
+
+        if (page == AppPage.Recordings)
+        {
+            Recordings.Open();
+        }
+
         Refresh();
     }
 

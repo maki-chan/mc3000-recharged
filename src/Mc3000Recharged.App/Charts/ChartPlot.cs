@@ -80,6 +80,7 @@ internal sealed class ChartPlot
         _timeAxis.Min = frame.Start;
         _timeAxis.Max = frame.End;
         _timeAxis.TextColor = frame.Colors.MutedText;
+        _timeAxis.TickGenerator = frame.Clock is { } clock ? new ClockTicks(clock, frame.Texts.Culture) : new TimeTicks();
         using var paint = Paint.NewDisposablePaint();
 
         // All automatic axes of a common field have their labels at the same lines, so the grid can belong to any of them.

@@ -88,7 +88,7 @@ internal sealed class ChartPointer : ChartOverlay
     {
         var culture = frame.Texts.Culture;
         var note = readout.BlockDuration is { } duration ? $" · {string.Format(culture, frame.Texts.ThinnedOut, duration)}" : string.Empty;
-        var text = CreateText($"{readout.Time} h{note}", culture, "CardBrush", FontWeight.SemiBold);
+        var text = CreateText($"{readout.TimeText}{note}", culture, "CardBrush", FontWeight.SemiBold);
         var width = text.Width + (2 * TimePadding);
         var left = Math.Clamp(readout.Pointer.X - (width / 2), 0, Math.Max(0, frame.Size.Width - width));
         var box = new Rect(left, frame.Plot.Bottom + ((ChartGeometry.TimeAxisHeight - TimeHeight) / 2), width, TimeHeight);
@@ -103,7 +103,7 @@ internal sealed class ChartPointer : ChartOverlay
     private void DrawValues(DrawingContext context, ChartFrame frame, ChartReadout readout)
     {
         var culture = frame.Texts.Culture;
-        var time = CreateText($"{readout.Time} h", culture, "MutedTextBrush", FontWeight.Normal);
+        var time = CreateText(readout.TimeText, culture, "MutedTextBrush", FontWeight.Normal);
         var units = frame.HasSlotColors && readout.Slots is [{ Values.Count: > 1 }, ..]
             ? readout.Slots[0].Values
                 .Select(value => CreateText(value.Quantity.GetUnit(frame.TemperatureUnit), culture, "MutedTextBrush", FontWeight.Normal))

@@ -50,5 +50,24 @@ internal sealed record Recording(long Id, int Slot, DateTimeOffset StartedAt)
 
     internal IReadOnlyList<RecordedStep> Steps { get; init; } = [];
 
+    /// <summary>True if the user wants to protect it from being deleted automatically.</summary>
+    internal bool IsKept { get; init; }
+
+    /// <summary>The text of the user. Empty if there is none.</summary>
+    internal string Note { get; init; } = "";
+
+    /// <summary>True if the program has not ended, as far as the app knows.</summary>
+    internal bool IsUnfinished => End == RecordingEnd.None;
+
+    /// <summary>The time between the start and the last reading, also if the charger has counted it again for each step.</summary>
+    internal TimeSpan Duration => LastReadingAt - StartedAt;
+
+    /// <summary>
+    /// The step whose capacity says the most about the battery: the last discharge, or the last charge if there was none. Null if there
+    /// was neither.
+    /// </summary>
+    internal RecordedStep? Result => Steps.LastOrDefault(step => step.Status == SlotStatus.Discharge)
+        ?? Steps.LastOrDefault(step => step.Status == SlotStatus.Charge);
+
     #endregion
 }

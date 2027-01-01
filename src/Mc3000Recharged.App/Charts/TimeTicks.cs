@@ -34,8 +34,7 @@ internal sealed class TimeTicks : ITickGenerator
     public void Regenerate(CoordinateRange range, Edge edge, PixelLength size, Paint paint, LabelStyle labelStyle)
     {
         const double tolerance = 1e-6;
-        var minimumStep = range.Span / Math.Max(1, size.Length) * MinimumDistance;
-        var step = Steps.FirstOrDefault(step => step >= minimumStep, Steps[^1]);
+        var step = FindStep(range.Span / Math.Max(1, size.Length));
         var first = (long)Math.Ceiling((range.Min / step) - tolerance);
         var count = (int)Math.Min(MaxTickCount, Math.Floor((range.Max / step) + tolerance) - first + 1);
         Ticks = [.. Enumerable.Range(0, Math.Max(0, count)).Select(index => CreateTick((first + index) * step, step < SecondsPerMinute))];
@@ -44,6 +43,12 @@ internal sealed class TimeTicks : ITickGenerator
     #endregion
 
     #region Internal Methods
+
+    /// <summary>Returns the shortest round time between two labels that leaves enough room for them, in seconds.</summary>
+    internal static int FindStep(double secondsPerPixel)
+    {
+        return Steps.FirstOrDefault(step => step >= secondsPerPixel * MinimumDistance, Steps[^1]);
+    }
 
     /// <summary>Returns the time in the same way as the run time of a slot, which does not depend on the language.</summary>
     internal static string Format(double seconds, bool hasSeconds)

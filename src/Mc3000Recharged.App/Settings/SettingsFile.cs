@@ -13,4 +13,8 @@ internal sealed record SettingsFile(
     string? Layout,
     string? OverviewQuantities,
     string? OverviewLayout,
+    string? RecordingQuantities,
+    string? RecordingLayout,
+    string? ComparisonQuantities,
+    string? ComparisonLayout,
     string? ChartMemory);

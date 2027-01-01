@@ -112,6 +112,32 @@ public sealed class ChartModelTests
         before.Parts[^1].Should().OnlyContain(point => Math.Abs(point.Y - heights[0]) < 0.01);
     }
 
+    [Theory]
+    [InlineData(1400)]
+    [InlineData(1401)]
+    [InlineData(1900)]
+    public void Reduce_FirstReadingsWithinOnePixel_AlwaysHasAnEnd(int voltage)
+    {
+        // The second reading can arrive right after the first one. If nothing changes, the third one only makes the line longer.
+        Add(0, 1400);
+        Add(0.01, 1400);
+        var ends = new List<SKPoint?>();
+
+        for (var reading = 0; reading < 3; reading++)
+        {
+            _clock.Advance(1);
+            Add(1, voltage);
+
+            for (var frame = 0; frame < 10; frame++)
+            {
+                ends.Add(CreateFrame().Reduce(_model.Slots[0], Quantity.Voltage).End);
+                _clock.Advance(0.1);
+            }
+        }
+
+        ends.Should().NotContainNulls();
+    }
+
     [Fact]
     public void Reduce_NoisyValuesWithinOnePixel_KeepsTheEndSteady()
     {

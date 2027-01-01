@@ -54,11 +54,11 @@
             </RadioButton>
             <!-- Only makes sense if the chart can show several slots. -->
             <RadioButton Name="StackedBySlotButton"
-                         AutomationProperties.Name="{DynamicResource Text.StackedBySlot}"
+                         AutomationProperties.Name="{Binding StackedBySlotText}"
                          IsChecked="{Binding IsStackedBySlot}"
                          IsVisible="{Binding CanStackBySlot}"
                          Theme="{StaticResource SegmentTheme}"
-                         ToolTip.Tip="{DynamicResource Text.StackedBySlot}">
+                         ToolTip.Tip="{Binding StackedBySlotText}">
               <c:Icon Data="{StaticResource ListOrderedIcon}" Size="16" />
             </RadioButton>
             <RadioButton Name="StackedByQuantityButton"
@@ -100,6 +100,7 @@
         <Button Name="TimeRangeButton"
                 Height="34"
                 Classes="outlined"
+                IsVisible="{Binding HasTimeRange}"
                 AutomationProperties.Name="{DynamicResource Text.TimeRange}"
                 ToolTip.Tip="{DynamicResource Text.TimeRange}">
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -143,18 +144,34 @@
                         AutomationProperties.Name="{DynamicResource Text.Live}"
                         Classes="chip"
                         IsChecked="{Binding IsLive}"
+                        IsVisible="{Binding HasTimeRange}"
                         ToolTip.Tip="{DynamicResource Text.LiveHint}">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <c:Icon VerticalAlignment="Center" Size="16" />
               <TextBlock Text="{DynamicResource Text.Live}" />
             </StackPanel>
           </ToggleButton>
+          <ToggleButton Name="TimeOfDayButton"
+                        Classes="chip"
+                        IsChecked="{Binding IsTimeOfDayVisible}"
+                        IsVisible="{Binding CanShowTimeOfDay}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <c:Icon VerticalAlignment="Center" Data="{StaticResource CalendarClockIcon}" Size="15" />
+              <TextBlock Text="{DynamicResource Text.TimeOfDay}" />
+            </StackPanel>
+          </ToggleButton>
           <!-- Keeps its place while it is invisible. Otherwise, it could need a new line and move the chart when it appears. -->
           <Panel Name="ResetArea" IsEnabled="{Binding CanResetView}">
-            <Button Name="ResetViewButton" Height="34" Classes="outlined" Command="{Binding ResetViewCommand}">
+            <Button Name="ResetViewButton"
+                    Height="34"
+                    Classes="outlined"
+                    AutomationProperties.Name="{DynamicResource Text.ResetView}"
+                    Command="{Binding ResetViewCommand}"
+                    ToolTip.Tip="{DynamicResource Text.ResetView}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <c:Icon VerticalAlignment="Center" Data="{StaticResource RotateCcwIcon}" Size="15" />
-                <TextBlock VerticalAlignment="Center" Text="{DynamicResource Text.ResetView}" />
+                <!-- Recordings have a sidebar next to the chart, so there is less room. -->
+                <TextBlock VerticalAlignment="Center" IsVisible="{Binding HasTimeRange}" Text="{DynamicResource Text.ResetView}" />
               </StackPanel>
             </Button>
           </Panel>
@@ -165,7 +182,7 @@
       <ch:ChartSurface Name="Chart"
                        Model="{Binding Chart}"
                        StretchHint="{DynamicResource Text.AxisStretchHint}"
-                       TimeHint="{DynamicResource Text.AxisTimeHint}" />
+                       TimeHint="{Binding TimeHint}" />
       <ch:ChartLegend Chart="{Binding #Chart}" />
       <ch:ChartPointer Chart="{Binding #Chart}" />
       <TextBlock HorizontalAlignment="Center"
@@ -173,7 +190,7 @@
                  Classes="muted"
                  IsHitTestVisible="False"
                  IsVisible="{Binding !HasValues}"
-                 Text="{DynamicResource Text.NoValuesYet}" />
+                 Text="{Binding EmptyText}" />
     </Panel>
   </DockPanel>
 

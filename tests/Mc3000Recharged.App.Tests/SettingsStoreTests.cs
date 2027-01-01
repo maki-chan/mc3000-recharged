@@ -23,6 +23,7 @@ public sealed class SettingsStoreTests
         settings.SlotChart.Quantities.Should().Be(Quantity.All);
         settings.SlotChart.Layout.Should().Be(ChartLayout.Mixed);
         settings.OverviewChart.Quantities.Should().Be(Quantity.Voltage);
+        (settings.RecordingChart.Quantities, settings.ComparisonChart.Quantities).Should().Be((Quantity.All, Quantity.Voltage));
         settings.ChartMemory.Should().Be(ChartMemory.OneGigabyte);
     }
 
@@ -38,6 +39,8 @@ public sealed class SettingsStoreTests
             TimeRange = TimeRange.All,
             SlotChart = new ChartOptions(Quantity.Voltage | Quantity.Temperature, ChartLayout.ByQuantity),
             OverviewChart = new ChartOptions(Quantity.Current | Quantity.Capacity, ChartLayout.BySlot),
+            RecordingChart = new ChartOptions(Quantity.Temperature, ChartLayout.ByQuantity),
+            ComparisonChart = new ChartOptions(Quantity.Capacity, ChartLayout.BySlot),
             ChartMemory = ChartMemory.FourGigabytes,
         };
         var service = new SettingsService(new SettingsStore(folder.SettingsFile));

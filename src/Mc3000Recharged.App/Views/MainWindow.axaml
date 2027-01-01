@@ -189,7 +189,7 @@
       <Panel>
         <v:MonitorView DataContext="{Binding Monitor}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsMonitorPage}" />
         <v:PresetsView DataContext="{Binding Presets}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsPresetsPage}" />
-        <v:MessageView IsVisible="{Binding IsMessagePage}" Title="{Binding PageTitle}" Message="{DynamicResource Text.PageFollows}" />
+        <v:RecordingsView DataContext="{Binding Recordings}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsRecordingsPage}" />
       </Panel>
     </DockPanel>
 

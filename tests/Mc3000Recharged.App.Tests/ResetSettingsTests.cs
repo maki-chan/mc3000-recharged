@@ -32,6 +32,8 @@ public sealed class ResetSettingsTests
         TimeRange = TimeRange.OneHour,
         SlotChart = new ChartOptions(Quantity.Capacity, ChartLayout.ByQuantity),
         OverviewChart = new ChartOptions(Quantity.Current | Quantity.Temperature, ChartLayout.BySlot),
+        RecordingChart = new ChartOptions(Quantity.Temperature, ChartLayout.ByQuantity),
+        ComparisonChart = new ChartOptions(Quantity.Capacity, ChartLayout.BySlot),
         ChartMemory = ChartMemory.EightGigabytes,
     };
 
@@ -53,7 +55,9 @@ public sealed class ResetSettingsTests
 
         var same = FindSame(Changed, defaults)
             .Concat(FindSame(Changed.SlotChart, defaults.SlotChart))
-            .Concat(FindSame(Changed.OverviewChart, defaults.OverviewChart));
+            .Concat(FindSame(Changed.OverviewChart, defaults.OverviewChart))
+            .Concat(FindSame(Changed.RecordingChart, defaults.RecordingChart))
+            .Concat(FindSame(Changed.ComparisonChart, defaults.ComparisonChart));
 
         SettingNames.Should().HaveCountGreaterThan(1);
         same.Should().BeEmpty();
