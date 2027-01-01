@@ -271,7 +271,12 @@ internal sealed record ChartFrame(
             curve = curve.BlendFrom(new CurveReducer(slot.History, quantity, area, state.PreviousCount).Reduce(), (float)state.Blend);
         }
 
-        return curve.Trim(float.NegativeInfinity, area.GetX(state.Head));
+        // The first readings are drawn as one point in their middle, which can be a little later than the head. Without that point, the
+        // curve and its name would disappear for a moment.
+        var end = area.GetX(state.Head);
+        var start = curve.Parts.Count > 0 ? curve.Parts[0][0].X : end;
+
+        return curve.Trim(float.NegativeInfinity, start > end && start - end <= CurveReducer.MaximumBlockWidth ? start : end);
     }
 
     private bool IsSameHeight(ChartSlot slot, Quantity quantity, float first, float second, double tolerance)
