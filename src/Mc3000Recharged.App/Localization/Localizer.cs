@@ -76,13 +76,16 @@ internal sealed class Localizer(AppLanguage language)
     internal string NameSlots(IReadOnlyList<int> slots) => Format(slots.Count > 1 ? TextKey.SlotList : TextKey.Slot, ListSlots(slots));
 
     /// <summary>Returns the most important settings in one line, for example "Eneloop, Charge 1.00 A".</summary>
-    internal string Summarize(SlotSettings settings)
+    internal string Summarize(SlotSettings settings) => $"{settings.BatteryType.DisplayName}, {DescribeProgram(settings)}";
+
+    /// <summary>Returns the program with its current, for example "Charge 1.00 A".</summary>
+    internal string DescribeProgram(SlotSettings settings)
     {
         var current = settings.Program == SlotProgram.Discharge ? SlotSetting.DischargeCurrent : SlotSetting.ChargeCurrent;
         var format = current.GetFormat(settings.TemperatureUnit);
         var program = Format(settings.Program.Text, (int)settings.Mode);
 
-        return $"{settings.BatteryType.DisplayName}, {program} {format.FormatForReading(settings.Get(current), Culture)} {format.Unit}";
+        return $"{program} {format.FormatForReading(settings.Get(current), Culture)} {format.Unit}";
     }
 
     /// <summary>Returns a value with its unit, for example "1.00 A".</summary>

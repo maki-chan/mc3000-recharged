@@ -88,6 +88,46 @@ public sealed class RecordingStoreTests : IDisposable
         ReadNumber("SELECT COUNT(*) FROM recording WHERE kept = 1 AND note = 'Annual check' AND reading_count = 5").Should().Be(1);
     }
 
+    [Fact]
+    public void Save_RemarkOfNewRecording_IsSavedWithIt()
+    {
+        Use(store => store.Save([new RecordingUpdate(Create(1)), new RecordingUpdate(Create(2))], [new RecordingRemark(2, true, "Cell 3;\n'new'")]));
+
+        var loaded = Use(store => store.Load());
+
+        loaded.Select(recording => (recording.Id, recording.IsKept, recording.Note)).Should().BeEquivalentTo([(1L, false, ""), (2L, true, "Cell 3;\n'new'")]);
+    }
+
+    [Fact]
+    public void Delete_LongRecording_RemovesItsReadingsAndReturnsTheSpace()
+    {
+        const int readingCount = 20_000;
+        var random = new Random(1);
+        Use(store => store.Save(
+        [
+            new RecordingUpdate(Create(1) with { ReadingCount = 1 }, new RecordedReading { VoltageMv = 1400 }),
+            .. Enumerable.Range(0, readingCount).Select(index => new RecordingUpdate(
+                Create(2) with { ReadingCount = index + 1 },
+                new RecordedReading { TimeMs = index * 1000, VoltageMv = random.Next(5000), CurrentMa = random.Next(5000) })),
+        ]));
+        var before = new FileInfo(_folder.RecordingsFile).Length;
+
+        // The space has to be free at once, and not only after the app was closed.
+        var (readings, length, logLength) = Use(store =>
+        {
+            store.Delete([2]);
+
+            return (store.LoadReadings(1), new FileInfo(_folder.RecordingsFile).Length, new FileInfo($"{_folder.RecordingsFile}-wal").Length);
+        });
+
+        readings.Should().ContainSingle();
+        ReadNumber("SELECT COUNT(*) FROM recording").Should().Be(1);
+        ReadNumber("SELECT COUNT(*) FROM block").Should().Be(1);
+        ReadNumber("PRAGMA freelist_count").Should().Be(0);
+        length.Should().BeLessThan(before / 2);
+        logLength.Should().Be(0);
+    }
+
     [Theory]
     [InlineData("PRAGMA user_version = 2", RecordingProblem.NewerApp)]
     [InlineData("PRAGMA application_id = 5", RecordingProblem.Damaged)]

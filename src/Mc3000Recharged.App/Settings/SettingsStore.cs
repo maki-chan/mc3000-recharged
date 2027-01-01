@@ -65,6 +65,10 @@ internal sealed class SettingsStore(string file)
             settings.SlotChart.Layout.ToString(),
             settings.OverviewChart.Quantities.ToString(),
             settings.OverviewChart.Layout.ToString(),
+            settings.RecordingChart.Quantities.ToString(),
+            settings.RecordingChart.Layout.ToString(),
+            settings.ComparisonChart.Quantities.ToString(),
+            settings.ComparisonChart.Layout.ToString(),
             settings.ChartMemory.ToString());
 
         return SafeFile.TryWrite(file, JsonSerializer.Serialize(content, SettingsFileContext.Default.SettingsFile));
@@ -102,6 +106,8 @@ internal sealed class SettingsStore(string file)
             TimeRange = Parse(content?.TimeRange, defaults.TimeRange),
             SlotChart = ParseOptions(content?.Quantities, content?.Layout, defaults.SlotChart),
             OverviewChart = ParseOptions(content?.OverviewQuantities, content?.OverviewLayout, defaults.OverviewChart),
+            RecordingChart = ParseOptions(content?.RecordingQuantities, content?.RecordingLayout, defaults.RecordingChart),
+            ComparisonChart = ParseOptions(content?.ComparisonQuantities, content?.ComparisonLayout, defaults.ComparisonChart),
             ChartMemory = Parse(content?.ChartMemory, defaults.ChartMemory),
         };
     }

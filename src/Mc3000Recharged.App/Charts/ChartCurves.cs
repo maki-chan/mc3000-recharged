@@ -22,10 +22,18 @@ internal sealed class ChartCurves : IPlottable
     private const float ClipMargin = 3;
 
     private const float NameDistance = 8;
-    private const float NameHeight = 15;
 
-    /// <summary>The width of the line around a name that is in front of a curve.</summary>
-    private const float HaloWidth = 5;
+    /// <summary>Between a name and the axis at the right side.</summary>
+    private const float NameMargin = 6;
+
+    /// <summary>Fixed names begin with a dot in the color of their curve, because the ends of several curves can be close together.</summary>
+    private const float DotRadius = 3.5f;
+
+    /// <summary>From the left side of the dot to the text.</summary>
+    private const float DotWidth = 12;
+
+    /// <summary>The background of a name is this much wider at both sides.</summary>
+    private const float NamePadding = 3;
 
     /// <summary>From the middle of a line of text to its baseline.</summary>
     private const float BaselineOffset = 4;
@@ -92,6 +100,18 @@ internal sealed class ChartCurves : IPlottable
         {
             DrawNames(rp.Canvas, frame, curves);
         }
+    }
+
+    #endregion
+
+    #region Internal Methods
+
+    /// <summary>Returns how much room the longest of these names needs behind a curve, in pixels.</summary>
+    internal static float MeasureNames(IEnumerable<string> names)
+    {
+        using var font = ChartFonts.CreateSemiBold();
+
+        return NameDistance + DotWidth + names.Max(name => font.MeasureText(name)) + NameMargin;
     }
 
     #endregion
@@ -262,55 +282,67 @@ internal sealed class ChartCurves : IPlottable
     }
 
     /// <summary>
-    /// Writes the names next to the latest values, but only if there is enough room for all of them. Those of highlighted
-    /// curves are always visible, if necessary in front of them.
+    /// Writes the names next to the latest values, but usually only if there is enough room for all of them. Those of highlighted curves
+    /// are always visible, if necessary in front of them.
     /// </summary>
     private static void DrawNames(SKCanvas canvas, ChartFrame frame, IReadOnlyCollection<(ChartSlot Slot, Quantity Quantity)> curves)
     {
         using var font = ChartFonts.CreateSemiBold();
         var names = FindNames(frame, curves)
-            .Select(name => (name.Text, frame.Reduce(name.Slot, name.Quantity).End))
+            .Select(name => (name.Text, Color: frame.GetColor(name.Slot, name.Quantity), frame.Reduce(name.Slot, name.Quantity).End))
             .Where(name => name.End is not null)
-            .Select(name => (name.Text, End: name.End.GetValueOrDefault()))
+            .Select(name => (name.Text, name.Color, End: name.End.GetValueOrDefault()))
             .OrderBy(name => name.End.Y)
             .ToArray();
         var plot = frame.Plot;
-        var hasRoom = names.All(name => name.End.X + NameDistance + font.MeasureText(name.Text) <= plot.Right);
+        var dotWidth = frame.HasFixedNames ? DotWidth : 0;
+        var hasRoom = names.All(name => name.End.X + NameDistance + dotWidth + font.MeasureText(name.Text) <= plot.Right);
 
-        if (!hasRoom && frame.Highlight is null)
+        if (!hasRoom && frame.Highlight is null && !frame.HasFixedNames)
         {
             return;
         }
 
-        var positions = Spread([.. names.Select(name => name.End.Y)], (float)plot.Top, (float)plot.Bottom);
+        var labels = names.Select(name => CreateLabel(name.Text, name.Color, name.End)).ToArray();
+        var positions = NameLayout.Spread(
+            [.. labels.Zip(names, (label, name) => new NamePosition(label.Left, label.Left + label.Width, name.End.Y))], (float)plot.Top, (float)plot.Bottom);
         using var paint = new SKPaint();
         paint.IsAntialias = true;
 
-        for (var index = 0; index < names.Length; index++)
+        // First, because the background of a name must not cover the one above it.
+        foreach (var (label, y) in labels.Zip(positions).Where(item => !item.First.IsBehind || frame.HasFixedNames))
         {
-            var (text, end) = names[index];
-            var point = hasRoom
-                ? new SKPoint(end.X + NameDistance, positions[index] + BaselineOffset)
-                : new SKPoint(end.X - NameDistance - font.MeasureText(text), positions[index] + BaselineOffset);
+            // Another curve can be at the same place. Between the words, it would still be visible with only a border around the letters.
+            paint.Color = frame.Colors.Background;
+            canvas.DrawRect(label.Left - NamePadding, y - (NameLayout.Height / 2), label.Width + (2 * NamePadding), NameLayout.Height, paint);
+        }
 
-            if (!hasRoom)
-            {
-                paint.Color = frame.Colors.Background;
-                paint.IsStroke = true;
-                paint.StrokeWidth = HaloWidth;
-                paint.StrokeJoin = SKStrokeJoin.Round;
-                canvas.DrawText(text, point.X, point.Y, font, paint);
-                paint.IsStroke = false;
-            }
-
+        foreach (var (label, y) in labels.Zip(positions))
+        {
             paint.Color = frame.Colors.Text;
-            canvas.DrawText(text, point.X, point.Y, font, paint);
+            canvas.DrawText(label.Text, label.Left + dotWidth, y + BaselineOffset, font, paint);
+
+            if (frame.HasFixedNames)
+            {
+                paint.Color = label.Color;
+                canvas.DrawCircle(label.Left + DotRadius, y, DotRadius, paint);
+            }
+        }
+
+        (string Text, SKColor Color, float Left, float Width, bool IsBehind) CreateLabel(string text, SKColor color, SKPoint end)
+        {
+            var width = dotWidth + font.MeasureText(text);
+
+            // With fixed names, some curves can end earlier than others. Their names stay behind them.
+            var isBehind = hasRoom || (frame.HasFixedNames && end.X + NameDistance + width <= plot.Right);
+
+            return (text, color, isBehind ? end.X + NameDistance : end.X - NameDistance - width, width, isBehind);
         }
     }
 
     /// <summary>
     /// Decides which curves need a name. With several slots and quantities, there would be too many of them, so only highlighted curves
-    /// have some then. What all of them have in common is not repeated.
+    /// have some then, unless the names are fixed. What all of them have in common is not repeated.
     /// </summary>
     private static IEnumerable<(ChartSlot Slot, Quantity Quantity, string Text)> FindNames(
         ChartFrame frame, IReadOnlyCollection<(ChartSlot Slot, Quantity Quantity)> curves)
@@ -320,7 +352,13 @@ internal sealed class ChartCurves : IPlottable
 
         if (frame.Highlight is not { } highlight)
         {
-            return hasSeveralSlots && hasSeveralQuantities ? [] : curves.Select(curve => CreateName(curve, hasSeveralSlots));
+            if (!hasSeveralSlots || !hasSeveralQuantities)
+            {
+                return curves.Select(curve => CreateName(curve, hasSeveralSlots));
+            }
+
+            // One name for each slot is enough, because all of its curves have the same color.
+            return frame.HasFixedNames ? curves.DistinctBy(curve => curve.Slot).Select(curve => CreateName(curve, isSlot: true)) : [];
         }
 
         var highlighted = curves.Where(curve => highlight.Contains(curve.Slot.Index, curve.Quantity));
@@ -337,31 +375,6 @@ internal sealed class ChartCurves : IPlottable
         {
             return (curve.Slot, curve.Quantity, isSlot ? frame.Texts.SlotNames[curve.Slot.Index] : frame.Texts.Names[curve.Quantity]);
         }
-    }
-
-    /// <summary>Moves names apart that would overlap.</summary>
-    /// <param name="positions">In ascending order.</param>
-    /// <param name="top">The lowest allowed position.</param>
-    /// <param name="bottom">The highest allowed position.</param>
-    private static float[] Spread(float[] positions, float top, float bottom)
-    {
-        var next = top;
-
-        for (var index = 0; index < positions.Length; index++)
-        {
-            positions[index] = Math.Max(positions[index], next);
-            next = positions[index] + NameHeight;
-        }
-
-        next = bottom;
-
-        for (var index = positions.Length - 1; index >= 0; index--)
-        {
-            positions[index] = Math.Min(positions[index], next);
-            next = positions[index] - NameHeight;
-        }
-
-        return positions;
     }
 
     #endregion

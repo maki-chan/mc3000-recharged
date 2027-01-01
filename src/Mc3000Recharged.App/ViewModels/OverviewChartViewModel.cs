@@ -10,12 +10,20 @@ namespace Mc3000Recharged.App.ViewModels;
 /// </summary>
 internal sealed class OverviewChartViewModel : ChartViewModel
 {
+    #region Fields
+
+    private readonly MonitorViewModel _monitor;
+
+    #endregion
+
     #region Properties
+
+    public override IReadOnlyList<Choice> TimeRanges => _monitor.TimeRanges;
 
     public bool IsEnlarged { get; private set; }
 
     /// <summary>True if slots are selected, but the sidebar is hidden to leave more room for the chart.</summary>
-    public bool CanEditSettings => Monitor.HasSelection && Monitor.SlotSettings.IsHidden;
+    public bool CanEditSettings => _monitor.HasSelection && _monitor.SlotSettings.IsHidden;
 
     /// <summary>With less, the page can be scrolled.</summary>
     public override double MinimumHeight => Chart.MinimumHeight;
@@ -34,11 +42,11 @@ internal sealed class OverviewChartViewModel : ChartViewModel
         : base(
             settings,
             localizer,
-            monitor,
             isForSeveralSlots: true,
             current => current.OverviewChart,
             (current, options) => current with { OverviewChart = options })
     {
+        _monitor = monitor;
         EnlargeCommand = new Command(() => Enlarge(true));
         CloseCommand = new Command(() => Enlarge(false));
         EditSettingsCommand = new Command(() => monitor.SlotSettings.IsHidden = false);
@@ -61,20 +69,20 @@ internal sealed class OverviewChartViewModel : ChartViewModel
     private void Enlarge(bool isEnlarged)
     {
         IsEnlarged = isEnlarged;
-        Monitor.SlotSettings.KeepsSelection = isEnlarged;
-        Monitor.SlotSettings.IsHidden = isEnlarged;
+        _monitor.SlotSettings.KeepsSelection = isEnlarged;
+        _monitor.SlotSettings.IsHidden = isEnlarged;
         RaiseAllChanged();
     }
 
     private void ShowSlots()
     {
-        var slots = Monitor.Slots.Where(slot => slot.IsSelected || !Monitor.HasSelection);
+        var slots = _monitor.Slots.Where(slot => slot.IsSelected || !_monitor.HasSelection);
         Chart.Show([.. slots.Select(slot => slot.ChartSlot)], keepsView: true);
     }
 
     private void Highlight()
     {
-        Chart.Highlight = Monitor.Slots.FirstOrDefault(slot => slot.IsPointedAt) is { ChartSlot.Index: var index } ? new ChartHighlight(index, null) : null;
+        Chart.Highlight = _monitor.Slots.FirstOrDefault(slot => slot.IsPointedAt) is { ChartSlot.Index: var index } ? new ChartHighlight(index, null) : null;
     }
 
     #endregion

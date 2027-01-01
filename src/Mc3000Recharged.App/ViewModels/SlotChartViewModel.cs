@@ -6,7 +6,15 @@ namespace Mc3000Recharged.App.ViewModels;
 /// <summary>The page with all curves of one slot.</summary>
 internal sealed class SlotChartViewModel : ChartViewModel
 {
+    #region Fields
+
+    private readonly MonitorViewModel _monitor;
+
+    #endregion
+
     #region Properties
+
+    public override IReadOnlyList<Choice> TimeRanges => _monitor.TimeRanges;
 
     /// <summary>The slot whose values are visible. It stays the same while the page is closed.</summary>
     public SlotViewModel Slot { get; private set; }
@@ -17,10 +25,10 @@ internal sealed class SlotChartViewModel : ChartViewModel
     public IReadOnlyList<Choice> Slots { get; }
 
     /// <summary>False if the values are no longer updated.</summary>
-    public bool IsConnected => Monitor.IsConnected;
+    public bool IsConnected => _monitor.IsConnected;
 
     /// <summary>False if the sidebar already shows this slot, and only this one.</summary>
-    public bool CanEditSettings => !Monitor.SlotSettings.IsOpen || Monitor.Slots.Any(slot => slot.IsSelected != (slot == Slot));
+    public bool CanEditSettings => !_monitor.SlotSettings.IsOpen || _monitor.Slots.Any(slot => slot.IsSelected != (slot == Slot));
 
     public Command CloseCommand { get; }
 
@@ -34,11 +42,11 @@ internal sealed class SlotChartViewModel : ChartViewModel
         : base(
             settings,
             localizer,
-            monitor,
             isForSeveralSlots: false,
             current => current.SlotChart,
             (current, options) => current with { SlotChart = options })
     {
+        _monitor = monitor;
         Slot = monitor.Slots[0];
         Slots = [.. monitor.Slots.Select(slot => new Choice(() => slot.Name, () => Slot == slot, () => Open(slot)))];
         ShowSlot();
@@ -79,8 +87,8 @@ internal sealed class SlotChartViewModel : ChartViewModel
 
     private void EditSettings()
     {
-        Monitor.Select([Slot]);
-        Monitor.SlotSettings.IsHidden = false;
+        _monitor.Select([Slot]);
+        _monitor.SlotSettings.IsHidden = false;
     }
 
     /// <summary>Another slot is always shown from the beginning.</summary>

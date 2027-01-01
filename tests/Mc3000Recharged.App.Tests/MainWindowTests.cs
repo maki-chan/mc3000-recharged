@@ -119,8 +119,8 @@ public sealed class MainWindowTests
             Dispatcher.UIThread.RunJobs();
             var monitor = FindTexts(window);
 
-            recordings.Should().Contain("This page follows in a later version.").And.NotContain("No charger connected");
-            monitor.Should().Contain("No charger connected").And.NotContain("This page follows in a later version.");
+            recordings.Should().Contain("The recordings are not open").And.NotContain("No charger connected");
+            monitor.Should().Contain("No charger connected").And.NotContain("The recordings are not open");
 
             return Task.CompletedTask;
         });

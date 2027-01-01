@@ -42,7 +42,7 @@ internal sealed class RecordingStore(string file) : IDisposable
     private const int SqliteCorrupt = 11;
     private const int SqliteNotADatabase = 26;
 
-    /// <summary>"kept" and "note" are not used yet. An update of a recording never changes them.</summary>
+    /// <summary>"kept" and "note" belong to the user. An update of a recording never changes them.</summary>
     private const string Schema = """
         CREATE TABLE recording (
             id INTEGER PRIMARY KEY,
@@ -211,8 +211,9 @@ internal sealed class RecordingStore(string file) : IDisposable
 
     /// <summary>Saves everything or nothing.</summary>
     /// <param name="updates">In the order in which they have happened.</param>
+    /// <param name="remarks">What the user has changed. Their recordings are either in the file or in the updates.</param>
     /// <exception cref="RecordingException">Nothing was saved.</exception>
-    internal void Save(IReadOnlyList<RecordingUpdate> updates)
+    internal void Save(IReadOnlyList<RecordingUpdate> updates, IReadOnlyCollection<RecordingRemark>? remarks = null)
     {
         Run(() =>
         {
@@ -224,10 +225,50 @@ internal sealed class RecordingStore(string file) : IDisposable
                 Save(connection, [.. group]);
             }
 
+            foreach (var remark in remarks ?? [])
+            {
+                Execute(
+                    connection,
+                    "UPDATE recording SET kept = $kept, note = $note WHERE id = $id",
+                    ("$id", remark.Id),
+                    ("$kept", remark.IsKept),
+                    ("$note", remark.Note));
+            }
+
             transaction.Commit();
 
             return true;
         });
+    }
+
+    /// <summary>Deletes all of these recordings or none of them, and returns their space to the drive.</summary>
+    /// <exception cref="RecordingException">Nothing was deleted.</exception>
+    internal void Delete(IReadOnlyList<long> ids)
+    {
+        Run(() =>
+        {
+            var connection = GetConnection();
+            using var transaction = connection.BeginTransaction();
+
+            foreach (var id in ids)
+            {
+                // The blocks are deleted with it.
+                Execute(connection, "DELETE FROM recording WHERE id = $id", ("$id", id));
+            }
+
+            transaction.Commit();
+
+            return true;
+        });
+
+        try
+        {
+            Run(() => ReleaseSpace(GetConnection()));
+        }
+        catch (RecordingException)
+        {
+            // The recordings are deleted anyway. New ones use the space, or the next attempt releases it.
+        }
     }
 
     #endregion
@@ -339,6 +380,23 @@ internal sealed class RecordingStore(string file) : IDisposable
         SaveBlock(connection, id, first, readings, isCompressed: true);
     }
 
+    private static bool ReleaseSpace(SqliteConnection connection)
+    {
+        using (var command = CreateCommand(connection, "PRAGMA incremental_vacuum"))
+        using (var row = command.ExecuteReader())
+        {
+            // Each row stands for one page that was released. Without reading them, SQLite would stop after the first one.
+            while (row.Read())
+            {
+            }
+        }
+
+        // The database itself only becomes smaller when the changes are moved from the second file into it.
+        Execute(connection, "PRAGMA wal_checkpoint(TRUNCATE)");
+
+        return true;
+    }
+
     private static void SaveBlock(SqliteConnection connection, long id, long first, IReadOnlyList<RecordedReading> readings, bool isCompressed)
     {
         Execute(
@@ -385,6 +443,8 @@ internal sealed class RecordingStore(string file) : IDisposable
             MaximumTemperatureC = GetNumber("maximum_temperature_tenths") / TenthsPerDegree,
             ResistanceMilliohm = GetNumber("resistance"),
             Steps = JsonSerializer.Deserialize(Get<string>("steps"), RecordingJsonContext.Default.IReadOnlyListRecordedStep) ?? [],
+            IsKept = Get<bool>("kept"),
+            Note = Get<string>("note"),
         };
 
         T Get<T>(string column) => row.GetFieldValue<T>(row.GetOrdinal(column));

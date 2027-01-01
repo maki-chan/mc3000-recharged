@@ -21,9 +21,6 @@
   <data name="Presets" xml:space="preserve">
     <value>Voreinstellungen</value>
   </data>
-  <data name="PageFollows" xml:space="preserve">
-    <value>Diese Seite folgt in einer späteren Version.</value>
-  </data>
   <data name="Slot" xml:space="preserve">
     <value>Slot {0}</value>
   </data>
@@ -941,5 +938,122 @@
   </data>
   <data name="CloseApp" xml:space="preserve">
     <value>App schließen</value>
+  </data>
+  <data name="AxisTimeOfDayHint" xml:space="preserve">
+    <value>Uhrzeit. Werden dazwischen die Uhren umgestellt, erscheint eine Stunde doppelt oder fehlt, die Kurven laufen aber gleichmäßig weiter. Das Mausrad zoomt, Ziehen verschiebt. Ein Doppelklick zeigt wieder alles.</value>
+  </data>
+  <data name="TimeOfDay" xml:space="preserve">
+    <value>Uhrzeit</value>
+  </data>
+  <data name="StackedByRecording" xml:space="preserve">
+    <value>Gestapelt nach Aufzeichnung: ein Diagramm je Aufzeichnung</value>
+  </data>
+  <data name="LoadingRecording" xml:space="preserve">
+    <value>Wird geladen …</value>
+  </data>
+  <data name="RecordingNotRead" xml:space="preserve">
+    <value>Die Aufzeichnung konnte nicht gelesen werden.</value>
+  </data>
+  <data name="RecordingsSelected" xml:space="preserve">
+    <value>{0} von {1} Aufzeichnungen ausgewählt</value>
+  </data>
+  <data name="MaximumRecordingsSelected" xml:space="preserve">
+    <value>{0} von {1} Aufzeichnungen ausgewählt, mehr geht nicht</value>
+  </data>
+  <data name="NoRecordings" xml:space="preserve">
+    <value>Noch keine Aufzeichnungen</value>
+  </data>
+  <data name="NoRecordingsHint" xml:space="preserve">
+    <value>Jedes Programm, das in einem Slot läuft, wird von selbst aufgezeichnet. Du findest es hier, sobald es startet.</value>
+  </data>
+  <data name="RecordingsNotOpen" xml:space="preserve">
+    <value>Die Aufzeichnungen sind nicht geöffnet</value>
+  </data>
+  <data name="NoRecordingSelected" xml:space="preserve">
+    <value>Keine Aufzeichnung ausgewählt</value>
+  </data>
+  <data name="NoRecordingSelectedHint" xml:space="preserve">
+    <value>Wähle eine aus, um ihre Kurven zu sehen, oder bis zu {0}, um sie zu vergleichen.</value>
+  </data>
+  <data name="RecordingStarted" xml:space="preserve">
+    <value>Gestartet</value>
+  </data>
+  <data name="RecordingEnded" xml:space="preserve">
+    <value>Beendet</value>
+  </data>
+  <data name="SlotColumn" xml:space="preserve">
+    <value>Slot</value>
+  </data>
+  <data name="RecordingStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="RecordingWaiting" xml:space="preserve">
+    <value>Unterbrochen</value>
+  </data>
+  <data name="RecordingStopped" xml:space="preserve">
+    <value>Gestoppt</value>
+  </data>
+  <data name="RecordingError" xml:space="preserve">
+    <value>Fehler</value>
+  </data>
+  <data name="SelectRecording" xml:space="preserve">
+    <value>Für das Diagramm auswählen</value>
+  </data>
+  <data name="Keep" xml:space="preserve">
+    <value>Behalten</value>
+  </data>
+  <data name="KeepHint" xml:space="preserve">
+    <value>Aufzeichnungen, die du behältst, werden nie automatisch gelöscht.</value>
+  </data>
+  <data name="RunningNotDeletable" xml:space="preserve">
+    <value>Eine Aufzeichnung, die noch nicht beendet ist, lässt sich nicht löschen.</value>
+  </data>
+  <data name="DeleteRecordingQuestion" xml:space="preserve">
+    <value>Aufzeichnung „{0}“ vom {1} löschen?</value>
+  </data>
+  <data name="DeleteRecordingsQuestion" xml:space="preserve">
+    <value>{0} Aufzeichnungen löschen?</value>
+  </data>
+  <data name="DeleteRecordingsWarning" xml:space="preserve">
+    <value>Alle Messwerte gehen verloren. Das lässt sich nicht rückgängig machen.</value>
+  </data>
+  <data name="DeleteKeptWarning" xml:space="preserve">
+    <value>Mindestens eine davon wolltest du behalten. Alle Messwerte gehen verloren, und das lässt sich nicht rückgängig machen.</value>
+  </data>
+  <data name="RecordingsNotDeleted" xml:space="preserve">
+    <value>Es konnte nichts gelöscht werden. Versuche es noch einmal.</value>
+  </data>
+  <data name="Comparison" xml:space="preserve">
+    <value>Vergleich</value>
+  </data>
+  <data name="MaximumTemperature" xml:space="preserve">
+    <value>Höchste Temperatur</value>
+  </data>
+  <data name="Steps" xml:space="preserve">
+    <value>Schritte</value>
+  </data>
+  <data name="StepOfCycle" xml:space="preserve">
+    <value>{0}, Zyklus {1}</value>
+  </data>
+  <data name="StartMissing" xml:space="preserve">
+    <value>Das Programm lief schon, als die Aufzeichnung begann. Die Werte davor fehlen.</value>
+  </data>
+  <data name="SettingsOfRecording" xml:space="preserve">
+    <value>Einstellungen des Slots</value>
+  </data>
+  <data name="Note" xml:space="preserve">
+    <value>Notiz</value>
+  </data>
+  <data name="NotePlaceholder" xml:space="preserve">
+    <value>Zum Beispiel der Akku und sein Alter</value>
+  </data>
+  <data name="NotesDiffer" xml:space="preserve">
+    <value>Verschiedene Notizen. Ein neuer Text ersetzt alle.</value>
+  </data>
+  <data name="NoteForBoth" xml:space="preserve">
+    <value>Gilt für beide Aufzeichnungen</value>
+  </data>
+  <data name="NoteForAll" xml:space="preserve">
+    <value>Gilt für alle {0} Aufzeichnungen</value>
   </data>
 </root>

@@ -2,10 +2,11 @@ using Mc3000Recharged.App.Charts;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.App.Settings;
+using Mc3000Recharged.Core.Client;
 
 namespace Mc3000Recharged.App.ViewModels;
 
-/// <summary>A large chart with its buttons. The derived classes decide which slots it shows.</summary>
+/// <summary>A large chart with its buttons. The derived classes decide which slots or recordings it shows.</summary>
 internal abstract class ChartViewModel : ObservableObject
 {
     #region Fields
@@ -14,6 +15,10 @@ internal abstract class ChartViewModel : ObservableObject
     private readonly Localizer _localizer;
     private readonly Func<AppSettings, ChartOptions> _getOptions;
     private readonly Func<AppSettings, ChartOptions, AppSettings> _setOptions;
+    private readonly Func<IReadOnlyList<string>>? _createNames;
+
+    /// <summary>What the user has chosen. It stays the same while the chart cannot show the time of day.</summary>
+    private bool _wantsTimeOfDay;
 
     #endregion
 
@@ -27,7 +32,14 @@ internal abstract class ChartViewModel : ObservableObject
     /// <summary>True if each slot can have its own field.</summary>
     public bool CanStackBySlot => Chart.IsForSeveralSlots;
 
-    public IReadOnlyList<Choice> TimeRanges => Monitor.TimeRanges;
+    /// <summary>Names the button that gives each slot its own field.</summary>
+    public virtual string StackedBySlotText => _localizer[TextKey.StackedBySlot];
+
+    /// <summary>False if the chart shows everything at first instead of the time range from the settings.</summary>
+    public bool HasTimeRange { get; }
+
+    /// <summary>The same for all charts. Empty if this one has none.</summary>
+    public virtual IReadOnlyList<Choice> TimeRanges => [];
 
     public string TimeRangeText => _localizer[_settings.Current.TimeRange.Text];
 
@@ -88,12 +100,40 @@ internal abstract class ChartViewModel : ObservableObject
 
     public bool HasValues => Chart.HasValues;
 
+    /// <summary>Why there are no curves.</summary>
+    public virtual string EmptyText => _localizer[TextKey.NoValuesYet];
+
+    /// <summary>True if the user can choose between the time since the start and the time of day.</summary>
+    public bool CanShowTimeOfDay => Clock is not null;
+
+    public bool IsTimeOfDayVisible
+    {
+        get => Chart.Clock is not null;
+        set
+        {
+            _wantsTimeOfDay = value;
+            ApplyClock();
+        }
+    }
+
+    /// <summary>Explains the time axis.</summary>
+    public string TimeHint => _localizer[IsTimeOfDayVisible ? TextKey.AxisTimeOfDayHint : TextKey.AxisTimeHint];
+
     /// <summary>True if the user has zoomed or moved the chart.</summary>
     public bool CanResetView => !Chart.IsAutomatic;
 
     public Command ResetViewCommand { get; }
 
-    protected MonitorViewModel Monitor { get; }
+    /// <summary>Knows the time of day. Null if the chart cannot show it, because its curves did not start at the same time.</summary>
+    protected ChartClock? Clock
+    {
+        get;
+        set
+        {
+            field = value;
+            ApplyClock();
+        }
+    }
 
     #endregion
 
@@ -101,35 +141,56 @@ internal abstract class ChartViewModel : ObservableObject
 
     /// <param name="settings">The settings of the app.</param>
     /// <param name="localizer">The current language.</param>
-    /// <param name="monitor">The slots.</param>
     /// <param name="isForSeveralSlots">True if the chart can show several slots.</param>
     /// <param name="getOptions">Returns the part of the settings that belongs to this chart.</param>
     /// <param name="setOptions">Returns the settings with another part for this chart.</param>
+    /// <param name="hasTimeRange">True if the chart follows new readings and shows the time range from the settings.</param>
+    /// <param name="createNames">Returns the names of the curves in the current language, by their index. Null for those of the slots.</param>
     protected ChartViewModel(
         SettingsService settings,
         Localizer localizer,
-        MonitorViewModel monitor,
         bool isForSeveralSlots,
         Func<AppSettings, ChartOptions> getOptions,
-        Func<AppSettings, ChartOptions, AppSettings> setOptions)
+        Func<AppSettings, ChartOptions, AppSettings> setOptions,
+        bool hasTimeRange = true,
+        Func<IReadOnlyList<string>>? createNames = null)
     {
         _settings = settings;
         _localizer = localizer;
         _getOptions = getOptions;
         _setOptions = setOptions;
-        Monitor = monitor;
-        Chart = new ChartModel(CreateTexts()) { IsForSeveralSlots = isForSeveralSlots };
+        _createNames = createNames;
+        HasTimeRange = hasTimeRange;
+        Chart = new ChartModel(CreateTexts()) { IsForSeveralSlots = isForSeveralSlots, KeepsSlotNames = !hasTimeRange };
         ResetViewCommand = new Command(Chart.Reset);
         ApplySettings();
 
         settings.Changed += (_, _) => ApplySettings();
-        localizer.LanguageChanged += (_, _) => Chart.Texts = CreateTexts();
+        localizer.LanguageChanged += (_, _) => RefreshTexts();
         Chart.Changed += (_, _) => RaiseAllChanged();
     }
 
     #endregion
 
+    #region Protected Methods
+
+    /// <summary>Has to be called if the names have changed.</summary>
+    protected void RefreshTexts() => Chart.Texts = CreateTexts();
+
+    /// <summary>Has to be called if another part of the settings belongs to the chart now.</summary>
+    protected void ApplySettings()
+    {
+        Chart.Range = HasTimeRange ? _settings.Current.TimeRange.Duration : null;
+        var options = _getOptions(_settings.Current);
+        Chart.Quantities = options.Quantities;
+        Chart.Layout = options.Layout;
+    }
+
+    #endregion
+
     #region Private Methods
+
+    private void ApplyClock() => Chart.Clock = _wantsTimeOfDay ? Clock : null;
 
     private bool IsVisible(Quantity quantity) => _getOptions(_settings.Current).Quantities.HasFlag(quantity);
 
@@ -152,20 +213,12 @@ internal abstract class ChartViewModel : ObservableObject
         _settings.Change(current => _setOptions(current, change(_getOptions(current))));
     }
 
-    private void ApplySettings()
-    {
-        Chart.Range = _settings.Current.TimeRange.Duration;
-        var options = _getOptions(_settings.Current);
-        Chart.Quantities = options.Quantities;
-        Chart.Layout = options.Layout;
-    }
-
     private ChartTexts CreateTexts()
     {
         return new ChartTexts(
             _localizer.Culture,
             QuantityExtensions.Each.ToDictionary(quantity => quantity, quantity => _localizer[quantity.Text]),
-            [.. Enumerable.Range(0, Monitor.Slots.Count).Select(slot => _localizer.NameSlots([slot]))],
+            _createNames?.Invoke() ?? [.. Enumerable.Range(0, Mc3000Client.SlotCount).Select(slot => _localizer.NameSlots([slot]))],
             _localizer[TextKey.ThinnedOut]);
     }
 

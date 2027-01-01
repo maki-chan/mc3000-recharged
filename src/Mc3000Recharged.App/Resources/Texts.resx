@@ -21,9 +21,6 @@
   <data name="Presets" xml:space="preserve">
     <value>Presets</value>
   </data>
-  <data name="PageFollows" xml:space="preserve">
-    <value>This page follows in a later version.</value>
-  </data>
   <data name="Slot" xml:space="preserve">
     <value>Slot {0}</value>
   </data>
@@ -941,5 +938,122 @@
   </data>
   <data name="CloseApp" xml:space="preserve">
     <value>Close app</value>
+  </data>
+  <data name="AxisTimeOfDayHint" xml:space="preserve">
+    <value>Time of day. If the clocks are changed in between, an hour appears twice or is missing, but the curves go on evenly. Use the mouse wheel to zoom and drag to move. Double-click to show everything again.</value>
+  </data>
+  <data name="TimeOfDay" xml:space="preserve">
+    <value>Clock time</value>
+  </data>
+  <data name="StackedByRecording" xml:space="preserve">
+    <value>Stacked by recording: one chart for each recording</value>
+  </data>
+  <data name="LoadingRecording" xml:space="preserve">
+    <value>Loading …</value>
+  </data>
+  <data name="RecordingNotRead" xml:space="preserve">
+    <value>The recording could not be read.</value>
+  </data>
+  <data name="RecordingsSelected" xml:space="preserve">
+    <value>{0} of {1} recordings selected</value>
+  </data>
+  <data name="MaximumRecordingsSelected" xml:space="preserve">
+    <value>{0} of {1} recordings selected, more are not possible</value>
+  </data>
+  <data name="NoRecordings" xml:space="preserve">
+    <value>No recordings yet</value>
+  </data>
+  <data name="NoRecordingsHint" xml:space="preserve">
+    <value>Every program that runs in a slot is recorded by itself. You will find it here as soon as it starts.</value>
+  </data>
+  <data name="RecordingsNotOpen" xml:space="preserve">
+    <value>The recordings are not open</value>
+  </data>
+  <data name="NoRecordingSelected" xml:space="preserve">
+    <value>No recording selected</value>
+  </data>
+  <data name="NoRecordingSelectedHint" xml:space="preserve">
+    <value>Select one to see its curves, or up to {0} to compare them.</value>
+  </data>
+  <data name="RecordingStarted" xml:space="preserve">
+    <value>Started</value>
+  </data>
+  <data name="RecordingEnded" xml:space="preserve">
+    <value>Ended</value>
+  </data>
+  <data name="SlotColumn" xml:space="preserve">
+    <value>Slot</value>
+  </data>
+  <data name="RecordingStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="RecordingWaiting" xml:space="preserve">
+    <value>Interrupted</value>
+  </data>
+  <data name="RecordingStopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="RecordingError" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="SelectRecording" xml:space="preserve">
+    <value>Select for the chart</value>
+  </data>
+  <data name="Keep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="KeepHint" xml:space="preserve">
+    <value>Recordings that you keep are never deleted automatically.</value>
+  </data>
+  <data name="RunningNotDeletable" xml:space="preserve">
+    <value>A recording that has not ended cannot be deleted.</value>
+  </data>
+  <data name="DeleteRecordingQuestion" xml:space="preserve">
+    <value>Delete the recording “{0}” from {1}?</value>
+  </data>
+  <data name="DeleteRecordingsQuestion" xml:space="preserve">
+    <value>Delete {0} recordings?</value>
+  </data>
+  <data name="DeleteRecordingsWarning" xml:space="preserve">
+    <value>All their values will be lost. This cannot be undone.</value>
+  </data>
+  <data name="DeleteKeptWarning" xml:space="preserve">
+    <value>You wanted to keep at least one of them. All values will be lost, and this cannot be undone.</value>
+  </data>
+  <data name="RecordingsNotDeleted" xml:space="preserve">
+    <value>Nothing could be deleted. Try again.</value>
+  </data>
+  <data name="Comparison" xml:space="preserve">
+    <value>Comparison</value>
+  </data>
+  <data name="MaximumTemperature" xml:space="preserve">
+    <value>Highest temperature</value>
+  </data>
+  <data name="Steps" xml:space="preserve">
+    <value>Steps</value>
+  </data>
+  <data name="StepOfCycle" xml:space="preserve">
+    <value>{0}, cycle {1}</value>
+  </data>
+  <data name="StartMissing" xml:space="preserve">
+    <value>The program was already running when the recording began. The values before are missing.</value>
+  </data>
+  <data name="SettingsOfRecording" xml:space="preserve">
+    <value>Settings of the slot</value>
+  </data>
+  <data name="Note" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="NotePlaceholder" xml:space="preserve">
+    <value>For example the battery and its age</value>
+  </data>
+  <data name="NotesDiffer" xml:space="preserve">
+    <value>Different notes. A new text replaces all of them.</value>
+  </data>
+  <data name="NoteForBoth" xml:space="preserve">
+    <value>Applies to both recordings</value>
+  </data>
+  <data name="NoteForAll" xml:space="preserve">
+    <value>Applies to all {0} recordings</value>
   </data>
 </root>

@@ -6,6 +6,13 @@ namespace Mc3000Recharged.App.Charts;
 /// <summary>What the large chart shows, and how the user zooms and moves it. It does not know anything about drawing.</summary>
 internal sealed class ChartModel
 {
+    #region Constants
+
+    /// <summary>In a narrow chart, the curves still get this part of its width, even if the names do not fit behind them then.</summary>
+    private const double MinimumCurveWidth = 0.5;
+
+    #endregion
+
     #region Fields
 
     private readonly TimeProvider _clock;
@@ -27,6 +34,9 @@ internal sealed class ChartModel
     /// <summary>The time at the left edge when the user began to move the chart.</summary>
     private double _moveStart;
 
+    /// <summary>The time between both edges of the chart in the latest frame, including the room for the names.</summary>
+    private double _shownSpan;
+
     #endregion
 
     #region Events
@@ -42,7 +52,38 @@ internal sealed class ChartModel
     internal IReadOnlyList<ChartSlot> Slots { get; private set; } = [];
 
     /// <summary>True if there can be curves of several slots.</summary>
-    internal bool IsForSeveralSlots { get; init; }
+    internal bool IsForSeveralSlots
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                RaiseChanged();
+            }
+        }
+    }
+
+    /// <summary>Shows the time of day instead of the time since the start, or null. Only makes sense if all curves have the same start.</summary>
+    internal ChartClock? Clock
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                RaiseChanged();
+            }
+        }
+    }
+
+    /// <summary>
+    /// True if several slots in a common field always have their names next to their curves. The chart then leaves room for them behind
+    /// the latest reading. Otherwise, they are only visible as long as there is enough room.
+    /// </summary>
+    internal bool KeepsSlotNames { get; init; }
 
     /// <summary>
     /// True if all curves of a slot have its color. Otherwise, each quantity has its own color, because there is only one slot in each
@@ -160,6 +201,8 @@ internal sealed class ChartModel
     /// <summary>The time for all movements.</summary>
     private TimeSpan Now => _clock.GetElapsedTime(_clockStart);
 
+    private bool HasFixedNames => KeepsSlotNames && Layout == ChartLayout.Mixed && Slots.Count(slot => slot.History.HasValues) > 1;
+
     private IEnumerable<LiveMotion> Motions => Slots.Select(slot => _motions[slot.History]);
 
     private IEnumerable<Quantity> Visible => QuantityExtensions.Each.Where(quantity => Quantities.HasFlag(quantity));
@@ -239,7 +282,8 @@ internal sealed class ChartModel
         _time.Latest = Motions.Select(motion => motion.Head).DefaultIfEmpty().Max();
         FitScales();
         var plotWidth = Math.Max(1, new ChartGeometry(size, Layout, Visible, []).Plot.Width);
-        var end = CurveReducer.MaximumBlockWidth * _time.Span / plotWidth;
+        _shownSpan = _time.Span * GetStretch(plotWidth);
+        var end = CurveReducer.MaximumBlockWidth * _shownSpan / plotWidth;
 
         // Pointing to a slot or a quantity without any curve must not make the others pale.
         var hasHighlight = Slots
@@ -250,14 +294,18 @@ internal sealed class ChartModel
             size,
             [.. Slots.Select(slot => CreateState(slot, end))],
             _time.Start,
-            _time.End,
+            _time.Start + _shownSpan,
             Visible.ToDictionary(quantity => quantity, quantity => _ranges[quantity].Range),
             _scales[Quantity.Temperature].TemperatureUnit,
             HasSlotColors,
             Layout,
             hasHighlight ? Highlight : null,
             colors,
-            Texts);
+            Texts)
+        {
+            Clock = Clock,
+            HasFixedNames = HasFixedNames,
+        };
     }
 
     /// <summary>
@@ -294,7 +342,10 @@ internal sealed class ChartModel
             [.. slots.Select(slot => Read(slot, seconds, tolerance))],
             slots.Max(slot => slot.History.GetBlockDuration(seconds)) is { } duration
                 ? TimeTicks.Format(Math.Ceiling(duration), hasSeconds: true)
-                : null);
+                : null)
+        {
+            TimeOfDay = Clock?.Format(seconds, Texts.Culture),
+        };
     }
 
     /// <summary>Returns the latest values of all slots that have any, or those at the right edge if the user holds the chart.</summary>
@@ -325,7 +376,7 @@ internal sealed class ChartModel
     /// <param name="distance">How far the curves have been moved to the right since the beginning, as a part of the width of the chart.</param>
     internal void Move(double distance)
     {
-        _time.MoveTo(_moveStart - (distance * _time.Span));
+        _time.MoveTo(_moveStart - (distance * _shownSpan));
         RaiseChanged();
     }
 
@@ -380,6 +431,19 @@ internal sealed class ChartModel
     #endregion
 
     #region Private Methods
+
+    /// <summary>Returns how much longer than the visible readings the time axis has to be, so that the names fit behind them.</summary>
+    private double GetStretch(double plotWidth)
+    {
+        if (!HasFixedNames)
+        {
+            return 1;
+        }
+
+        var width = ChartCurves.MeasureNames(Slots.Where(slot => slot.History.HasValues).Select(slot => Texts.SlotNames[slot.Index]));
+
+        return plotWidth / Math.Max(plotWidth * MinimumCurveWidth, plotWidth - width);
+    }
 
     private void ShowLatest()
     {

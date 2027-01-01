@@ -59,6 +59,68 @@ public sealed class RecorderTests
         });
     }
 
+    /// <summary>The user can already add a note while the slot is running. The next readings must not overwrite it.</summary>
+    [Fact]
+    public Task SetNote_SlotRunning_IsKeptAndSaved()
+    {
+        return RunAsync(new TestConnector(), async (session, _, folder) =>
+        {
+            await TestApp.WaitUntilAsync(() => session.Recorder.RecordedSlots.Count == 4);
+            var id = session.Recorder.Recordings.First().Id;
+            session.Recorder.SetNote([id], "Cell 3");
+            session.Recorder.SetKept([id], true);
+            var count = session.Recorder.Recordings.First().ReadingCount;
+
+            await TestApp.WaitUntilAsync(() => session.Recorder.Recordings.First().ReadingCount > count);
+            var known = session.Recorder.Recordings.First();
+            session.Recorder.Close();
+            var saved = Load(folder).Single(recording => recording.Id == id);
+
+            (known.Note, known.IsKept).Should().Be(("Cell 3", true));
+            (saved.Note, saved.IsKept).Should().Be(("Cell 3", true));
+        });
+    }
+
+    [Fact]
+    public Task LoadReadings_SlotRunning_ReturnsSavedAndWaitingReadings()
+    {
+        return RunAsync(new TestConnector(), async (session, _, _) =>
+        {
+            session.Monitor.PollingRate = PollingRate.HighestResolution;
+            await TestApp.WaitUntilAsync(() => session.Recorder.Recordings.Any(recording => recording.ReadingCount >= 10));
+            var recording = session.Recorder.Recordings.First(recording => recording.ReadingCount >= 10);
+
+            var readings = await session.Recorder.LoadReadingsAsync(recording.Id);
+
+            readings.Count.Should().BeGreaterThanOrEqualTo(recording.ReadingCount);
+            readings.Select(reading => reading.TimeMs).Should().BeInAscendingOrder().And.OnlyHaveUniqueItems();
+        });
+    }
+
+    [Fact]
+    public Task Delete_RunningAndFinished_OnlyDeletesTheFinishedOne()
+    {
+        return RunAsync(
+            new TestConnector(),
+            async (session, _, folder) =>
+            {
+                await TestApp.WaitUntilAsync(() => session.Recorder.RecordedSlots.Count == 4);
+
+                var isDeleted = await session.Recorder.DeleteAsync([.. session.Recorder.Recordings.Select(recording => recording.Id)]);
+                session.Recorder.Close();
+
+                isDeleted.Should().BeTrue();
+                session.Recorder.Recordings.Should().HaveCount(4).And.OnlyContain(recording => recording.IsUnfinished);
+                Load(folder).Select(recording => recording.Id).Should().BeEquivalentTo(session.Recorder.Recordings.Select(recording => recording.Id));
+            },
+            folder =>
+            {
+                using var store = new RecordingStore(folder.RecordingsFile);
+                store.Open();
+                store.Save([new RecordingUpdate(new Recording(1, 0, DateTimeOffset.UtcNow.AddDays(-1)) { End = RecordingEnd.Finished }, new RecordedReading())]);
+            });
+    }
+
     [Fact]
     public Task Run_UnfinishedRecordings_GoOnOnlyWithTheSameProgram()
     {

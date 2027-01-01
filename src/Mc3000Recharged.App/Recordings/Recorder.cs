@@ -48,6 +48,12 @@ internal sealed class Recorder
     /// <summary>The changes that are not saved yet. Needs the lock, because another thread takes them.</summary>
     private List<RecordingUpdate> _pending = [];
 
+    /// <summary>What the user has changed and is not saved yet, by the number of the recording. Needs the same lock.</summary>
+    private Dictionary<long, RecordingRemark> _pendingRemarks = [];
+
+    /// <summary>The latest state of all recordings in the file, and of those that are not saved yet.</summary>
+    private readonly SortedDictionary<long, Recording> _recordings = [];
+
     /// <summary>What has happened before the file could be opened. Only then, the numbers and the unfinished recordings are known.</summary>
     private readonly Queue<Action> _waiting = [];
 
@@ -64,6 +70,12 @@ internal sealed class Recorder
     #region Events
 
     internal event EventHandler? ProblemChanged;
+
+    /// <summary>Raised if the file was opened, or if recordings were deleted.</summary>
+    internal event EventHandler? RecordingsChanged;
+
+    /// <summary>Raised if there is a new recording, or if one has changed. That happens with every reading of a running slot.</summary>
+    internal event EventHandler<RecordingUpdate>? RecordingUpdated;
 
     #endregion
 
@@ -87,6 +99,15 @@ internal sealed class Recorder
     internal IReadOnlyList<int> RecordedSlots => _isOpen && _monitor.State == ConnectionState.Connected
         ? [.. Enumerable.Range(0, _slots.Length).Where(slot => _slots[slot].Active is not null)]
         : [];
+
+    /// <summary>All recordings, from the oldest to the latest one. Empty until the file is open.</summary>
+    internal IReadOnlyCollection<Recording> Recordings => _recordings.Values;
+
+    /// <summary>True as soon as the recordings are known.</summary>
+    internal bool IsLoaded { get; private set; }
+
+    /// <summary>False if nothing can be saved or deleted, because the file is not open or has become unusable.</summary>
+    internal bool CanChange => _isOpen;
 
     /// <summary>The time between two transactions, and so the most that is lost if the app crashes. Only tests set it.</summary>
     internal TimeSpan SaveInterval { get; init; } = TimeSpan.FromSeconds(1);
@@ -151,6 +172,39 @@ internal sealed class Recorder
             // The normal way to stop.
         }
     }
+
+    /// <summary>Decides whether recordings may be deleted automatically.</summary>
+    internal void SetKept(IEnumerable<long> ids, bool isKept) => Change(ids, recording => recording with { IsKept = isKept });
+
+    internal void SetNote(IEnumerable<long> ids, string note) => Change(ids, recording => recording with { Note = note });
+
+    /// <summary>Deletes recordings for good. Those that have not ended stay. Returns false if nothing could be deleted.</summary>
+    internal async Task<bool> DeleteAsync(IEnumerable<long> ids)
+    {
+        long[] finished = [.. ids.Where(id => _recordings.TryGetValue(id, out var recording) && !recording.IsUnfinished)];
+
+        try
+        {
+            await Task.Run(() => Delete(finished));
+        }
+        catch (RecordingException)
+        {
+            return false;
+        }
+
+        foreach (var id in finished)
+        {
+            _recordings.Remove(id);
+        }
+
+        RecordingsChanged?.Invoke(this, EventArgs.Empty);
+
+        return true;
+    }
+
+    /// <summary>Returns all readings of a recording until now, also those that are not saved yet.</summary>
+    /// <exception cref="RecordingException">The file cannot be read.</exception>
+    internal Task<IReadOnlyList<RecordedReading>> LoadReadingsAsync(long id) => Task.Run(() => LoadReadings(id));
 
     /// <summary>
     /// Saves the last changes and closes the file. This waits for the drive, because the app would otherwise end before. Recordings of
@@ -220,6 +274,14 @@ internal sealed class Recorder
         }
 
         _nextId = content.NextId;
+
+        foreach (var recording in content.Recordings)
+        {
+            _recordings[recording.Id] = recording;
+        }
+
+        IsLoaded = true;
+        RecordingsChanged?.Invoke(this, EventArgs.Empty);
         Resume([.. content.Recordings.Where(recording => recording.End == RecordingEnd.None)]);
         _isOpen = true;
 
@@ -296,21 +358,22 @@ internal sealed class Recorder
         lock (_saveSync)
         {
             List<RecordingUpdate> updates;
+            Dictionary<long, RecordingRemark> remarks;
 
             lock (_pendingSync)
             {
-                updates = _pending;
-                _pending = [];
+                (updates, remarks) = (_pending, _pendingRemarks);
+                (_pending, _pendingRemarks) = ([], []);
             }
 
-            if (updates.Count == 0)
+            if (updates.Count == 0 && remarks.Count == 0)
             {
                 return;
             }
 
             try
             {
-                _store.Save(updates);
+                _store.Save(updates, remarks.Values);
             }
             catch (RecordingException)
             {
@@ -319,6 +382,12 @@ internal sealed class Recorder
                     // If it takes too long, the oldest values are lost.
                     _pending.InsertRange(0, updates);
                     _pending.RemoveRange(0, Math.Max(0, _pending.Count - MaximumPending));
+
+                    foreach (var (id, remark) in remarks)
+                    {
+                        // The user may have changed it again in the meantime.
+                        _pendingRemarks.TryAdd(id, remark);
+                    }
                 }
 
                 throw;
@@ -331,6 +400,72 @@ internal sealed class Recorder
         lock (_pendingSync)
         {
             _pending.AddRange(updates);
+        }
+
+        foreach (var update in updates)
+        {
+            // The slots do not know what the user has added.
+            var recording = _recordings.TryGetValue(update.Recording.Id, out var known)
+                ? update.Recording with { IsKept = known.IsKept, Note = known.Note }
+                : update.Recording;
+            _recordings[recording.Id] = recording;
+            RecordingUpdated?.Invoke(this, update with { Recording = recording });
+        }
+    }
+
+    /// <summary>Changes what belongs to the user. It is saved together with the next readings.</summary>
+    private void Change(IEnumerable<long> ids, Func<Recording, Recording> change)
+    {
+        foreach (var id in ids)
+        {
+            if (!_isOpen || !_recordings.TryGetValue(id, out var old) || change(old) is var recording && recording == old)
+            {
+                continue;
+            }
+
+            _recordings[id] = recording;
+
+            lock (_pendingSync)
+            {
+                _pendingRemarks[id] = new RecordingRemark(id, recording.IsKept, recording.Note);
+            }
+
+            RecordingUpdated?.Invoke(this, new RecordingUpdate(recording));
+        }
+    }
+
+    /// <exception cref="RecordingException">Nothing was deleted.</exception>
+    private void Delete(IReadOnlyList<long> ids)
+    {
+        // Otherwise, a change that is just being saved could bring a recording back.
+        lock (_saveSync)
+        {
+            _store.Delete(ids);
+
+            lock (_pendingSync)
+            {
+                _pending.RemoveAll(update => ids.Contains(update.Recording.Id));
+
+                foreach (var id in ids)
+                {
+                    _pendingRemarks.Remove(id);
+                }
+            }
+        }
+    }
+
+    /// <exception cref="RecordingException">The file cannot be read.</exception>
+    private IReadOnlyList<RecordedReading> LoadReadings(long id)
+    {
+        // Otherwise, readings that are just being saved would be missing in both.
+        lock (_saveSync)
+        {
+            var saved = _store.LoadReadings(id);
+
+            lock (_pendingSync)
+            {
+                return [.. saved, .. _pending.Where(update => update.Recording.Id == id).Select(update => update.Reading).OfType<RecordedReading>()];
+            }
         }
     }
 

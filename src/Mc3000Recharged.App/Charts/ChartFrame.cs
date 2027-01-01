@@ -52,6 +52,12 @@ internal sealed record ChartFrame(
     /// <summary>True if the next frames will have other heights, so that this one only has to look similar.</summary>
     internal bool IsResizing { get; init; }
 
+    /// <summary>Labels the time axis with the time of day. Null for the time since the start.</summary>
+    internal ChartClock? Clock { get; init; }
+
+    /// <summary>True if the slots always have their names next to their curves. Then, the time axis ends a little later.</summary>
+    internal bool HasFixedNames { get; init; }
+
     /// <summary>True if there are several fields, one below the other. Otherwise, all curves share one.</summary>
     internal bool IsStacked => Layout != ChartLayout.Mixed;
 
@@ -229,6 +235,8 @@ internal sealed record ChartFrame(
             && Fields.Count == other.Fields.Count
             && TemperatureUnit == other.TemperatureUnit
             && Highlight == other.Highlight
+            && Clock == other.Clock
+            && HasFixedNames == other.HasFixedNames
             && Ranges.Count == other.Ranges.Count
             && Ranges.All(range => other.Ranges.TryGetValue(range.Key, out var axis) && axis == range.Value)
             && IsNear(GetX(other.Start), Plot.Left, tolerance)

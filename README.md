@@ -161,7 +161,7 @@ application shows a connection break anyway.
 ### Recordings
 
 The application records every program of every slot by itself, with all readings, the settings of the slot and the name of its
-preset. A page that shows the recordings follows. They are stored on this computer, on Windows in
+preset. They are stored on this computer, on Windows in
 `%LOCALAPPDATA%\MC3000 Recharged\recordings.db`, and saved every second. Those of the simulated charger are in a file of their own.
 While the application is open, no other program can open the file. If another one already has it open, for example a database tool,
 the application says so, keeps the new values, and saves them as soon as the file is free.
@@ -173,6 +173,18 @@ program was already running before the application could read it.
 
 A cycle is a single recording that is divided into steps. Whether a real charger counts capacity and time again for each
 step has not been checked yet.
+
+The page "Recordings" lists them, with the running ones at the top. Its capacity is the one of the last discharge, or of the last
+charge if there was no discharge. Select one to see its curves, values, steps and the settings of its slot. Hold Ctrl, or use the
+checkboxes, to compare up to four of them. Then, all curves begin at the same point, and each one has the name of its
+slot at its end, with the start of the recording if the same slot appears more than once. Move the mouse over a column in the
+sidebar to bring the curves of that recording to the front.
+
+The time axis shows the time since the start, or the time of day for a single recording. If the clocks are changed in between, an
+hour appears twice or is missing there, but the curves go on evenly.
+
+You can add a note and mark recordings that you want to keep. Nothing is deleted automatically yet. Deleting a recording yourself
+cannot be undone, and one that has not ended cannot be deleted.
 
 ### Test mode for writing, starting and stopping
 

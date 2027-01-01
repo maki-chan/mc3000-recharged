@@ -1,13 +1,15 @@
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.App.Recordings;
 using Mc3000Recharged.Core.Enums;
 using Mc3000Recharged.Core.Protocol;
 
 namespace Mc3000Recharged.App.Charts;
 
 /// <summary>
-/// Keeps the readings of one slot in memory for the large chart. While a program is running, that needs about 5 MB per day at the
-/// standard polling rate. To save memory, old readings can be thinned out: many readings in a row become one block, which only knows
-/// their lowest, highest and average values. It is changed by the thread of the user interface, and drawn by another one.
+/// Keeps the readings of one slot or of one recording in memory for the large chart. While a program is running, that needs about 5 MB
+/// per day at the standard polling rate. To save memory, old readings can be thinned out: many readings in a row become one block,
+/// which only knows their lowest, highest and average values. It is changed by the thread of the user interface, and drawn by another
+/// one.
 /// </summary>
 internal sealed class SlotHistory(TimeOrigin origin)
 {
@@ -32,6 +34,11 @@ internal sealed class SlotHistory(TimeOrigin origin)
 
     /// <summary>Only there because nothing can be divided by 0, in seconds.</summary>
     private const double MinimumBlockDuration = 0.001;
+
+    private const float MilliPerUnit = 1000;
+
+    /// <summary>A float would not be exact enough for the time of a long recording.</summary>
+    private const double MillisecondsPerSecond = 1000;
 
     #endregion
 
@@ -93,8 +100,7 @@ internal sealed class SlotHistory(TimeOrigin origin)
 
             if (_isInterrupted || distance > Math.Max(MaximumDistance, _distance * MaximumDelay))
             {
-                AddRow(Latest, _ => float.NaN);
-                LastGap = Count - 1;
+                AddGap();
             }
 
             _isInterrupted = false;
@@ -109,6 +115,35 @@ internal sealed class SlotHistory(TimeOrigin origin)
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Adds a reading of a recording, which begins at 0 and already knows its gaps.</summary>
+    /// <param name="reading">The reading.</param>
+    /// <param name="temperatureUnit">The unit for the user. The reading itself is in °C.</param>
+    internal void Add(RecordedReading reading, TemperatureUnit temperatureUnit)
+    {
+        lock (Sync)
+        {
+            if (reading.IsAfterGap && Count > 0)
+            {
+                AddGap();
+            }
+
+            TemperatureUnit = temperatureUnit;
+            AddRow(reading.TimeMs / MillisecondsPerSecond, quantity => GetValue(quantity, reading));
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Called if the user has changed the unit of the charger. All values stay in °C.</summary>
+    internal void ChangeTemperatureUnit(TemperatureUnit temperatureUnit)
+    {
+        if (TemperatureUnit != temperatureUnit)
+        {
+            TemperatureUnit = temperatureUnit;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>Leaves a gap before the next reading, because nobody knows what happened in between.</summary>
@@ -276,10 +311,27 @@ internal sealed class SlotHistory(TimeOrigin origin)
 
     private void SetTime(int index, double seconds) => _times[index >> TimeChunk.SizeBits][index & (TimeChunk.Size - 1)] = seconds;
 
+    /// <summary>Adds a row without values, where the curves are interrupted.</summary>
+    private void AddGap()
+    {
+        AddRow(Latest, _ => float.NaN);
+        LastGap = Count - 1;
+    }
+
+    private static float GetValue(Quantity quantity, RecordedReading reading)
+    {
+        return quantity switch
+        {
+            Quantity.Voltage => reading.VoltageMv / MilliPerUnit,
+            Quantity.Current => reading.CurrentMa / MilliPerUnit,
+            Quantity.Capacity => (float)reading.CapacityMah,
+            Quantity.Temperature => (float)reading.BatteryTemperatureC,
+            _ => throw new ArgumentOutOfRangeException(nameof(quantity), quantity, "Not a single quantity."),
+        };
+    }
+
     private static float GetValue(Quantity quantity, LiveData data, VoltageState voltage)
     {
-        const float milliPerUnit = 1000;
-
         // An empty slot has no values, and an old voltage must not look like a current one.
         if (voltage == VoltageState.NoBattery || (quantity == Quantity.Voltage && voltage != VoltageState.Live))
         {
@@ -288,8 +340,8 @@ internal sealed class SlotHistory(TimeOrigin origin)
 
         return quantity switch
         {
-            Quantity.Voltage => data.VoltageMv / milliPerUnit,
-            Quantity.Current => data.CurrentMa / milliPerUnit,
+            Quantity.Voltage => data.VoltageMv / MilliPerUnit,
+            Quantity.Current => data.CurrentMa / MilliPerUnit,
             Quantity.Capacity => (float)data.CapacityMah,
             Quantity.Temperature => (float)data.BatteryTemperatureC,
             _ => throw new ArgumentOutOfRangeException(nameof(quantity), quantity, "Not a single quantity."),

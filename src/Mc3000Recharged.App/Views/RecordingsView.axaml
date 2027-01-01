@@ -1,0 +1,238 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Mc3000Recharged.App.Controls"
+             xmlns:e="using:Mc3000Recharged.App.Enums"
+             xmlns:v="using:Mc3000Recharged.App.Views"
+             xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+             x:Class="Mc3000Recharged.App.Views.RecordingsView"
+             x:ClassModifier="internal"
+             x:DataType="vm:RecordingsViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+    </Style>
+    <Style Selector="ListBox#RecordingList > ListBoxItem">
+      <Setter Property="AutomationProperties.Name" Value="{Binding Name}" x:DataType="vm:RecordingItem" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Height" Value="37" />
+      <Setter Property="Padding" Value="14,0" />
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+      </Style>
+      <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      </Style>
+    </Style>
+    <Style Selector="ListBox#RecordingList TextBlock, Grid#Header TextBlock">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="c|Icon.status">
+      <Style Selector="^.charging">
+        <Setter Property="Data" Value="{StaticResource ZapIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource ChargingBrush}" />
+        <Setter Property="IsFilled" Value="True" />
+      </Style>
+      <Style Selector="^.discharging">
+        <Setter Property="Data" Value="{StaticResource ArrowDownIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource DischargingBrush}" />
+      </Style>
+      <Style Selector="^.resting">
+        <Setter Property="Data" Value="{StaticResource PauseIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        <Setter Property="IsFilled" Value="True" />
+      </Style>
+      <Style Selector="^.waiting">
+        <Setter Property="Data" Value="{StaticResource UsbOffIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+      </Style>
+      <Style Selector="^.finished">
+        <Setter Property="Data" Value="{StaticResource CheckIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource FinishedBrush}" />
+      </Style>
+      <Style Selector="^.stopped">
+        <Setter Property="Data" Value="{StaticResource SquareIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+      </Style>
+      <Style Selector="^.error">
+        <Setter Property="Data" Value="{StaticResource TriangleAlertIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+      </Style>
+      <Style Selector="^.lost">
+        <Setter Property="Data" Value="{StaticResource UsbOffIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+      </Style>
+    </Style>
+    <Style Selector="Button.keep">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="7,0" />
+      <Style Selector="^.kept">
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      </Style>
+    </Style>
+    <Style Selector="ToggleButton#KeepButton:checked c|Icon">
+      <Setter Property="IsFilled" Value="True" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <v:MessageView IsVisible="{Binding IsEmpty}" Title="{Binding EmptyTitle}" Message="{Binding EmptyMessage}" />
+    <DockPanel IsVisible="{Binding !IsEmpty}">
+      <v:RecordingDetailsView DockPanel.Dock="Right" Width="300" DataContext="{Binding Details}" IsVisible="{Binding $parent[v:RecordingsView].((vm:RecordingsViewModel)DataContext).HasSelection}" />
+      <Grid Margin="20,14,20,16" RowDefinitions="Auto,Auto,2*,12,3*">
+        <DockPanel Grid.Row="0" Margin="0,0,0,12" HorizontalSpacing="12">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+            <ToggleButton Name="KeepButton"
+                          Classes="chip"
+                          Height="36"
+                          IsChecked="{Binding IsKept}"
+                          IsEnabled="{Binding CanKeep}"
+                          ToolTip.Tip="{DynamicResource Text.KeepHint}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon VerticalAlignment="Center" Data="{StaticResource ShieldIcon}" Size="15" />
+                <TextBlock Text="{DynamicResource Text.Keep}" />
+              </StackPanel>
+            </ToggleButton>
+            <!-- A disabled button cannot show why it is disabled, so the tooltip belongs to the panel around it. -->
+            <Panel Background="Transparent" ToolTip.Tip="{Binding DeleteExplanation}">
+              <Button Name="DeleteButton"
+                      Classes="outlined"
+                      AutomationProperties.HelpText="{Binding DeleteExplanation}"
+                      Command="{Binding RequestDeleteCommand}"
+                      IsEnabled="{Binding CanDelete}">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <c:Icon VerticalAlignment="Center" Data="{StaticResource TrashIcon}" Size="15" />
+                  <TextBlock Text="{DynamicResource Text.Delete}" />
+                </StackPanel>
+              </Button>
+            </Panel>
+          </StackPanel>
+          <Button Name="ClearButton"
+                  DockPanel.Dock="Right"
+                  Classes="link"
+                  Command="{Binding ClearCommand}"
+                  Content="{DynamicResource Text.ClearSelection}"
+                  IsVisible="{Binding HasSelection}" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Classes="strong" Text="{Binding SelectionText}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Name="DeleteError"
+                       Classes="small"
+                       AutomationProperties.LiveSetting="Polite"
+                       Foreground="{DynamicResource ErrorBrush}"
+                       IsVisible="{Binding DeleteError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       Text="{Binding DeleteError}" />
+          </StackPanel>
+        </DockPanel>
+
+        <Border Name="DeleteWarning"
+                Grid.Row="1"
+                Margin="0,0,0,12"
+                Padding="14,12"
+                Background="{DynamicResource ErrorNoticeBrush}"
+                CornerRadius="10"
+                IsVisible="{Binding IsDeleteWarningVisible}"
+                TextElement.Foreground="{DynamicResource OnErrorNoticeBrush}">
+          <DockPanel HorizontalSpacing="10">
+            <c:Icon DockPanel.Dock="Left" VerticalAlignment="Top" Data="{StaticResource TriangleAlertIcon}" Size="18" />
+            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+              <Button Name="CancelDeleteButton"
+                      Command="{Binding CancelDeleteCommand}"
+                      Content="{DynamicResource Text.Cancel}"
+                      Height="36"
+                      Theme="{StaticResource NoticeActionTheme}" />
+              <Button Name="ConfirmDeleteButton" Classes="stop filled" Command="{Binding DeleteCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <c:Icon VerticalAlignment="Center" Data="{StaticResource TrashIcon}" Size="15" />
+                  <TextBlock Text="{DynamicResource Text.Delete}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+            <StackPanel Spacing="4">
+              <TextBlock Classes="strong" Text="{Binding DeleteQuestion}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding DeleteWarning}" TextWrapping="Wrap" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border Grid.Row="2" MinHeight="120" Classes="card" ClipToBounds="True">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Height="34" Padding="14,0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+              <Grid Name="Header" ColumnDefinitions="28,20,154,1.1*,36,*,72,84,30" ColumnSpacing="8">
+                <TextBlock Grid.Column="2" Classes="muted small" Text="{DynamicResource Text.RecordingStarted}" />
+                <TextBlock Grid.Column="3" Classes="muted small" Text="{DynamicResource Text.Battery}" />
+                <TextBlock Grid.Column="4" Classes="muted small" Text="{DynamicResource Text.SlotColumn}" />
+                <TextBlock Grid.Column="5" Classes="muted small" Text="{DynamicResource Text.Program}" />
+                <TextBlock Grid.Column="6" HorizontalAlignment="Right" Classes="muted small" Text="{DynamicResource Text.RunTime}" />
+                <TextBlock Grid.Column="7" HorizontalAlignment="Right" Classes="muted small" Text="{DynamicResource Text.Capacity}" />
+              </Grid>
+            </Border>
+            <ListBox Name="RecordingList"
+                     Background="Transparent"
+                     AutomationProperties.Name="{DynamicResource Text.Recordings}"
+                     ItemsSource="{Binding Items}"
+                     KeyDown="OnListKeyDown"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     SelectionChanged="OnListSelectionChanged"
+                     SelectionMode="Multiple">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:RecordingItem">
+                  <Grid ColumnDefinitions="28,20,154,1.1*,36,*,72,84,30" ColumnSpacing="8">
+                    <CheckBox Classes="card"
+                              VerticalAlignment="Center"
+                              AutomationProperties.Name="{DynamicResource Text.SelectRecording}"
+                              Focusable="False"
+                              IsChecked="{Binding IsSelected}"
+                              IsEnabled="{Binding CanSelect}" />
+                    <Panel Grid.Column="1" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding StatusText}">
+                      <c:Icon HorizontalAlignment="Left"
+                          Classes="status"
+                          Classes.charging="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:RecordingStatus.Charging}}"
+                          Classes.discharging="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:RecordingStatus.Discharging}}"
+                          Classes.resting="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:RecordingStatus.Resting}}"
+                          Classes.waiting="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:RecordingStatus.Waiting}}"
+                          Classes.finished="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:RecordingStatus.Finished}}"
+                          Classes.stopped="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:RecordingStatus.Stopped}}"
+                          Classes.error="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:RecordingStatus.Error}}"
+                          Classes.lost="{Binding Status, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static e:RecordingStatus.ConnectionLost}}"
+                          Size="15" />
+                    </Panel>
+                    <TextBlock Grid.Column="2" Text="{Binding Started}" />
+                    <TextBlock Grid.Column="3" Text="{Binding Battery}" />
+                    <TextBlock Grid.Column="4" Text="{Binding Slot}" />
+                    <TextBlock Grid.Column="5" Text="{Binding Program}" />
+                    <TextBlock Grid.Column="6" HorizontalAlignment="Right" Text="{Binding RunTime}" />
+                    <TextBlock Grid.Column="7" HorizontalAlignment="Right" Text="{Binding Capacity}" />
+                    <Button Grid.Column="8"
+                            Classes="icon keep"
+                            Classes.kept="{Binding IsKept}"
+                            Click="OnKeepItemClick"
+                            Focusable="False"
+                            AutomationProperties.Name="{DynamicResource Text.Keep}"
+                            ToolTip.Tip="{DynamicResource Text.KeepHint}">
+                      <c:Icon Data="{StaticResource ShieldIcon}" IsFilled="{Binding IsKept}" Size="15" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <Border Grid.Row="4" MinHeight="220" Padding="14,12,14,8" Classes="card">
+          <Panel>
+            <v:MessageView IsVisible="{Binding IsNothingSelected}" Title="{DynamicResource Text.NoRecordingSelected}" Message="{Binding NothingSelectedHint}" />
+            <v:ChartView DataContext="{Binding Chart}" IsVisible="{Binding $parent[v:RecordingsView].((vm:RecordingsViewModel)DataContext).HasSelection}" />
+          </Panel>
+        </Border>
+      </Grid>
+    </DockPanel>
+  </Panel>
+
+</UserControl>
