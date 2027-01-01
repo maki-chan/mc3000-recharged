@@ -166,7 +166,8 @@ preset. A page that shows the recordings follows. They are stored on this comput
 While the application is open, no other program can open the file. If another one already has it open, for example a database tool,
 the application says so, keeps the new values, and saves them as soon as the file is free.
 
-While the application is closed, nothing is recorded, but a real charger goes on. If the slot still runs the same program after the next start or after the connection was
+While the application is closed, nothing is recorded, but a real charger goes on. The application therefore asks before you
+close it while a slot is running. If the slot still runs the same program after the next start or after the connection was
 lost, its recording goes on with a gap. Otherwise, it ends, and the next program gets a new one. The start is missing if a
 program was already running before the application could read it.
 

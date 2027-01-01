@@ -933,4 +933,13 @@
   <data name="RecordingNewerApp" xml:space="preserve">
     <value>Die Aufzeichnungen stammen von einer neueren Version der App. Du brauchst sie, um weiter aufzuzeichnen.</value>
   </data>
+  <data name="CloseAppTitle" xml:space="preserve">
+    <value>App schließen?</value>
+  </data>
+  <data name="CloseAppMessage" xml:space="preserve">
+    <value>Es läuft noch: {0}. Das Ladegerät macht ohne die App weiter, aber bis du sie wieder öffnest, wird nichts aufgezeichnet.</value>
+  </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>App schließen</value>
+  </data>
 </root>

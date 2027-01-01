@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Presets;
@@ -161,6 +162,45 @@ public sealed class RecorderTests
                 }
             },
             folder => other = OpenInAnotherProgram(folder));
+    }
+
+    [Fact]
+    public Task Close_RealChargerRunning_AsksFirst()
+    {
+        return RunAsync(new TestConnector { IsSimulated = false }, async (session, window, _) =>
+        {
+            await TestApp.WaitUntilAsync(() => session.Recorder.RecordedSlots.Count == 4);
+            var dialog = session.MainViewModel.CloseApp;
+
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            var (isVisible, texts) = (window.IsVisible, FindTexts(window));
+            dialog.CancelCommand.Execute(null);
+            var isOpen = dialog.IsOpen;
+            window.Close();
+            dialog.ConfirmCommand.Execute(null);
+
+            isVisible.Should().BeTrue();
+            texts.Should().Contain("Close the app?").And.Contain(text => text != null && text.Contains("Slots 1, 2, 3 and 4"));
+            isOpen.Should().BeFalse();
+            window.IsVisible.Should().BeFalse();
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Close_NothingWouldBeMissed_ClosesAtOnce(bool isSimulated)
+    {
+        // The simulated charger ends with the app, and without a charger, nothing is recorded.
+        return RunAsync(new TestConnector { IsSimulated = isSimulated, IsPluggedIn = isSimulated }, async (session, window, _) =>
+        {
+            await TestApp.WaitUntilAsync(() => !isSimulated || session.Recorder.RecordedSlots.Count == 4);
+
+            window.Close();
+
+            window.IsVisible.Should().BeFalse();
+        });
     }
 
     #endregion

@@ -197,6 +197,7 @@
     <v:PresetSlotsDialog DataContext="{Binding Presets.SlotsDialog}" IsVisible="{Binding IsOpen}" />
     <v:PresetImportDialog DataContext="{Binding Presets.ImportDialog}" IsVisible="{Binding IsOpen}" />
     <v:SettingsDialog DataContext="{Binding Settings}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsSettingsOpen}" />
+    <v:CloseAppDialog DataContext="{Binding CloseApp}" IsVisible="{Binding IsOpen}" />
   </Panel>
 
 </Window>

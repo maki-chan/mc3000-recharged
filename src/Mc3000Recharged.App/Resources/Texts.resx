@@ -933,4 +933,13 @@
   <data name="RecordingNewerApp" xml:space="preserve">
     <value>The recordings come from a newer version of the app, which you need to continue.</value>
   </data>
+  <data name="CloseAppTitle" xml:space="preserve">
+    <value>Close the app?</value>
+  </data>
+  <data name="CloseAppMessage" xml:space="preserve">
+    <value>Still running: {0}. The charger goes on without the app, but nothing is recorded until you open the app again.</value>
+  </data>
+  <data name="CloseApp" xml:space="preserve">
+    <value>Close app</value>
+  </data>
 </root>

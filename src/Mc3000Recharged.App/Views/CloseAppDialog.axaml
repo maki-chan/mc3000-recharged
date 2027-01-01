@@ -1,0 +1,39 @@
+<v:DialogView xmlns="https://github.com/avaloniaui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:c="using:Mc3000Recharged.App.Controls"
+              xmlns:v="using:Mc3000Recharged.App.Views"
+              xmlns:vm="using:Mc3000Recharged.App.ViewModels"
+              x:Class="Mc3000Recharged.App.Views.CloseAppDialog"
+              x:ClassModifier="internal"
+              x:DataType="vm:CloseAppViewModel"
+              Background="{DynamicResource ScrimBrush}"
+              AutomationProperties.Name="{DynamicResource Text.CloseAppTitle}"
+              KeyboardNavigation.TabNavigation="Cycle">
+
+  <v:DialogView.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+  </v:DialogView.KeyBindings>
+
+  <Border Width="440"
+          Padding="20,18"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Background="{DynamicResource CardBrush}"
+          BoxShadow="0 18 60 0 #59000000"
+          CornerRadius="16">
+    <StackPanel Spacing="10">
+      <TextBlock Classes="strong" FontSize="18" Text="{DynamicResource Text.CloseAppTitle}" />
+      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      <StackPanel Margin="0,8,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+        <Button Name="CancelCloseButton" Classes="outlined" Command="{Binding CancelCommand}" Content="{DynamicResource Text.Cancel}" />
+        <Button Name="CloseAppButton" Classes="primary" Command="{Binding ConfirmCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <c:Icon VerticalAlignment="Center" Data="{StaticResource LogOutIcon}" Size="15" />
+            <TextBlock Text="{DynamicResource Text.CloseApp}" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+
+</v:DialogView>

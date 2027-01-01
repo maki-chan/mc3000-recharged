@@ -313,4 +313,7 @@ internal enum TextKey
     RecordingDiskFull,
     RecordingDamaged,
     RecordingNewerApp,
+    CloseAppTitle,
+    CloseAppMessage,
+    CloseApp,
 }

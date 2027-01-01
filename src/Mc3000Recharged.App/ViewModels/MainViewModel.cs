@@ -33,6 +33,9 @@ internal sealed class MainViewModel : ObservableObject
     /// <summary>The dialog that saves the settings of a slot as a preset.</summary>
     public SavePresetViewModel SavePreset { get; }
 
+    /// <summary>The dialog that warns before the app is closed while it records.</summary>
+    public CloseAppViewModel CloseApp { get; }
+
     public IReadOnlyList<Choice> Pages { get; }
 
     /// <summary>All notices that the app knows, from the most to the least important one. Most of them are not visible.</summary>
@@ -122,6 +125,7 @@ internal sealed class MainViewModel : ObservableObject
         Monitor = new MonitorViewModel(settings, presets, localizer, monitor);
         Presets = new PresetsViewModel(presets, localizer, monitor, Monitor);
         SavePreset = new SavePresetViewModel(presets, localizer);
+        CloseApp = new CloseAppViewModel(recorder, localizer, monitor);
         Monitor.SlotSettings.SavePresetRequested += (_, slotSettings) => SavePreset.Open(slotSettings);
         var control = Monitor.ProgramControl;
         Settings = new SettingsViewModel(settings, localizer, () => IsSettingsOpen = false);
