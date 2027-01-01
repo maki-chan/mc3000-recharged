@@ -7,6 +7,7 @@ using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.App.Presets;
+using Mc3000Recharged.App.Recordings;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.Views;
 
@@ -78,17 +79,24 @@ internal sealed class RechargedApp : Application
 
     private void Start(IClassicDesktopStyleApplicationLifetime desktop)
     {
+        var connector = AppOptions.Parse(desktop.Args ?? []).CreateConnector();
         var session = new AppSession(
             new SettingsStore(SettingsStore.DefaultFile),
             new PresetStore(PresetStore.DefaultFile),
-            AppOptions.Parse(desktop.Args ?? []).CreateConnector());
+            new RecordingStore(RecordingStore.GetDefaultFile(connector.IsSimulated)),
+            connector);
         Attach(session);
         desktop.MainWindow = new MainWindow { DataContext = session.MainViewModel };
 
         // Not disposed on purpose: the monitor may still use the token while the process is ending.
         var stop = new CancellationTokenSource();
-        desktop.Exit += (_, _) => stop.Cancel();
+        desktop.Exit += (_, _) =>
+        {
+            stop.Cancel();
+            session.Recorder.Close();
+        };
 
+        session.Recorder.RunAsync(stop.Token).EndAppOnError();
         session.Monitor.RunAsync(stop.Token).EndAppOnError();
     }
 

@@ -9,6 +9,7 @@ using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Controls;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Presets;
+using Mc3000Recharged.App.Recordings;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.TestSupport;
 using Mc3000Recharged.App.ViewModels;
@@ -364,7 +365,7 @@ public sealed class MainWindowTests
         {
             using var folder = new TemporaryFolder();
             using var stop = new CancellationTokenSource();
-            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), connector);
+            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new RecordingStore(folder.RecordingsFile), connector);
             ((RechargedApp?)Application.Current)?.Attach(session);
             var window = new MainWindow { DataContext = session.MainViewModel };
             window.Show();

@@ -307,4 +307,13 @@ internal enum TextKey
     PresetFiles,
     OnePreset,
     PresetCount,
+    RecordingProblemTitle,
+    RecordingNotWritable,
+    RecordingInUse,
+    RecordingDiskFull,
+    RecordingDamaged,
+    RecordingNewerApp,
+    CloseAppTitle,
+    CloseAppMessage,
+    CloseApp,
 }

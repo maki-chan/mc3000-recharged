@@ -158,6 +158,22 @@ error of each slot, and its time, until the slot runs again or you hide the noti
 error shorter than a second can be missed at the standard polling rate. If the battery of a running slot is gone, the
 application shows a connection break anyway.
 
+### Recordings
+
+The application records every program of every slot by itself, with all readings, the settings of the slot and the name of its
+preset. A page that shows the recordings follows. They are stored on this computer, on Windows in
+`%LOCALAPPDATA%\MC3000 Recharged\recordings.db`, and saved every second. Those of the simulated charger are in a file of their own.
+While the application is open, no other program can open the file. If another one already has it open, for example a database tool,
+the application says so, keeps the new values, and saves them as soon as the file is free.
+
+While the application is closed, nothing is recorded, but a real charger goes on. The application therefore asks before you
+close it while a slot is running. If the slot still runs the same program after the next start or after the connection was
+lost, its recording goes on with a gap. Otherwise, it ends, and the next program gets a new one. The start is missing if a
+program was already running before the application could read it.
+
+A cycle is a single recording that is divided into steps. Whether a real charger counts capacity and time again for each
+step has not been checked yet.
+
 ### Test mode for writing, starting and stopping
 
 ```

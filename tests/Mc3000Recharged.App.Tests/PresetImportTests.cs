@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Presets;
+using Mc3000Recharged.App.Recordings;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.TestSupport;
 using Mc3000Recharged.App.ViewModels;
@@ -474,7 +475,7 @@ public sealed class PresetImportTests
         return TestApp.RunAsync(async () =>
         {
             using var folder = new TemporaryFolder();
-            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new TestConnector { IsPluggedIn = false });
+            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new RecordingStore(folder.RecordingsFile), new TestConnector { IsPluggedIn = false });
             session.Settings.Change(settings => settings with { Language = AppLanguage.English });
             ((RechargedApp?)Application.Current)?.Attach(session);
             var window = new MainWindow { DataContext = session.MainViewModel };

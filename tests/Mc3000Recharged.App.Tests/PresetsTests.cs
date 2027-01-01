@@ -11,6 +11,7 @@ using Avalonia.VisualTree;
 using Mc3000Recharged.App.Controls;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Presets;
+using Mc3000Recharged.App.Recordings;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.TestSupport;
 using Mc3000Recharged.App.ViewModels;
@@ -345,7 +346,7 @@ public sealed class PresetsTests
         {
             using var folder = new TemporaryFolder();
             folder.WritePresets(content);
-            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new TestConnector());
+            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new RecordingStore(folder.RecordingsFile), new TestConnector());
             ((RechargedApp?)Application.Current)?.Attach(session);
             var window = new MainWindow { DataContext = session.MainViewModel };
             window.Show();
@@ -695,7 +696,7 @@ public sealed class PresetsTests
                 connector.Charger.TemperatureUnit = known;
             }
 
-            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), connector);
+            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new RecordingStore(folder.RecordingsFile), connector);
             session.Settings.Change(settings => settings with { PollingRate = PollingRate.HighestResolution });
             ((RechargedApp?)Application.Current)?.Attach(session);
             var window = new MainWindow { DataContext = session.MainViewModel };

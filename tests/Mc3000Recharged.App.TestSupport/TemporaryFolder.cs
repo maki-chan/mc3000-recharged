@@ -15,6 +15,9 @@ internal sealed class TemporaryFolder : IDisposable
 
     internal string PresetsFile => Path.Combine(_folder.FullName, "settings", "presets.json");
 
+    /// <summary>In a folder of its own, like on every system except macOS.</summary>
+    internal string RecordingsFile => Path.Combine(_folder.FullName, "recordings", "recordings.db");
+
     internal string LockFile => Path.Combine(_folder.FullName, "settings", "app.lock");
 
     /// <summary>A file outside of the folder of the app, for exports and imports.</summary>
