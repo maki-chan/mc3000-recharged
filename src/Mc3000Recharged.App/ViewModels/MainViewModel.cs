@@ -3,6 +3,7 @@ using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Extensions;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.App.Presets;
+using Mc3000Recharged.App.Recordings;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.Core.Enums;
 
@@ -113,7 +114,7 @@ internal sealed class MainViewModel : ObservableObject
 
     #region Constructors
 
-    internal MainViewModel(SettingsService settings, PresetService presets, Localizer localizer, ChargerMonitor monitor)
+    internal MainViewModel(SettingsService settings, PresetService presets, Localizer localizer, ChargerMonitor monitor, Recorder recorder)
     {
         _settings = settings;
         _localizer = localizer;
@@ -163,12 +164,18 @@ internal sealed class MainViewModel : ObservableObject
                 GetActionText = () => localizer[TextKey.ShowSettings],
                 ActionCommand = new Command(() => ShowSettings(control.ResetSlots)),
             },
+            new Notice(
+                NoticeKind.Warning,
+                () => localizer[TextKey.RecordingProblemTitle],
+                () => recorder.Problem is { } problem ? localizer[problem.Text] : "",
+                () => recorder.Problem is not null),
             CreateNotice(NoticeKind.Warning, TextKey.PresetsNotSavedTitle, TextKey.PresetsNotSavedMessage, () => presets.HasSaveFailed),
             CreateNotice(NoticeKind.Warning, TextKey.WriteTestTitle, TextKey.WriteTestMessage, () => monitor is { IsSimulated: false, CanWrite: true }),
         ];
 
         settings.Changed += (_, _) => Refresh();
         presets.Changed += (_, _) => RefreshNotices();
+        recorder.ProblemChanged += (_, _) => RefreshNotices();
         localizer.LanguageChanged += (_, _) => Refresh();
         monitor.StateChanged += (_, _) => Refresh();
         control.PropertyChanged += (_, _) =>

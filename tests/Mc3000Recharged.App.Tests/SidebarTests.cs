@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mc3000Recharged.App.Controls;
 using Mc3000Recharged.App.Presets;
+using Mc3000Recharged.App.Recordings;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.TestSupport;
 using Mc3000Recharged.App.ViewModels;
@@ -218,7 +219,7 @@ public sealed class SidebarTests
         {
             using var folder = new TemporaryFolder();
             using var stop = new CancellationTokenSource();
-            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new TestConnector());
+            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new RecordingStore(folder.RecordingsFile), new TestConnector());
             ((RechargedApp?)Application.Current)?.Attach(session);
             var window = new MainWindow { DataContext = session.MainViewModel };
             window.Show();

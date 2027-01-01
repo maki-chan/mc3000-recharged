@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Presets;
+using Mc3000Recharged.App.Recordings;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.TestSupport;
 using Mc3000Recharged.App.ViewModels;
@@ -114,12 +115,12 @@ public sealed class ResetSettingsTests
             using var otherFolder = new TemporaryFolder();
             new SettingsStore(otherFolder.SettingsFile).TrySave(new AppSettings());
             session.Settings.Change(_ => Changed);
-            var before = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new TestConnector());
+            var before = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new RecordingStore(folder.RecordingsFile), new TestConnector());
             OpenAdvanced(session, window);
 
             Click(window, Find<Button>(window, "RequestResetButton"));
             Click(window, Find<Button>(window, "ResetButton"));
-            var after = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new TestConnector());
+            var after = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new RecordingStore(folder.RecordingsFile), new TestConnector());
 
             before.Settings.Current.Should().Be(Changed);
             after.Settings.Current.Should().Be(new AppSettings());
@@ -412,7 +413,7 @@ public sealed class ResetSettingsTests
         {
             using var folder = new TemporaryFolder();
             using var stop = new CancellationTokenSource();
-            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), connector);
+            var session = new AppSession(new SettingsStore(folder.SettingsFile), new PresetStore(folder.PresetsFile), new RecordingStore(folder.RecordingsFile), connector);
             ((RechargedApp?)Application.Current)?.Attach(session);
             var window = new MainWindow { DataContext = session.MainViewModel };
             window.Show();

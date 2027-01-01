@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Mc3000Recharged.App.Enums;
+using Mc3000Recharged.Core.Protocol;
 
 namespace Mc3000Recharged.App.Presets;
 
@@ -11,6 +12,8 @@ internal sealed partial class PresetService
 
     /// <summary>The number of the first copy, for example "Eneloop AA (2)".</summary>
     private const int FirstCopy = 2;
+
+    private const string NameSeparator = ", ";
 
     #endregion
 
@@ -66,6 +69,17 @@ internal sealed partial class PresetService
     }
 
     internal IReadOnlyList<Preset> Sort(CultureInfo culture) => [.. _presets.OrderBy(preset => preset.Name, GetNameOrder(culture))];
+
+    /// <summary>
+    /// Returns the name of the preset with exactly these settings, or null if there is none. Several presets can have the same settings,
+    /// then it returns all of their names.
+    /// </summary>
+    internal string? FindNames(SlotSettings settings, CultureInfo culture)
+    {
+        var names = Sort(culture).Where(preset => preset.Matches(settings)).Select(preset => preset.Name);
+
+        return string.Join(NameSeparator, names) is { Length: > 0 } text ? text : null;
+    }
 
     /// <summary>Returns what is wrong with a name, or null if it can be used.</summary>
     /// <param name="name">The name that the user has entered.</param>

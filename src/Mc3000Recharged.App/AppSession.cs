@@ -3,6 +3,7 @@ using Mc3000Recharged.App.Connection;
 using Mc3000Recharged.App.Enums;
 using Mc3000Recharged.App.Localization;
 using Mc3000Recharged.App.Presets;
+using Mc3000Recharged.App.Recordings;
 using Mc3000Recharged.App.Settings;
 using Mc3000Recharged.App.ViewModels;
 
@@ -22,6 +23,8 @@ internal sealed class AppSession
 
     internal ChargerMonitor Monitor { get; }
 
+    internal Recorder Recorder { get; }
+
     internal MainViewModel MainViewModel { get; }
 
     /// <summary>Limits the memory for the readings of all slots.</summary>
@@ -31,13 +34,17 @@ internal sealed class AppSession
 
     #region Constructors
 
-    internal AppSession(SettingsStore settings, PresetStore presets, IChargerConnector connector)
+    internal AppSession(SettingsStore settings, PresetStore presets, RecordingStore recordings, IChargerConnector connector)
     {
         Settings = new SettingsService(settings);
         Presets = new PresetService(presets);
         Localizer = new Localizer(Settings.Current.Language);
         Monitor = new ChargerMonitor(connector, Settings.Current.PollingRate);
-        MainViewModel = new MainViewModel(Settings, Presets, Localizer, Monitor);
+
+        // After a start, the charger hardly answers. The main view model exists before the first reading.
+        Recorder = new Recorder(
+            Monitor, Presets, Localizer, recordings, () => MainViewModel is { Monitor.ProgramControl.IsWaiting: false });
+        MainViewModel = new MainViewModel(Settings, Presets, Localizer, Monitor, Recorder);
         HistoryLimiter = new HistoryLimiter([.. MainViewModel.Monitor.Slots.Select(slot => slot.Readings)], Settings.Current.ChartMemory.Bytes);
         Settings.Changed += OnSettingsChanged;
     }

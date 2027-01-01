@@ -915,4 +915,22 @@
   <data name="PresetCount" xml:space="preserve">
     <value>{0} Voreinstellungen</value>
   </data>
+  <data name="RecordingProblemTitle" xml:space="preserve">
+    <value>Im Moment ist keine Aufzeichnung möglich.</value>
+  </data>
+  <data name="RecordingNotWritable" xml:space="preserve">
+    <value>Die App kann nicht in ihren Ordner für Aufzeichnungen schreiben.</value>
+  </data>
+  <data name="RecordingInUse" xml:space="preserve">
+    <value>Ein anderes Programm hat die Aufzeichnungen geöffnet, zum Beispiel ein Datenbankprogramm. Schließe sie dort. Bis dahin merkt sich die App die neuen Werte und speichert sie später.</value>
+  </data>
+  <data name="RecordingDiskFull" xml:space="preserve">
+    <value>Auf dem Laufwerk ist kein Platz mehr. Neue Werte werden gespeichert, sobald es wieder welchen gibt.</value>
+  </data>
+  <data name="RecordingDamaged" xml:space="preserve">
+    <value>Die Datei mit den Aufzeichnungen ist beschädigt. Die App verändert sie nicht.</value>
+  </data>
+  <data name="RecordingNewerApp" xml:space="preserve">
+    <value>Die Aufzeichnungen stammen von einer neueren Version der App. Du brauchst sie, um weiter aufzuzeichnen.</value>
+  </data>
 </root>

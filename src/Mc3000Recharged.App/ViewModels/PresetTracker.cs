@@ -16,12 +16,6 @@ namespace Mc3000Recharged.App.ViewModels;
 /// </summary>
 internal sealed class PresetTracker
 {
-    #region Constants
-
-    private const string NameSeparator = ", ";
-
-    #endregion
-
     #region Fields
 
     private static readonly TimeSpan DefaultCheckInterval = TimeSpan.FromSeconds(3);
@@ -152,13 +146,9 @@ internal sealed class PresetTracker
 
     private void Refresh()
     {
-        var presets = _presets.Sort(_localizer.Culture);
-
         foreach (var (index, slot) in _slots.Index())
         {
-            // Several presets can have the same settings.
-            var names = _settings[index] is { } settings ? presets.Where(preset => preset.Matches(settings)).Select(preset => preset.Name) : [];
-            slot.PresetName = string.Join(NameSeparator, names) is { Length: > 0 } text ? text : null;
+            slot.PresetName = _settings[index] is { } settings ? _presets.FindNames(settings, _localizer.Culture) : null;
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
